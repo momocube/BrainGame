@@ -1,0 +1,131 @@
+{
+  "mapId": "maze-23-7133",
+  "questions": [
+    {
+      "id": "q01",
+      "mapId": "maze-23-7133",
+      "answer": {
+        "option": "5",
+        "cell": "U20",
+        "heading": "east"
+      },
+      "view": {
+        "ahead": 3,
+        "left": [
+          false,
+          true,
+          false,
+          true
+        ],
+        "right": [
+          false,
+          true,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "M16",
+          "heading": "east"
+        },
+        {
+          "label": "2",
+          "cell": "E14",
+          "heading": "west"
+        },
+        {
+          "label": "3",
+          "cell": "T11",
+          "heading": "south"
+        },
+        {
+          "label": "4",
+          "cell": "D3",
+          "heading": "north"
+        },
+        {
+          "label": "5",
+          "cell": "U20",
+          "heading": "east"
+        },
+        {
+          "label": "6",
+          "cell": "D11",
+          "heading": "north"
+        }
+      ],
+      "files": {
+        "view": "q01-view.svg",
+        "options": "q01-options.svg"
+      }
+    },
+    {
+      "id": "q02",
+      "mapId": "maze-23-7133",
+      "answer": {
+        "option": "5",
+        "cell": "U17",
+        "heading": "east"
+      },
+      "view": {
+        "ahead": 6,
+        "left": [
+          true,
+          false,
+          false,
+          false,
+          true,
+          false,
+          true
+        ],
+        "right": [
+          false,
+          false,
+          false,
+          false,
+          true,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "Q11",
+          "heading": "south"
+        },
+        {
+          "label": "2",
+          "cell": "M19",
+          "heading": "north"
+        },
+        {
+          "label": "3",
+          "cell": "E9",
+          "heading": "south"
+        },
+        {
+          "label": "4",
+          "cell": "Q7",
+          "heading": "south"
+        },
+        {
+          "label": "5",
+          "cell": "U17",
+          "heading": "east"
+        },
+        {
+          "label": "6",
+          "cell": "I13",
+          "heading": "east"
+        }
+      ],
+      "files": {
+        "view": "q02-view.svg",
+        "options": "q02-options.svg"
+      }
+    }
+  ]
+}
