@@ -65,6 +65,32 @@ ${cards}
 `);
 }
 
+// README.md: GitHub renders it when the folder is opened, so reviewers can
+// check the bank from a link without downloading anything.
+function writeReviewReadme(bank) {
+  const counts = Object.entries(bank.difficultyCounts).map(([k, v]) => `${DIFFICULTY_LABEL[k]} ${v} 題`).join('、');
+  const sections = bank.questions.map((q, i) => `### 第 ${i + 1} 題（${DIFFICULTY_LABEL[q.difficulty]}）
+
+<img src="${q.id}-view.png" width="49%" alt="${q.id} 題目畫面"> <img src="${q.id}-options.png" width="49%" alt="${q.id} 選項圖">
+
+<details><summary>看答案</summary>
+
+答案 **${q.answer.option}**：${q.answer.cell} 朝${HEADING_LABEL[q.answer.heading]}（前方 ${q.view.ahead} 格，關鍵線索在第 ${q.decisiveDepth} 格）
+
+</details>
+`).join('\n');
+  writeFileSync(join(outDir, 'README.md'), `# 迷宮定位題庫檢查（${bank.questions.length} 題）
+
+${counts}。每題左邊是玩家看到的畫面，右邊是答題選項圖；答案收在「看答案」裡，請先自己作答再點開。
+
+- 地圖：${bank.mapId}（23×23，列 A–W、欄 1–23，北方朝上）
+- 只出前方盡頭牆在 ${bank.viewDepth} 格內的位置
+- 每題畫面上看得到的線索，在整張地圖上只對應一個位置和方向
+- 有問題請記下題號（例如「第 12 題」）回報
+
+${sections}`);
+}
+
 mkdirSync(outDir, { recursive: true });
 
 // --rerender: redraw the images of the existing questions.json (same answers
@@ -73,6 +99,7 @@ if (args.includes('--rerender')) {
   const bank = JSON.parse(readFileSync(join(outDir, 'questions.json'), 'utf8'));
   bank.questions.forEach((q, i) => writeQuestionImages(q.id, i + 1, q.answer, q.options));
   writeReviewPage(bank);
+  writeReviewReadme(bank);
   console.log(`re-rendered ${bank.questions.length} questions`);
   process.exit(0);
 }
@@ -160,6 +187,7 @@ const difficultyCounts = Object.fromEntries(ORDER.map((level) => [level, questio
 const bank = { mapId: map.id, viewDepth: VIEW_DEPTH, optionCount: OPTION_COUNT, difficultyCounts, questions };
 writeFileSync(join(outDir, 'questions.json'), `${JSON.stringify(bank, null, 2)}\n`);
 writeReviewPage(bank);
+writeReviewReadme(bank);
 console.log(`${questions.length} questions: ${JSON.stringify(difficultyCounts)}`);
 for (const q of questions) {
   console.log(`${q.id} ${q.difficulty.padEnd(6)} answer ${q.answer.option} = ${q.answer.cell} ${q.answer.heading}`);
