@@ -104,11 +104,11 @@ export function renderViewSvg(grid, row, column, heading) {
   const FLOOR = '#e2e5e8';
   const SEAM = '#a9b0b8';
   const EDGE = '#1c2026';
-  // Walls fade from mid grey up close to near black at the far end, so
-  // distance reads from brightness as well as size. Near walls stay clearly
-  // darker than the light floor, keeping "dark = wall" as on the map.
-  const NEAR_WALL = [142, 150, 160];
-  const FAR_WALL = [34, 37, 42];
+  // Walls fade from deep grey up close to near black at the far end, so
+  // distance reads from brightness as well as size. Near walls stay deep
+  // grey (a lighter grey made the corridor look wider than it is).
+  const NEAR_WALL = [92, 100, 110];
+  const FAR_WALL = [26, 28, 32];
   const FAR_DEPTH = VIEW_DEPTH + 1;
   const SIDE = 1;
   const FRONT = 0.84; // walls facing the player sit a step darker than side walls

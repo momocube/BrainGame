@@ -1,11 +1,275 @@
 {
   "mapId": "maze-23-7133",
+  "viewDepth": 6,
+  "optionCount": 6,
+  "difficultyCounts": {
+    "easy": 18,
+    "medium": 15,
+    "hard": 15
+  },
   "questions": [
     {
       "id": "q01",
-      "mapId": "maze-23-7133",
+      "difficulty": "easy",
+      "decisiveDepth": 3,
+      "answer": {
+        "option": "6",
+        "cell": "T11",
+        "heading": "south"
+      },
+      "view": {
+        "ahead": 3,
+        "left": [
+          false,
+          false,
+          false,
+          true
+        ],
+        "right": [
+          false,
+          true,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "H13",
+          "heading": "north"
+        },
+        {
+          "label": "2",
+          "cell": "M18",
+          "heading": "west"
+        },
+        {
+          "label": "3",
+          "cell": "L7",
+          "heading": "south"
+        },
+        {
+          "label": "4",
+          "cell": "U20",
+          "heading": "east"
+        },
+        {
+          "label": "5",
+          "cell": "P5",
+          "heading": "south"
+        },
+        {
+          "label": "6",
+          "cell": "T11",
+          "heading": "south"
+        }
+      ],
+      "files": {
+        "view": "q01-view.svg",
+        "options": "q01-options.svg"
+      }
+    },
+    {
+      "id": "q02",
+      "difficulty": "easy",
+      "decisiveDepth": 4,
+      "answer": {
+        "option": "2",
+        "cell": "S5",
+        "heading": "north"
+      },
+      "view": {
+        "ahead": 6,
+        "left": [
+          false,
+          false,
+          true,
+          false,
+          true,
+          false,
+          false
+        ],
+        "right": [
+          true,
+          false,
+          false,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "A17",
+          "heading": "south"
+        },
+        {
+          "label": "2",
+          "cell": "S5",
+          "heading": "north"
+        },
+        {
+          "label": "3",
+          "cell": "O3",
+          "heading": "east"
+        },
+        {
+          "label": "4",
+          "cell": "W11",
+          "heading": "north"
+        },
+        {
+          "label": "5",
+          "cell": "Q23",
+          "heading": "south"
+        },
+        {
+          "label": "6",
+          "cell": "A11",
+          "heading": "south"
+        }
+      ],
+      "files": {
+        "view": "q02-view.svg",
+        "options": "q02-options.svg"
+      }
+    },
+    {
+      "id": "q03",
+      "difficulty": "easy",
+      "decisiveDepth": 4,
+      "answer": {
+        "option": "6",
+        "cell": "S21",
+        "heading": "south"
+      },
+      "view": {
+        "ahead": 4,
+        "left": [
+          false,
+          false,
+          true,
+          false,
+          false
+        ],
+        "right": [
+          true,
+          false,
+          true,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "Q1",
+          "heading": "north"
+        },
+        {
+          "label": "2",
+          "cell": "U7",
+          "heading": "north"
+        },
+        {
+          "label": "3",
+          "cell": "K19",
+          "heading": "north"
+        },
+        {
+          "label": "4",
+          "cell": "C17",
+          "heading": "south"
+        },
+        {
+          "label": "5",
+          "cell": "O13",
+          "heading": "east"
+        },
+        {
+          "label": "6",
+          "cell": "S21",
+          "heading": "south"
+        }
+      ],
+      "files": {
+        "view": "q03-view.svg",
+        "options": "q03-options.svg"
+      }
+    },
+    {
+      "id": "q04",
+      "difficulty": "easy",
+      "decisiveDepth": 3,
       "answer": {
         "option": "5",
+        "cell": "N5",
+        "heading": "south"
+      },
+      "view": {
+        "ahead": 5,
+        "left": [
+          false,
+          true,
+          false,
+          false,
+          false,
+          true
+        ],
+        "right": [
+          false,
+          true,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "R23",
+          "heading": "south"
+        },
+        {
+          "label": "2",
+          "cell": "B3",
+          "heading": "south"
+        },
+        {
+          "label": "3",
+          "cell": "F9",
+          "heading": "south"
+        },
+        {
+          "label": "4",
+          "cell": "I16",
+          "heading": "west"
+        },
+        {
+          "label": "5",
+          "cell": "N5",
+          "heading": "south"
+        },
+        {
+          "label": "6",
+          "cell": "F17",
+          "heading": "north"
+        }
+      ],
+      "files": {
+        "view": "q04-view.svg",
+        "options": "q04-options.svg"
+      }
+    },
+    {
+      "id": "q05",
+      "difficulty": "easy",
+      "decisiveDepth": 3,
+      "answer": {
+        "option": "3",
         "cell": "U20",
         "heading": "east"
       },
@@ -27,8 +291,8 @@
       "options": [
         {
           "label": "1",
-          "cell": "M16",
-          "heading": "east"
+          "cell": "H9",
+          "heading": "south"
         },
         {
           "label": "2",
@@ -37,35 +301,2386 @@
         },
         {
           "label": "3",
-          "cell": "T11",
-          "heading": "south"
-        },
-        {
-          "label": "4",
-          "cell": "D3",
-          "heading": "north"
-        },
-        {
-          "label": "5",
           "cell": "U20",
           "heading": "east"
         },
         {
+          "label": "4",
+          "cell": "T11",
+          "heading": "south"
+        },
+        {
+          "label": "5",
+          "cell": "D17",
+          "heading": "south"
+        },
+        {
           "label": "6",
-          "cell": "D11",
+          "cell": "O4",
+          "heading": "west"
+        }
+      ],
+      "files": {
+        "view": "q05-view.svg",
+        "options": "q05-options.svg"
+      }
+    },
+    {
+      "id": "q06",
+      "difficulty": "easy",
+      "decisiveDepth": 3,
+      "answer": {
+        "option": "4",
+        "cell": "I16",
+        "heading": "west"
+      },
+      "view": {
+        "ahead": 5,
+        "left": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ],
+        "right": [
+          false,
+          true,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "R23",
+          "heading": "south"
+        },
+        {
+          "label": "2",
+          "cell": "N5",
+          "heading": "south"
+        },
+        {
+          "label": "3",
+          "cell": "S16",
+          "heading": "east"
+        },
+        {
+          "label": "4",
+          "cell": "I16",
+          "heading": "west"
+        },
+        {
+          "label": "5",
+          "cell": "E18",
+          "heading": "east"
+        },
+        {
+          "label": "6",
+          "cell": "F9",
+          "heading": "south"
+        }
+      ],
+      "files": {
+        "view": "q06-view.svg",
+        "options": "q06-options.svg"
+      }
+    },
+    {
+      "id": "q07",
+      "difficulty": "easy",
+      "decisiveDepth": 3,
+      "answer": {
+        "option": "5",
+        "cell": "E16",
+        "heading": "west"
+      },
+      "view": {
+        "ahead": 5,
+        "left": [
+          false,
+          false,
+          false,
+          true,
+          false,
+          true
+        ],
+        "right": [
+          false,
+          true,
+          false,
+          false,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "R7",
+          "heading": "south"
+        },
+        {
+          "label": "2",
+          "cell": "U18",
+          "heading": "east"
+        },
+        {
+          "label": "3",
+          "cell": "S16",
+          "heading": "east"
+        },
+        {
+          "label": "4",
+          "cell": "F11",
+          "heading": "north"
+        },
+        {
+          "label": "5",
+          "cell": "E16",
+          "heading": "west"
+        },
+        {
+          "label": "6",
+          "cell": "L19",
           "heading": "north"
         }
       ],
       "files": {
-        "view": "q01-view.svg",
-        "options": "q01-options.svg"
+        "view": "q07-view.svg",
+        "options": "q07-options.svg"
       }
     },
     {
-      "id": "q02",
-      "mapId": "maze-23-7133",
+      "id": "q08",
+      "difficulty": "easy",
+      "decisiveDepth": 4,
+      "answer": {
+        "option": "4",
+        "cell": "Q21",
+        "heading": "south"
+      },
+      "view": {
+        "ahead": 6,
+        "left": [
+          false,
+          false,
+          false,
+          false,
+          true,
+          false,
+          false
+        ],
+        "right": [
+          false,
+          false,
+          true,
+          false,
+          true,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "W7",
+          "heading": "north"
+        },
+        {
+          "label": "2",
+          "cell": "O11",
+          "heading": "east"
+        },
+        {
+          "label": "3",
+          "cell": "G19",
+          "heading": "south"
+        },
+        {
+          "label": "4",
+          "cell": "Q21",
+          "heading": "south"
+        },
+        {
+          "label": "5",
+          "cell": "M19",
+          "heading": "north"
+        },
+        {
+          "label": "6",
+          "cell": "A17",
+          "heading": "south"
+        }
+      ],
+      "files": {
+        "view": "q08-view.svg",
+        "options": "q08-options.svg"
+      }
+    },
+    {
+      "id": "q09",
+      "difficulty": "easy",
+      "decisiveDepth": 3,
+      "answer": {
+        "option": "4",
+        "cell": "R5",
+        "heading": "north"
+      },
+      "view": {
+        "ahead": 5,
+        "left": [
+          false,
+          true,
+          false,
+          true,
+          false,
+          false
+        ],
+        "right": [
+          false,
+          false,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "B17",
+          "heading": "south"
+        },
+        {
+          "label": "2",
+          "cell": "O4",
+          "heading": "east"
+        },
+        {
+          "label": "3",
+          "cell": "V21",
+          "heading": "north"
+        },
+        {
+          "label": "4",
+          "cell": "R5",
+          "heading": "north"
+        },
+        {
+          "label": "5",
+          "cell": "B11",
+          "heading": "south"
+        },
+        {
+          "label": "6",
+          "cell": "V11",
+          "heading": "north"
+        }
+      ],
+      "files": {
+        "view": "q09-view.svg",
+        "options": "q09-options.svg"
+      }
+    },
+    {
+      "id": "q10",
+      "difficulty": "easy",
+      "decisiveDepth": 4,
+      "answer": {
+        "option": "4",
+        "cell": "S11",
+        "heading": "south"
+      },
+      "view": {
+        "ahead": 4,
+        "left": [
+          false,
+          false,
+          false,
+          false,
+          true
+        ],
+        "right": [
+          false,
+          false,
+          true,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "I15",
+          "heading": "west"
+        },
+        {
+          "label": "2",
+          "cell": "M9",
+          "heading": "east"
+        },
+        {
+          "label": "3",
+          "cell": "M19",
+          "heading": "west"
+        },
+        {
+          "label": "4",
+          "cell": "S11",
+          "heading": "south"
+        },
+        {
+          "label": "5",
+          "cell": "E11",
+          "heading": "north"
+        },
+        {
+          "label": "6",
+          "cell": "Q1",
+          "heading": "north"
+        }
+      ],
+      "files": {
+        "view": "q10-view.svg",
+        "options": "q10-options.svg"
+      }
+    },
+    {
+      "id": "q11",
+      "difficulty": "easy",
+      "decisiveDepth": 3,
+      "answer": {
+        "option": "4",
+        "cell": "R21",
+        "heading": "south"
+      },
+      "view": {
+        "ahead": 5,
+        "left": [
+          false,
+          false,
+          false,
+          true,
+          false,
+          false
+        ],
+        "right": [
+          false,
+          true,
+          false,
+          true,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "L19",
+          "heading": "north"
+        },
+        {
+          "label": "2",
+          "cell": "W6",
+          "heading": "west"
+        },
+        {
+          "label": "3",
+          "cell": "O12",
+          "heading": "east"
+        },
+        {
+          "label": "4",
+          "cell": "R21",
+          "heading": "south"
+        },
+        {
+          "label": "5",
+          "cell": "H19",
+          "heading": "south"
+        },
+        {
+          "label": "6",
+          "cell": "E16",
+          "heading": "west"
+        }
+      ],
+      "files": {
+        "view": "q11-view.svg",
+        "options": "q11-options.svg"
+      }
+    },
+    {
+      "id": "q12",
+      "difficulty": "easy",
+      "decisiveDepth": 3,
+      "answer": {
+        "option": "2",
+        "cell": "E14",
+        "heading": "west"
+      },
+      "view": {
+        "ahead": 3,
+        "left": [
+          false,
+          true,
+          false,
+          true
+        ],
+        "right": [
+          false,
+          false,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "O4",
+          "heading": "west"
+        },
+        {
+          "label": "2",
+          "cell": "E14",
+          "heading": "west"
+        },
+        {
+          "label": "3",
+          "cell": "M16",
+          "heading": "east"
+        },
+        {
+          "label": "4",
+          "cell": "A4",
+          "heading": "west"
+        },
+        {
+          "label": "5",
+          "cell": "S18",
+          "heading": "east"
+        },
+        {
+          "label": "6",
+          "cell": "L7",
+          "heading": "south"
+        }
+      ],
+      "files": {
+        "view": "q12-view.svg",
+        "options": "q12-options.svg"
+      }
+    },
+    {
+      "id": "q13",
+      "difficulty": "easy",
+      "decisiveDepth": 4,
+      "answer": {
+        "option": "1",
+        "cell": "M5",
+        "heading": "south"
+      },
+      "view": {
+        "ahead": 6,
+        "left": [
+          false,
+          false,
+          true,
+          false,
+          false,
+          false,
+          true
+        ],
+        "right": [
+          false,
+          false,
+          true,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "M5",
+          "heading": "south"
+        },
+        {
+          "label": "2",
+          "cell": "O3",
+          "heading": "east"
+        },
+        {
+          "label": "3",
+          "cell": "W11",
+          "heading": "north"
+        },
+        {
+          "label": "4",
+          "cell": "I17",
+          "heading": "west"
+        },
+        {
+          "label": "5",
+          "cell": "E9",
+          "heading": "south"
+        },
+        {
+          "label": "6",
+          "cell": "O7",
+          "heading": "west"
+        }
+      ],
+      "files": {
+        "view": "q13-view.svg",
+        "options": "q13-options.svg"
+      }
+    },
+    {
+      "id": "q14",
+      "difficulty": "easy",
+      "decisiveDepth": 3,
       "answer": {
         "option": "5",
+        "cell": "T21",
+        "heading": "south"
+      },
+      "view": {
+        "ahead": 3,
+        "left": [
+          false,
+          true,
+          false,
+          false
+        ],
+        "right": [
+          false,
+          true,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "P1",
+          "heading": "north"
+        },
+        {
+          "label": "2",
+          "cell": "M18",
+          "heading": "west"
+        },
+        {
+          "label": "3",
+          "cell": "P5",
+          "heading": "north"
+        },
+        {
+          "label": "4",
+          "cell": "W4",
+          "heading": "west"
+        },
+        {
+          "label": "5",
+          "cell": "T21",
+          "heading": "south"
+        },
+        {
+          "label": "6",
+          "cell": "O14",
+          "heading": "east"
+        }
+      ],
+      "files": {
+        "view": "q14-view.svg",
+        "options": "q14-options.svg"
+      }
+    },
+    {
+      "id": "q15",
+      "difficulty": "easy",
+      "decisiveDepth": 4,
+      "answer": {
+        "option": "1",
+        "cell": "E15",
+        "heading": "west"
+      },
+      "view": {
+        "ahead": 4,
+        "left": [
+          false,
+          false,
+          true,
+          false,
+          true
+        ],
+        "right": [
+          true,
+          false,
+          false,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "E15",
+          "heading": "west"
+        },
+        {
+          "label": "2",
+          "cell": "S7",
+          "heading": "south"
+        },
+        {
+          "label": "3",
+          "cell": "I15",
+          "heading": "east"
+        },
+        {
+          "label": "4",
+          "cell": "S17",
+          "heading": "east"
+        },
+        {
+          "label": "5",
+          "cell": "K7",
+          "heading": "south"
+        },
+        {
+          "label": "6",
+          "cell": "U19",
+          "heading": "east"
+        }
+      ],
+      "files": {
+        "view": "q15-view.svg",
+        "options": "q15-options.svg"
+      }
+    },
+    {
+      "id": "q16",
+      "difficulty": "easy",
+      "decisiveDepth": 4,
+      "answer": {
+        "option": "5",
+        "cell": "E17",
+        "heading": "west"
+      },
+      "view": {
+        "ahead": 6,
+        "left": [
+          true,
+          false,
+          false,
+          false,
+          true,
+          false,
+          true
+        ],
+        "right": [
+          true,
+          false,
+          true,
+          false,
+          false,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "S15",
+          "heading": "east"
+        },
+        {
+          "label": "2",
+          "cell": "G11",
+          "heading": "north"
+        },
+        {
+          "label": "3",
+          "cell": "M19",
+          "heading": "north"
+        },
+        {
+          "label": "4",
+          "cell": "Q21",
+          "heading": "south"
+        },
+        {
+          "label": "5",
+          "cell": "E17",
+          "heading": "west"
+        },
+        {
+          "label": "6",
+          "cell": "Q7",
+          "heading": "south"
+        }
+      ],
+      "files": {
+        "view": "q16-view.svg",
+        "options": "q16-options.svg"
+      }
+    },
+    {
+      "id": "q17",
+      "difficulty": "easy",
+      "decisiveDepth": 4,
+      "answer": {
+        "option": "3",
+        "cell": "I17",
+        "heading": "west"
+      },
+      "view": {
+        "ahead": 6,
+        "left": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ],
+        "right": [
+          false,
+          false,
+          true,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "E9",
+          "heading": "south"
+        },
+        {
+          "label": "2",
+          "cell": "Q7",
+          "heading": "south"
+        },
+        {
+          "label": "3",
+          "cell": "I17",
+          "heading": "west"
+        },
+        {
+          "label": "4",
+          "cell": "M5",
+          "heading": "south"
+        },
+        {
+          "label": "5",
+          "cell": "E17",
+          "heading": "east"
+        },
+        {
+          "label": "6",
+          "cell": "A3",
+          "heading": "south"
+        }
+      ],
+      "files": {
+        "view": "q17-view.svg",
+        "options": "q17-options.svg"
+      }
+    },
+    {
+      "id": "q18",
+      "difficulty": "easy",
+      "decisiveDepth": 4,
+      "answer": {
+        "option": "6",
+        "cell": "U19",
+        "heading": "east"
+      },
+      "view": {
+        "ahead": 4,
+        "left": [
+          false,
+          false,
+          true,
+          false,
+          true
+        ],
+        "right": [
+          false,
+          false,
+          true,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "Q1",
+          "heading": "north"
+        },
+        {
+          "label": "2",
+          "cell": "S21",
+          "heading": "south"
+        },
+        {
+          "label": "3",
+          "cell": "O5",
+          "heading": "south"
+        },
+        {
+          "label": "4",
+          "cell": "E15",
+          "heading": "west"
+        },
+        {
+          "label": "5",
+          "cell": "S11",
+          "heading": "south"
+        },
+        {
+          "label": "6",
+          "cell": "U19",
+          "heading": "east"
+        }
+      ],
+      "files": {
+        "view": "q18-view.svg",
+        "options": "q18-options.svg"
+      }
+    },
+    {
+      "id": "q19",
+      "difficulty": "medium",
+      "decisiveDepth": 5,
+      "answer": {
+        "option": "6",
+        "cell": "F17",
+        "heading": "north"
+      },
+      "view": {
+        "ahead": 5,
+        "left": [
+          false,
+          true,
+          false,
+          false,
+          false,
+          false
+        ],
+        "right": [
+          false,
+          true,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "O16",
+          "heading": "west"
+        },
+        {
+          "label": "2",
+          "cell": "V11",
+          "heading": "north"
+        },
+        {
+          "label": "3",
+          "cell": "A10",
+          "heading": "east"
+        },
+        {
+          "label": "4",
+          "cell": "O4",
+          "heading": "east"
+        },
+        {
+          "label": "5",
+          "cell": "U22",
+          "heading": "west"
+        },
+        {
+          "label": "6",
+          "cell": "F17",
+          "heading": "north"
+        }
+      ],
+      "files": {
+        "view": "q19-view.svg",
+        "options": "q19-options.svg"
+      }
+    },
+    {
+      "id": "q20",
+      "difficulty": "medium",
+      "decisiveDepth": 5,
+      "answer": {
+        "option": "1",
+        "cell": "I14",
+        "heading": "east"
+      },
+      "view": {
+        "ahead": 5,
+        "left": [
+          false,
+          true,
+          false,
+          false,
+          false,
+          true
+        ],
+        "right": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "I14",
+          "heading": "east"
+        },
+        {
+          "label": "2",
+          "cell": "F3",
+          "heading": "north"
+        },
+        {
+          "label": "3",
+          "cell": "O6",
+          "heading": "west"
+        },
+        {
+          "label": "4",
+          "cell": "R7",
+          "heading": "south"
+        },
+        {
+          "label": "5",
+          "cell": "O16",
+          "heading": "west"
+        },
+        {
+          "label": "6",
+          "cell": "S18",
+          "heading": "west"
+        }
+      ],
+      "files": {
+        "view": "q20-view.svg",
+        "options": "q20-options.svg"
+      }
+    },
+    {
+      "id": "q21",
+      "difficulty": "medium",
+      "decisiveDepth": 5,
+      "answer": {
+        "option": "6",
+        "cell": "A10",
+        "heading": "east"
+      },
+      "view": {
+        "ahead": 5,
+        "left": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "right": [
+          false,
+          true,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "U22",
+          "heading": "west"
+        },
+        {
+          "label": "2",
+          "cell": "F17",
+          "heading": "north"
+        },
+        {
+          "label": "3",
+          "cell": "H19",
+          "heading": "south"
+        },
+        {
+          "label": "4",
+          "cell": "W16",
+          "heading": "east"
+        },
+        {
+          "label": "5",
+          "cell": "F1",
+          "heading": "south"
+        },
+        {
+          "label": "6",
+          "cell": "A10",
+          "heading": "east"
+        }
+      ],
+      "files": {
+        "view": "q21-view.svg",
+        "options": "q21-options.svg"
+      }
+    },
+    {
+      "id": "q22",
+      "difficulty": "medium",
+      "decisiveDepth": 5,
+      "answer": {
+        "option": "1",
+        "cell": "F3",
+        "heading": "north"
+      },
+      "view": {
+        "ahead": 5,
+        "left": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ],
+        "right": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "F3",
+          "heading": "north"
+        },
+        {
+          "label": "2",
+          "cell": "H9",
+          "heading": "north"
+        },
+        {
+          "label": "3",
+          "cell": "I14",
+          "heading": "east"
+        },
+        {
+          "label": "4",
+          "cell": "W16",
+          "heading": "east"
+        },
+        {
+          "label": "5",
+          "cell": "R11",
+          "heading": "south"
+        },
+        {
+          "label": "6",
+          "cell": "R7",
+          "heading": "south"
+        }
+      ],
+      "files": {
+        "view": "q22-view.svg",
+        "options": "q22-options.svg"
+      }
+    },
+    {
+      "id": "q23",
+      "difficulty": "medium",
+      "decisiveDepth": 5,
+      "answer": {
+        "option": "5",
+        "cell": "B11",
+        "heading": "south"
+      },
+      "view": {
+        "ahead": 5,
+        "left": [
+          false,
+          false,
+          false,
+          true,
+          false,
+          false
+        ],
+        "right": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "P23",
+          "heading": "north"
+        },
+        {
+          "label": "2",
+          "cell": "B17",
+          "heading": "south"
+        },
+        {
+          "label": "3",
+          "cell": "O4",
+          "heading": "east"
+        },
+        {
+          "label": "4",
+          "cell": "L19",
+          "heading": "north"
+        },
+        {
+          "label": "5",
+          "cell": "B11",
+          "heading": "south"
+        },
+        {
+          "label": "6",
+          "cell": "V7",
+          "heading": "north"
+        }
+      ],
+      "files": {
+        "view": "q23-view.svg",
+        "options": "q23-options.svg"
+      }
+    },
+    {
+      "id": "q24",
+      "difficulty": "medium",
+      "decisiveDepth": 5,
+      "answer": {
+        "option": "2",
+        "cell": "O6",
+        "heading": "west"
+      },
+      "view": {
+        "ahead": 5,
+        "left": [
+          false,
+          true,
+          false,
+          false,
+          false,
+          true
+        ],
+        "right": [
+          false,
+          true,
+          false,
+          false,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "U22",
+          "heading": "west"
+        },
+        {
+          "label": "2",
+          "cell": "O6",
+          "heading": "west"
+        },
+        {
+          "label": "3",
+          "cell": "R7",
+          "heading": "south"
+        },
+        {
+          "label": "4",
+          "cell": "F11",
+          "heading": "north"
+        },
+        {
+          "label": "5",
+          "cell": "S16",
+          "heading": "east"
+        },
+        {
+          "label": "6",
+          "cell": "I14",
+          "heading": "east"
+        }
+      ],
+      "files": {
+        "view": "q24-view.svg",
+        "options": "q24-options.svg"
+      }
+    },
+    {
+      "id": "q25",
+      "difficulty": "medium",
+      "decisiveDepth": 5,
+      "answer": {
+        "option": "6",
+        "cell": "U18",
+        "heading": "east"
+      },
+      "view": {
+        "ahead": 5,
+        "left": [
+          false,
+          false,
+          false,
+          true,
+          false,
+          true
+        ],
+        "right": [
+          false,
+          false,
+          false,
+          true,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "W6",
+          "heading": "west"
+        },
+        {
+          "label": "2",
+          "cell": "R11",
+          "heading": "south"
+        },
+        {
+          "label": "3",
+          "cell": "B17",
+          "heading": "south"
+        },
+        {
+          "label": "4",
+          "cell": "R21",
+          "heading": "south"
+        },
+        {
+          "label": "5",
+          "cell": "E16",
+          "heading": "west"
+        },
+        {
+          "label": "6",
+          "cell": "U18",
+          "heading": "east"
+        }
+      ],
+      "files": {
+        "view": "q25-view.svg",
+        "options": "q25-options.svg"
+      }
+    },
+    {
+      "id": "q26",
+      "difficulty": "medium",
+      "decisiveDepth": 5,
+      "answer": {
+        "option": "3",
+        "cell": "B17",
+        "heading": "south"
+      },
+      "view": {
+        "ahead": 5,
+        "left": [
+          false,
+          false,
+          false,
+          true,
+          false,
+          false
+        ],
+        "right": [
+          false,
+          false,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "R23",
+          "heading": "south"
+        },
+        {
+          "label": "2",
+          "cell": "R5",
+          "heading": "north"
+        },
+        {
+          "label": "3",
+          "cell": "B17",
+          "heading": "south"
+        },
+        {
+          "label": "4",
+          "cell": "O12",
+          "heading": "east"
+        },
+        {
+          "label": "5",
+          "cell": "B11",
+          "heading": "south"
+        },
+        {
+          "label": "6",
+          "cell": "U18",
+          "heading": "east"
+        }
+      ],
+      "files": {
+        "view": "q26-view.svg",
+        "options": "q26-options.svg"
+      }
+    },
+    {
+      "id": "q27",
+      "difficulty": "medium",
+      "decisiveDepth": 5,
+      "answer": {
+        "option": "2",
+        "cell": "U22",
+        "heading": "west"
+      },
+      "view": {
+        "ahead": 5,
+        "left": [
+          false,
+          true,
+          false,
+          false,
+          false,
+          false
+        ],
+        "right": [
+          false,
+          true,
+          false,
+          false,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "O16",
+          "heading": "west"
+        },
+        {
+          "label": "2",
+          "cell": "U22",
+          "heading": "west"
+        },
+        {
+          "label": "3",
+          "cell": "H19",
+          "heading": "south"
+        },
+        {
+          "label": "4",
+          "cell": "S18",
+          "heading": "west"
+        },
+        {
+          "label": "5",
+          "cell": "O6",
+          "heading": "west"
+        },
+        {
+          "label": "6",
+          "cell": "F17",
+          "heading": "north"
+        }
+      ],
+      "files": {
+        "view": "q27-view.svg",
+        "options": "q27-options.svg"
+      }
+    },
+    {
+      "id": "q28",
+      "difficulty": "medium",
+      "decisiveDepth": 5,
+      "answer": {
+        "option": "1",
+        "cell": "F1",
+        "heading": "north"
+      },
+      "view": {
+        "ahead": 5,
+        "left": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "right": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "F1",
+          "heading": "north"
+        },
+        {
+          "label": "2",
+          "cell": "O12",
+          "heading": "east"
+        },
+        {
+          "label": "3",
+          "cell": "L19",
+          "heading": "north"
+        },
+        {
+          "label": "4",
+          "cell": "S18",
+          "heading": "west"
+        },
+        {
+          "label": "5",
+          "cell": "O16",
+          "heading": "west"
+        },
+        {
+          "label": "6",
+          "cell": "V7",
+          "heading": "north"
+        }
+      ],
+      "files": {
+        "view": "q28-view.svg",
+        "options": "q28-options.svg"
+      }
+    },
+    {
+      "id": "q29",
+      "difficulty": "medium",
+      "decisiveDepth": 5,
+      "answer": {
+        "option": "5",
+        "cell": "F9",
+        "heading": "south"
+      },
+      "view": {
+        "ahead": 5,
+        "left": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ],
+        "right": [
+          false,
+          false,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "R11",
+          "heading": "south"
+        },
+        {
+          "label": "2",
+          "cell": "R23",
+          "heading": "south"
+        },
+        {
+          "label": "3",
+          "cell": "W16",
+          "heading": "east"
+        },
+        {
+          "label": "4",
+          "cell": "I16",
+          "heading": "west"
+        },
+        {
+          "label": "5",
+          "cell": "F9",
+          "heading": "south"
+        },
+        {
+          "label": "6",
+          "cell": "E18",
+          "heading": "east"
+        }
+      ],
+      "files": {
+        "view": "q29-view.svg",
+        "options": "q29-options.svg"
+      }
+    },
+    {
+      "id": "q30",
+      "difficulty": "medium",
+      "decisiveDepth": 5,
+      "answer": {
+        "option": "2",
+        "cell": "R11",
+        "heading": "south"
+      },
+      "view": {
+        "ahead": 5,
+        "left": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ],
+        "right": [
+          false,
+          false,
+          false,
+          true,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "F9",
+          "heading": "south"
+        },
+        {
+          "label": "2",
+          "cell": "R11",
+          "heading": "south"
+        },
+        {
+          "label": "3",
+          "cell": "F3",
+          "heading": "north"
+        },
+        {
+          "label": "4",
+          "cell": "W6",
+          "heading": "west"
+        },
+        {
+          "label": "5",
+          "cell": "O12",
+          "heading": "east"
+        },
+        {
+          "label": "6",
+          "cell": "U18",
+          "heading": "east"
+        }
+      ],
+      "files": {
+        "view": "q30-view.svg",
+        "options": "q30-options.svg"
+      }
+    },
+    {
+      "id": "q31",
+      "difficulty": "medium",
+      "decisiveDepth": 5,
+      "answer": {
+        "option": "3",
+        "cell": "R23",
+        "heading": "south"
+      },
+      "view": {
+        "ahead": 5,
+        "left": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "right": [
+          false,
+          false,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "B17",
+          "heading": "south"
+        },
+        {
+          "label": "2",
+          "cell": "W6",
+          "heading": "west"
+        },
+        {
+          "label": "3",
+          "cell": "R23",
+          "heading": "south"
+        },
+        {
+          "label": "4",
+          "cell": "F9",
+          "heading": "south"
+        },
+        {
+          "label": "5",
+          "cell": "O12",
+          "heading": "east"
+        },
+        {
+          "label": "6",
+          "cell": "V11",
+          "heading": "north"
+        }
+      ],
+      "files": {
+        "view": "q31-view.svg",
+        "options": "q31-options.svg"
+      }
+    },
+    {
+      "id": "q32",
+      "difficulty": "medium",
+      "decisiveDepth": 5,
+      "answer": {
+        "option": "6",
+        "cell": "P23",
+        "heading": "north"
+      },
+      "view": {
+        "ahead": 5,
+        "left": [
+          false,
+          false,
+          false,
+          true,
+          false,
+          true
+        ],
+        "right": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "H9",
+          "heading": "north"
+        },
+        {
+          "label": "2",
+          "cell": "F1",
+          "heading": "south"
+        },
+        {
+          "label": "3",
+          "cell": "E18",
+          "heading": "east"
+        },
+        {
+          "label": "4",
+          "cell": "B3",
+          "heading": "south"
+        },
+        {
+          "label": "5",
+          "cell": "W16",
+          "heading": "east"
+        },
+        {
+          "label": "6",
+          "cell": "P23",
+          "heading": "north"
+        }
+      ],
+      "files": {
+        "view": "q32-view.svg",
+        "options": "q32-options.svg"
+      }
+    },
+    {
+      "id": "q33",
+      "difficulty": "medium",
+      "decisiveDepth": 5,
+      "answer": {
+        "option": "1",
+        "cell": "H19",
+        "heading": "south"
+      },
+      "view": {
+        "ahead": 5,
+        "left": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "right": [
+          false,
+          true,
+          false,
+          false,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "H19",
+          "heading": "south"
+        },
+        {
+          "label": "2",
+          "cell": "F1",
+          "heading": "north"
+        },
+        {
+          "label": "3",
+          "cell": "S16",
+          "heading": "east"
+        },
+        {
+          "label": "4",
+          "cell": "A10",
+          "heading": "east"
+        },
+        {
+          "label": "5",
+          "cell": "F11",
+          "heading": "north"
+        },
+        {
+          "label": "6",
+          "cell": "U22",
+          "heading": "west"
+        }
+      ],
+      "files": {
+        "view": "q33-view.svg",
+        "options": "q33-options.svg"
+      }
+    },
+    {
+      "id": "q34",
+      "difficulty": "hard",
+      "decisiveDepth": 6,
+      "answer": {
+        "option": "4",
+        "cell": "Q23",
+        "heading": "north"
+      },
+      "view": {
+        "ahead": 6,
+        "left": [
+          false,
+          false,
+          false,
+          false,
+          true,
+          false,
+          true
+        ],
+        "right": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "A3",
+          "heading": "south"
+        },
+        {
+          "label": "2",
+          "cell": "A11",
+          "heading": "south"
+        },
+        {
+          "label": "3",
+          "cell": "I9",
+          "heading": "north"
+        },
+        {
+          "label": "4",
+          "cell": "Q23",
+          "heading": "north"
+        },
+        {
+          "label": "5",
+          "cell": "E17",
+          "heading": "east"
+        },
+        {
+          "label": "6",
+          "cell": "E1",
+          "heading": "south"
+        }
+      ],
+      "files": {
+        "view": "q34-view.svg",
+        "options": "q34-options.svg"
+      }
+    },
+    {
+      "id": "q35",
+      "difficulty": "hard",
+      "decisiveDepth": 6,
+      "answer": {
+        "option": "2",
+        "cell": "G3",
+        "heading": "north"
+      },
+      "view": {
+        "ahead": 6,
+        "left": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ],
+        "right": [
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "I9",
+          "heading": "north"
+        },
+        {
+          "label": "2",
+          "cell": "G3",
+          "heading": "north"
+        },
+        {
+          "label": "3",
+          "cell": "W15",
+          "heading": "east"
+        },
+        {
+          "label": "4",
+          "cell": "I13",
+          "heading": "east"
+        },
+        {
+          "label": "5",
+          "cell": "E1",
+          "heading": "south"
+        },
+        {
+          "label": "6",
+          "cell": "Q11",
+          "heading": "south"
+        }
+      ],
+      "files": {
+        "view": "q35-view.svg",
+        "options": "q35-options.svg"
+      }
+    },
+    {
+      "id": "q36",
+      "difficulty": "hard",
+      "decisiveDepth": 6,
+      "answer": {
+        "option": "2",
+        "cell": "G17",
+        "heading": "north"
+      },
+      "view": {
+        "ahead": 6,
+        "left": [
+          false,
+          false,
+          true,
+          false,
+          false,
+          false,
+          false
+        ],
+        "right": [
+          false,
+          false,
+          true,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "O3",
+          "heading": "east"
+        },
+        {
+          "label": "2",
+          "cell": "G17",
+          "heading": "north"
+        },
+        {
+          "label": "3",
+          "cell": "U23",
+          "heading": "west"
+        },
+        {
+          "label": "4",
+          "cell": "A9",
+          "heading": "east"
+        },
+        {
+          "label": "5",
+          "cell": "W11",
+          "heading": "north"
+        },
+        {
+          "label": "6",
+          "cell": "A13",
+          "heading": "west"
+        }
+      ],
+      "files": {
+        "view": "q36-view.svg",
+        "options": "q36-options.svg"
+      }
+    },
+    {
+      "id": "q37",
+      "difficulty": "hard",
+      "decisiveDepth": 6,
+      "answer": {
+        "option": "2",
+        "cell": "G19",
+        "heading": "south"
+      },
+      "view": {
+        "ahead": 6,
+        "left": [
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "right": [
+          false,
+          false,
+          true,
+          false,
+          false,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "Q7",
+          "heading": "south"
+        },
+        {
+          "label": "2",
+          "cell": "G19",
+          "heading": "south"
+        },
+        {
+          "label": "3",
+          "cell": "U23",
+          "heading": "west"
+        },
+        {
+          "label": "4",
+          "cell": "A9",
+          "heading": "east"
+        },
+        {
+          "label": "5",
+          "cell": "S15",
+          "heading": "east"
+        },
+        {
+          "label": "6",
+          "cell": "G11",
+          "heading": "north"
+        }
+      ],
+      "files": {
+        "view": "q37-view.svg",
+        "options": "q37-options.svg"
+      }
+    },
+    {
+      "id": "q38",
+      "difficulty": "hard",
+      "decisiveDepth": 6,
+      "answer": {
+        "option": "5",
+        "cell": "A17",
+        "heading": "south"
+      },
+      "view": {
+        "ahead": 6,
+        "left": [
+          false,
+          false,
+          false,
+          false,
+          true,
+          false,
+          false
+        ],
+        "right": [
+          false,
+          false,
+          false,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "A11",
+          "heading": "south"
+        },
+        {
+          "label": "2",
+          "cell": "Q23",
+          "heading": "south"
+        },
+        {
+          "label": "3",
+          "cell": "S5",
+          "heading": "north"
+        },
+        {
+          "label": "4",
+          "cell": "U17",
+          "heading": "east"
+        },
+        {
+          "label": "5",
+          "cell": "A17",
+          "heading": "south"
+        },
+        {
+          "label": "6",
+          "cell": "E9",
+          "heading": "south"
+        }
+      ],
+      "files": {
+        "view": "q38-view.svg",
+        "options": "q38-options.svg"
+      }
+    },
+    {
+      "id": "q39",
+      "difficulty": "hard",
+      "decisiveDepth": 6,
+      "answer": {
+        "option": "1",
+        "cell": "Q23",
+        "heading": "south"
+      },
+      "view": {
+        "ahead": 6,
+        "left": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "right": [
+          false,
+          false,
+          false,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "Q23",
+          "heading": "south"
+        },
+        {
+          "label": "2",
+          "cell": "A17",
+          "heading": "south"
+        },
+        {
+          "label": "3",
+          "cell": "W7",
+          "heading": "west"
+        },
+        {
+          "label": "4",
+          "cell": "G1",
+          "heading": "north"
+        },
+        {
+          "label": "5",
+          "cell": "E9",
+          "heading": "south"
+        },
+        {
+          "label": "6",
+          "cell": "O11",
+          "heading": "east"
+        }
+      ],
+      "files": {
+        "view": "q39-view.svg",
+        "options": "q39-options.svg"
+      }
+    },
+    {
+      "id": "q40",
+      "difficulty": "hard",
+      "decisiveDepth": 6,
+      "answer": {
+        "option": "1",
+        "cell": "U23",
+        "heading": "west"
+      },
+      "view": {
+        "ahead": 6,
+        "left": [
+          true,
+          false,
+          true,
+          false,
+          false,
+          false,
+          false
+        ],
+        "right": [
+          true,
+          false,
+          true,
+          false,
+          false,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "U23",
+          "heading": "west"
+        },
+        {
+          "label": "2",
+          "cell": "I13",
+          "heading": "east"
+        },
+        {
+          "label": "3",
+          "cell": "O7",
+          "heading": "west"
+        },
+        {
+          "label": "4",
+          "cell": "G19",
+          "heading": "south"
+        },
+        {
+          "label": "5",
+          "cell": "O17",
+          "heading": "west"
+        },
+        {
+          "label": "6",
+          "cell": "S19",
+          "heading": "west"
+        }
+      ],
+      "files": {
+        "view": "q40-view.svg",
+        "options": "q40-options.svg"
+      }
+    },
+    {
+      "id": "q41",
+      "difficulty": "hard",
+      "decisiveDepth": 6,
+      "answer": {
+        "option": "4",
+        "cell": "A9",
+        "heading": "east"
+      },
+      "view": {
+        "ahead": 6,
+        "left": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "right": [
+          false,
+          false,
+          true,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "A3",
+          "heading": "south"
+        },
+        {
+          "label": "2",
+          "cell": "Q23",
+          "heading": "south"
+        },
+        {
+          "label": "3",
+          "cell": "W15",
+          "heading": "east"
+        },
+        {
+          "label": "4",
+          "cell": "A9",
+          "heading": "east"
+        },
+        {
+          "label": "5",
+          "cell": "G19",
+          "heading": "south"
+        },
+        {
+          "label": "6",
+          "cell": "E1",
+          "heading": "south"
+        }
+      ],
+      "files": {
+        "view": "q41-view.svg",
+        "options": "q41-options.svg"
+      }
+    },
+    {
+      "id": "q42",
+      "difficulty": "hard",
+      "decisiveDepth": 6,
+      "answer": {
+        "option": "3",
         "cell": "U17",
         "heading": "east"
       },
@@ -93,13 +2708,80 @@
       "options": [
         {
           "label": "1",
+          "cell": "E17",
+          "heading": "west"
+        },
+        {
+          "label": "2",
           "cell": "Q11",
           "heading": "south"
         },
         {
-          "label": "2",
+          "label": "3",
+          "cell": "U17",
+          "heading": "east"
+        },
+        {
+          "label": "4",
+          "cell": "W7",
+          "heading": "west"
+        },
+        {
+          "label": "5",
           "cell": "M19",
           "heading": "north"
+        },
+        {
+          "label": "6",
+          "cell": "A17",
+          "heading": "south"
+        }
+      ],
+      "files": {
+        "view": "q42-view.svg",
+        "options": "q42-options.svg"
+      }
+    },
+    {
+      "id": "q43",
+      "difficulty": "hard",
+      "decisiveDepth": 6,
+      "answer": {
+        "option": "3",
+        "cell": "E9",
+        "heading": "south"
+      },
+      "view": {
+        "ahead": 6,
+        "left": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ],
+        "right": [
+          false,
+          false,
+          false,
+          false,
+          true,
+          false,
+          false
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "W15",
+          "heading": "east"
+        },
+        {
+          "label": "2",
+          "cell": "E1",
+          "heading": "south"
         },
         {
           "label": "3",
@@ -108,23 +2790,358 @@
         },
         {
           "label": "4",
-          "cell": "Q7",
-          "heading": "south"
+          "cell": "I9",
+          "heading": "north"
         },
         {
           "label": "5",
-          "cell": "U17",
+          "cell": "A3",
+          "heading": "south"
+        },
+        {
+          "label": "6",
+          "cell": "I17",
+          "heading": "west"
+        }
+      ],
+      "files": {
+        "view": "q43-view.svg",
+        "options": "q43-options.svg"
+      }
+    },
+    {
+      "id": "q44",
+      "difficulty": "hard",
+      "decisiveDepth": 6,
+      "answer": {
+        "option": "4",
+        "cell": "G1",
+        "heading": "north"
+      },
+      "view": {
+        "ahead": 6,
+        "left": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ],
+        "right": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "W7",
+          "heading": "north"
+        },
+        {
+          "label": "2",
+          "cell": "O17",
+          "heading": "west"
+        },
+        {
+          "label": "3",
+          "cell": "G19",
+          "heading": "south"
+        },
+        {
+          "label": "4",
+          "cell": "G1",
+          "heading": "north"
+        },
+        {
+          "label": "5",
+          "cell": "O11",
           "heading": "east"
         },
         {
           "label": "6",
-          "cell": "I13",
-          "heading": "east"
+          "cell": "S19",
+          "heading": "west"
         }
       ],
       "files": {
-        "view": "q02-view.svg",
-        "options": "q02-options.svg"
+        "view": "q44-view.svg",
+        "options": "q44-options.svg"
+      }
+    },
+    {
+      "id": "q45",
+      "difficulty": "hard",
+      "decisiveDepth": 6,
+      "answer": {
+        "option": "6",
+        "cell": "O7",
+        "heading": "west"
+      },
+      "view": {
+        "ahead": 6,
+        "left": [
+          false,
+          false,
+          true,
+          false,
+          false,
+          false,
+          true
+        ],
+        "right": [
+          true,
+          false,
+          true,
+          false,
+          false,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "G19",
+          "heading": "south"
+        },
+        {
+          "label": "2",
+          "cell": "I13",
+          "heading": "east"
+        },
+        {
+          "label": "3",
+          "cell": "U23",
+          "heading": "west"
+        },
+        {
+          "label": "4",
+          "cell": "S15",
+          "heading": "east"
+        },
+        {
+          "label": "5",
+          "cell": "G11",
+          "heading": "north"
+        },
+        {
+          "label": "6",
+          "cell": "O7",
+          "heading": "west"
+        }
+      ],
+      "files": {
+        "view": "q45-view.svg",
+        "options": "q45-options.svg"
+      }
+    },
+    {
+      "id": "q46",
+      "difficulty": "hard",
+      "decisiveDepth": 6,
+      "answer": {
+        "option": "3",
+        "cell": "A11",
+        "heading": "south"
+      },
+      "view": {
+        "ahead": 6,
+        "left": [
+          true,
+          false,
+          false,
+          false,
+          true,
+          false,
+          false
+        ],
+        "right": [
+          true,
+          false,
+          false,
+          false,
+          false,
+          false,
+          false
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "A17",
+          "heading": "south"
+        },
+        {
+          "label": "2",
+          "cell": "W15",
+          "heading": "east"
+        },
+        {
+          "label": "3",
+          "cell": "A11",
+          "heading": "south"
+        },
+        {
+          "label": "4",
+          "cell": "W7",
+          "heading": "north"
+        },
+        {
+          "label": "5",
+          "cell": "M19",
+          "heading": "north"
+        },
+        {
+          "label": "6",
+          "cell": "Q23",
+          "heading": "north"
+        }
+      ],
+      "files": {
+        "view": "q46-view.svg",
+        "options": "q46-options.svg"
+      }
+    },
+    {
+      "id": "q47",
+      "difficulty": "hard",
+      "decisiveDepth": 6,
+      "answer": {
+        "option": "5",
+        "cell": "Q11",
+        "heading": "south"
+      },
+      "view": {
+        "ahead": 6,
+        "left": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ],
+        "right": [
+          false,
+          false,
+          false,
+          false,
+          true,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "G3",
+          "heading": "north"
+        },
+        {
+          "label": "2",
+          "cell": "I17",
+          "heading": "west"
+        },
+        {
+          "label": "3",
+          "cell": "U17",
+          "heading": "east"
+        },
+        {
+          "label": "4",
+          "cell": "E9",
+          "heading": "south"
+        },
+        {
+          "label": "5",
+          "cell": "Q11",
+          "heading": "south"
+        },
+        {
+          "label": "6",
+          "cell": "W7",
+          "heading": "west"
+        }
+      ],
+      "files": {
+        "view": "q47-view.svg",
+        "options": "q47-options.svg"
+      }
+    },
+    {
+      "id": "q48",
+      "difficulty": "hard",
+      "decisiveDepth": 6,
+      "answer": {
+        "option": "3",
+        "cell": "I13",
+        "heading": "east"
+      },
+      "view": {
+        "ahead": 6,
+        "left": [
+          true,
+          false,
+          true,
+          false,
+          false,
+          false,
+          true
+        ],
+        "right": [
+          false,
+          false,
+          false,
+          false,
+          false,
+          false,
+          true
+        ]
+      },
+      "options": [
+        {
+          "label": "1",
+          "cell": "O17",
+          "heading": "west"
+        },
+        {
+          "label": "2",
+          "cell": "S19",
+          "heading": "west"
+        },
+        {
+          "label": "3",
+          "cell": "I13",
+          "heading": "east"
+        },
+        {
+          "label": "4",
+          "cell": "G3",
+          "heading": "north"
+        },
+        {
+          "label": "5",
+          "cell": "A13",
+          "heading": "west"
+        },
+        {
+          "label": "6",
+          "cell": "O7",
+          "heading": "west"
+        }
+      ],
+      "files": {
+        "view": "q48-view.svg",
+        "options": "q48-options.svg"
       }
     }
   ]

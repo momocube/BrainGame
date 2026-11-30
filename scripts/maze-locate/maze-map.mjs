@@ -148,6 +148,49 @@ export function analyseViews(grid, { maxDepth = 8, minAhead = 2 } = {}) {
   return { candidates, unique, groups };
 }
 
+/**
+ * Clues a player can actually read in the first-person view: the distance to
+ * the end wall and the side openings from depth 1 onward. The opening beside
+ * the player's own cell (depth 0) falls almost entirely outside the frame, so
+ * it never counts as a clue.
+ */
+export function visibleSignature(view) {
+  const bits = (list) => list.slice(1).map((open) => (open ? '1' : '0')).join('');
+  return `${view.ahead}|${bits(view.left)}|${bits(view.right)}`;
+}
+
+/** Every (cell, heading) on the map with its full view (no depth cap). */
+export function allViews(grid) {
+  const views = [];
+  for (let r = 0; r < grid.length; r += 1) {
+    for (let c = 0; c < grid[0].length; c += 1) {
+      if (grid[r][c] !== 0) continue;
+      for (const heading of HEADINGS) {
+        views.push({ cell: cellLabel(r, c), heading, row: r, column: c, view: describeView(grid, r, c, heading, grid.length) });
+      }
+    }
+  }
+  return views;
+}
+
+/**
+ * The deepest side opening a player must inspect to tell this view apart
+ * from every other view with the same corridor length. Higher = the deciding
+ * clue is further away and smaller on screen = harder.
+ */
+export function decisiveDepth(entry, views) {
+  let worst = 0;
+  for (const other of views) {
+    if (other === entry || other.view.ahead !== entry.view.ahead) continue;
+    let depth = 1;
+    while (depth <= entry.view.ahead
+      && entry.view.left[depth] === other.view.left[depth]
+      && entry.view.right[depth] === other.view.right[depth]) depth += 1;
+    worst = Math.max(worst, depth);
+  }
+  return worst;
+}
+
 export function mapStats(grid) {
   let floor = 0;
   let deadEnds = 0;
