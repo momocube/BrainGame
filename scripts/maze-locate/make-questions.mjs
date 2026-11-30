@@ -1,6 +1,6 @@
 // Build the 迷宮定位 question bank from content/maze-locate/map.json.
-// Every (cell, heading) whose end wall is 2..VIEW_DEPTH cells ahead and whose
-// visible clues match no other place on the map becomes one question with:
+// Every distinct scene (see below) whose end wall is 2..VIEW_DEPTH cells ahead
+// becomes one question; its 6 options contain exactly one place with that picture:
 //   qNN-view.svg     first-person view (the question)
 //   qNN-options.svg  answer map with 6 numbered position+heading markers
 // plus questions.json (answers, difficulty) and review.html (one-page check).
@@ -9,7 +9,7 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { allViews, decisiveDepth, mulberry32, visibleSignature } from './maze-map.mjs';
+import { allViews, mulberry32 } from './maze-map.mjs';
 import { HEADING_LABEL, VIEW_DEPTH, renderMapSvg, renderViewSvg } from './render.mjs';
 
 const args = process.argv.slice(2);
@@ -21,6 +21,7 @@ const random = mulberry32(option('seed', 4));
 const OPTION_COUNT = 6;
 const MIN_AHEAD = 2;
 const MIN_MARKER_DISTANCE = 3;
+const NEAR_WEIGHT = 0.35;
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const contentDir = join(root, 'content', 'maze-locate');
@@ -29,6 +30,7 @@ const map = JSON.parse(readFileSync(join(contentDir, 'map.json'), 'utf8'));
 const grid = map.layout.map((line) => [...line].map((ch) => (ch === '#' ? 1 : 0)));
 
 const parseCell = (cell) => ({ row: cell.charCodeAt(0) - 65, column: Number(cell.slice(1)) - 1 });
+const clueText = (q) => (q.decisiveDepth ? `關鍵線索在第 ${q.decisiveDepth} 格` : '看前方格數就能分辨');
 const DIFFICULTY_LABEL = { easy: '簡單', medium: '中等', hard: '困難' };
 
 function writeQuestionImages(id, number, answer, options) {
@@ -44,7 +46,7 @@ function writeQuestionImages(id, number, answer, options) {
 function writeReviewPage(bank) {
   const cards = bank.questions.map((q, i) => `
 <section>
-  <h2>第 ${i + 1} 題 <small>${q.id}・${DIFFICULTY_LABEL[q.difficulty]}・前方 ${q.view.ahead} 格・關鍵線索在第 ${q.decisiveDepth} 格</small></h2>
+  <h2>第 ${i + 1} 題 <small>${q.id}・${DIFFICULTY_LABEL[q.difficulty]}・前方 ${q.view.ahead} 格・${clueText(q)}</small></h2>
   <div class="pair"><img src="${q.files.view}" alt="${q.id} 題目畫面"><img src="${q.files.options}" alt="${q.id} 選項圖"></div>
   <details><summary>看答案</summary><p>答案 <b>${q.answer.option}</b>：${q.answer.cell} 朝${HEADING_LABEL[q.answer.heading]}</p></details>
 </section>`).join('');
@@ -59,7 +61,7 @@ h2{margin:0 0 12px;font-size:22px} small{font-weight:400;color:#68707a;font-size
 details{margin-top:8px;font-size:18px}
 </style>
 <h1>迷宮定位題庫（${bank.questions.length} 題，${counts}）</h1>
-<p>地圖 ${bank.mapId}；只出盡頭牆在 ${bank.viewDepth} 格內的位置；每題的可見線索在整張地圖上只對應一個位置和方向。</p>
+<p>地圖 ${bank.mapId}；只出盡頭牆在 ${bank.viewDepth} 格內的位置；每題的 6 個選項中只有一個位置看得到這個畫面；同一條走廊只有在看到的景象不同時才會重複出題。</p>
 ${cards}
 </html>
 `);
@@ -75,7 +77,7 @@ function writeReviewReadme(bank) {
 
 <details><summary>看答案</summary>
 
-答案 **${q.answer.option}**：${q.answer.cell} 朝${HEADING_LABEL[q.answer.heading]}（前方 ${q.view.ahead} 格，關鍵線索在第 ${q.decisiveDepth} 格）
+答案 **${q.answer.option}**：${q.answer.cell} 朝${HEADING_LABEL[q.answer.heading]}（前方 ${q.view.ahead} 格，${clueText(q)}）
 
 </details>
 `).join('\n');
@@ -85,7 +87,8 @@ ${counts}。每題左邊是玩家看到的畫面，右邊是答題選項圖；�
 
 - 地圖：${bank.mapId}（23×23，列 A–W、欄 1–23，北方朝上）
 - 只出前方盡頭牆在 ${bank.viewDepth} 格內的位置
-- 每題畫面上看得到的線索，在整張地圖上只對應一個位置和方向
+- 每題的 6 個選項中，只有一個位置看得到這個畫面（地圖上其他沒列為選項的地方可能長得一樣）
+- 同一條走廊、同一個方向，只有在看到的景象不同（多看到一個岔路）時才會出不同的題目
 - 有問題請記下題號（例如「第 12 題」）回報
 
 ${sections}`);
@@ -105,23 +108,50 @@ if (args.includes('--rerender')) {
 }
 
 const views = allViews(grid);
-const signatureCount = new Map();
-for (const entry of views) {
-  const key = visibleSignature(entry.view);
-  signatureCount.set(key, (signatureCount.get(key) ?? 0) + 1);
-}
 const inRange = (entry) => entry.view.ahead >= MIN_AHEAD && entry.view.ahead <= VIEW_DEPTH;
-const answers = views.filter((entry) => inRange(entry) && signatureCount.get(visibleSignature(entry.view)) === 1);
+const sideOpen = (entry, depth) => Boolean(entry.view.left[depth] || entry.view.right[depth]);
+const hasVisibleOpening = (entry) => entry.view.left.slice(1).some(Boolean) || entry.view.right.slice(1).some(Boolean);
+const STEP = { north: [-1, 0], east: [0, 1], south: [1, 0], west: [0, -1] };
+const corridorKey = (entry) => {
+  const [dr, dc] = STEP[entry.heading];
+  return `${entry.row + dr * entry.view.ahead},${entry.column + dc * entry.view.ahead},${entry.heading}`;
+};
+
+// Scenes. In one corridor facing one way, stepping back a cell only makes a
+// different picture if the cell stepped over has a side opening (it becomes
+// visible at depth 1). Otherwise the picture is the same scene pushed further
+// away, like E14 west and E15 west. Each scene gives one question. The same
+// picture in two different corridors is fine: options never include a twin.
+const corridors = new Map();
+for (const entry of views.filter(inRange)) {
+  const key = corridorKey(entry);
+  if (!corridors.has(key)) corridors.set(key, []);
+  corridors.get(key).push(entry);
+}
+const scenes = [];
+for (const list of corridors.values()) {
+  list.sort((a, b) => a.view.ahead - b.view.ahead);
+  list.forEach((entry, i) => {
+    const startsScene = i === 0 || entry.view.ahead !== list[i - 1].view.ahead + 1 || sideOpen(entry, 1);
+    if (startsScene) scenes.push([entry]);
+    else scenes.at(-1).push(entry);
+  });
+}
+// A scene with no side opening at all is just a dead end and gives no clue.
+const usableScenes = scenes.filter((scene) => hasVisibleOpening(scene[0]));
 const distractorPool = views.filter(inRange);
 
 // How different two views look to the player (own-cell openings ignored);
-// small = easy to confuse, a good distractor.
+// small = easy to confuse, a good distractor. 0 = identical picture.
+// A difference close to the player is big on screen and easy to spot, so it
+// weighs more than one far away.
 function difference(a, b) {
   let score = Math.abs(a.ahead - b.ahead) * 1.5;
   const length = Math.max(a.left.length, b.left.length);
   for (let i = 1; i < length; i += 1) {
-    if (Boolean(a.left[i]) !== Boolean(b.left[i])) score += 1;
-    if (Boolean(a.right[i]) !== Boolean(b.right[i])) score += 1;
+    const weight = 1 + (VIEW_DEPTH - i) * NEAR_WEIGHT;
+    if (Boolean(a.left[i]) !== Boolean(b.left[i])) score += weight;
+    if (Boolean(a.right[i]) !== Boolean(b.right[i])) score += weight;
   }
   return score;
 }
@@ -139,7 +169,8 @@ const distance = (a, b) => Math.abs(a.row - b.row) + Math.abs(a.column - b.colum
 
 function pickDistractors(answer) {
   const ranked = distractorPool
-    .filter((entry) => entry.cell !== answer.cell)
+    // Never offer a place that shows exactly the same picture: one correct answer only.
+    .filter((entry) => entry.cell !== answer.cell && difference(answer.view, entry.view) > 0)
     .map((entry) => ({ entry, score: difference(answer.view, entry.view) + random() * 0.8 }))
     .sort((a, b) => a.score - b.score);
   const chosen = [];
@@ -153,47 +184,40 @@ function pickDistractors(answer) {
   return chosen;
 }
 
-// Difficulty from how far away the deciding side opening is.
-const difficultyOf = (depth) => (depth <= 4 ? 'easy' : depth === 5 ? 'medium' : 'hard');
-const ORDER = ['easy', 'medium', 'hard'];
-const allRated = answers.map((entry) => {
-  const depth = decisiveDepth(entry, views);
-  return { entry, depth, difficulty: difficultyOf(depth) };
-});
-
-// Standing a few steps forward or back in the same corridor, facing the same
-// way, gives nearly the same picture. Keep one question per corridor
-// (identified by its end wall and heading), choosing whichever difficulty is
-// least represented so far.
-const corridorKey = ({ entry }) => {
-  const [dr, dc] = { north: [-1, 0], east: [0, 1], south: [1, 0], west: [0, -1] }[entry.heading];
-  return `${entry.row + dr * entry.view.ahead},${entry.column + dc * entry.view.ahead},${entry.heading}`;
-};
-const corridors = new Map();
-for (const q of allRated) {
-  const key = corridorKey(q);
-  if (!corridors.has(key)) corridors.set(key, []);
-  corridors.get(key).push(q);
+// Difficulty: the deepest side opening the player must check to rule out
+// every wrong option with the same corridor length (0 = length alone decides).
+function decisiveAmong(answer, others) {
+  let worst = 0;
+  for (const other of others) {
+    if (other.view.ahead !== answer.view.ahead) continue;
+    let depth = 1;
+    while (answer.view.left[depth] === other.view.left[depth] && answer.view.right[depth] === other.view.right[depth]) depth += 1;
+    worst = Math.max(worst, depth);
+  }
+  return worst;
 }
-const tally = { easy: 0, medium: 0, hard: 0 };
-const rated = [...corridors.values()]
-  .sort((a, b) => a.length - b.length)
-  .map((group) => {
-    const pick = shuffle(group).sort((a, b) => tally[a.difficulty] - tally[b.difficulty])[0];
-    tally[pick.difficulty] += 1;
-    return pick;
-  });
+const difficultyOf = (depth) => (depth <= 2 ? 'easy' : depth <= 4 ? 'medium' : 'hard');
+const ORDER = ['easy', 'medium', 'hard'];
+
+// One question per scene; within a scene pick a random standing cell.
+const rated = usableScenes.map((scene) => {
+  const entry = scene[Math.floor(random() * scene.length)];
+  const others = pickDistractors(entry);
+  const depth = decisiveAmong(entry, others);
+  return { entry, others, depth, difficulty: difficultyOf(depth) };
+});
 const ordered = ORDER.flatMap((level) => shuffle(rated.filter((q) => q.difficulty === level)));
 
 // Spread the correct option evenly over positions 1..6.
 const correctSlots = shuffle(ordered.map((_, i) => i % OPTION_COUNT));
+const idWidth = String(ordered.length).length < 2 ? 2 : String(ordered.length).length;
 
-const questions = ordered.map(({ entry, depth, difficulty }, index) => {
-  const others = shuffle(pickDistractors(entry));
+const questions = ordered.map(({ entry, others, depth, difficulty }, index) => {
+  const shuffled = shuffle(others);
   const slot = correctSlots[index];
-  const placed = [...others.slice(0, slot), entry, ...others.slice(slot)];
+  const placed = [...shuffled.slice(0, slot), entry, ...shuffled.slice(slot)];
   const options = placed.map((o, i) => ({ label: String(i + 1), cell: o.cell, heading: o.heading }));
-  const id = `q${String(index + 1).padStart(2, '0')}`;
+  const id = `q${String(index + 1).padStart(idWidth, '0')}`;
   writeQuestionImages(id, index + 1, entry, options);
   return {
     id,
@@ -212,6 +236,3 @@ writeFileSync(join(outDir, 'questions.json'), `${JSON.stringify(bank, null, 2)}\
 writeReviewPage(bank);
 writeReviewReadme(bank);
 console.log(`${questions.length} questions: ${JSON.stringify(difficultyCounts)}`);
-for (const q of questions) {
-  console.log(`${q.id} ${q.difficulty.padEnd(6)} answer ${q.answer.option} = ${q.answer.cell} ${q.answer.heading}`);
-}

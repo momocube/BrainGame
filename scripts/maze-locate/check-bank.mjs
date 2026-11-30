@@ -1,6 +1,6 @@
 // Independent check of the 迷宮定位 question bank. Re-walks the map from
 // map.json with its own code (no shared view logic with the generator) and
-// verifies every question. Exits non-zero on any problem.
+// verifies every question: one correct option only, distinct scenes per corridor. Exits non-zero on any problem.
 // Usage: node scripts/maze-locate/check-bank.mjs
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
@@ -57,22 +57,35 @@ for (const [index, q] of bank.questions.entries()) {
   const key = `${q.answer.cell}-${q.answer.heading}`;
   if (answerKeys.has(key)) fail(id, `duplicate question ${key}`);
   answerKeys.add(key);
-  // Same corridor + same heading = near-identical picture, even if shifted.
+  // Same corridor + same heading is only allowed when the player sees a
+  // different scene: the cells between the two standing spots must contain a
+  // side opening, otherwise one picture is the other pushed further away.
   {
-    const [[fr, fc]] = DIRS[q.answer.heading];
+    const [[fr, fc], [rr, rc]] = DIRS[q.answer.heading];
     let ahead = 0;
     while (floor(ar + fr * (ahead + 1), ac + fc * (ahead + 1))) ahead += 1;
     const corridor = `${ar + fr * ahead},${ac + fc * ahead},${q.answer.heading}`;
-    if (corridorOwner.has(corridor)) fail(id, `same corridor and heading as ${corridorOwner.get(corridor)}`);
-    else corridorOwner.set(corridor, id);
+    for (const other of corridorOwner.get(corridor) ?? []) {
+      const [far, near] = other.ahead > ahead ? [other, { r: ar, c: ac, ahead }] : [{ r: ar, c: ac, ahead }, other];
+      let newOpening = false;
+      for (let d = 1; d <= far.ahead - near.ahead; d += 1) {
+        const cr = far.r + fr * d;
+        const cc = far.c + fc * d;
+        if (floor(cr - rr, cc - rc) || floor(cr + rr, cc + rc)) newOpening = true;
+      }
+      if (!newOpening) fail(id, `same scene as ${other.id} (same corridor, nothing new in between)`);
+    }
+    if (!corridorOwner.has(corridor)) corridorOwner.set(corridor, []);
+    corridorOwner.get(corridor).push({ id, r: ar, c: ac, ahead });
   }
 
   const view = seen(ar, ac, q.answer.heading);
   if (view.ahead < 2 || view.ahead > bank.viewDepth) fail(id, `end wall ${view.ahead} cells ahead (allowed 2..${bank.viewDepth})`);
   if (view.ahead !== q.view.ahead) fail(id, `stored ahead ${q.view.ahead} but map gives ${view.ahead}`);
 
-  const twins = everyView.filter((v) => v.text === view.text && !(v.r === ar && v.c === ac && v.heading === q.answer.heading));
-  if (twins.length) fail(id, `same view also at ${twins.map((v) => `${String.fromCharCode(65 + v.r)}${v.c + 1} ${v.heading}`).join(', ')}`);
+  // The same picture elsewhere on the map is allowed, but at least one side
+  // opening must be visible or the picture carries no clue.
+  if (!/[LR]/.test(view.text)) fail(id, 'no visible side opening');
 
   if (q.options.length !== bank.optionCount) fail(id, `${q.options.length} options`);
   q.options.forEach((o, i) => { if (o.label !== String(i + 1)) fail(id, `option ${i} labelled ${o.label}`); });
@@ -97,7 +110,7 @@ for (const [index, q] of bank.questions.entries()) {
     && readFileSync(join(questionDir, q.files.view), 'utf8') !== renderViewSvg(grid, ar, ac, q.answer.heading)) {
     fail(id, 'view image does not match the answer position');
   }
-  if (q.id !== `q${String(index + 1).padStart(2, '0')}`) fail(id, 'ids out of order');
+  if (q.id !== `q${String(index + 1).padStart(Math.max(2, String(bank.questions.length).length), '0')}`) fail(id, 'ids out of order');
   answerSlots.set(q.answer.option, (answerSlots.get(q.answer.option) ?? 0) + 1);
 }
 
