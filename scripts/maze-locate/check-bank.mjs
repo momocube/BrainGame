@@ -47,6 +47,7 @@ const problems = [];
 const fail = (id, message) => problems.push(`${id}: ${message}`);
 const answerSlots = new Map();
 const answerKeys = new Set();
+const corridorOwner = new Map();
 
 for (const [index, q] of bank.questions.entries()) {
   const { id } = q;
@@ -56,6 +57,15 @@ for (const [index, q] of bank.questions.entries()) {
   const key = `${q.answer.cell}-${q.answer.heading}`;
   if (answerKeys.has(key)) fail(id, `duplicate question ${key}`);
   answerKeys.add(key);
+  // Same corridor + same heading = near-identical picture, even if shifted.
+  {
+    const [[fr, fc]] = DIRS[q.answer.heading];
+    let ahead = 0;
+    while (floor(ar + fr * (ahead + 1), ac + fc * (ahead + 1))) ahead += 1;
+    const corridor = `${ar + fr * ahead},${ac + fc * ahead},${q.answer.heading}`;
+    if (corridorOwner.has(corridor)) fail(id, `same corridor and heading as ${corridorOwner.get(corridor)}`);
+    else corridorOwner.set(corridor, id);
+  }
 
   const view = seen(ar, ac, q.answer.heading);
   if (view.ahead < 2 || view.ahead > bank.viewDepth) fail(id, `end wall ${view.ahead} cells ahead (allowed 2..${bank.viewDepth})`);

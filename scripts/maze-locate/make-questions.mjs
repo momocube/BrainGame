@@ -156,10 +156,33 @@ function pickDistractors(answer) {
 // Difficulty from how far away the deciding side opening is.
 const difficultyOf = (depth) => (depth <= 4 ? 'easy' : depth === 5 ? 'medium' : 'hard');
 const ORDER = ['easy', 'medium', 'hard'];
-const rated = answers.map((entry) => {
+const allRated = answers.map((entry) => {
   const depth = decisiveDepth(entry, views);
   return { entry, depth, difficulty: difficultyOf(depth) };
 });
+
+// Standing a few steps forward or back in the same corridor, facing the same
+// way, gives nearly the same picture. Keep one question per corridor
+// (identified by its end wall and heading), choosing whichever difficulty is
+// least represented so far.
+const corridorKey = ({ entry }) => {
+  const [dr, dc] = { north: [-1, 0], east: [0, 1], south: [1, 0], west: [0, -1] }[entry.heading];
+  return `${entry.row + dr * entry.view.ahead},${entry.column + dc * entry.view.ahead},${entry.heading}`;
+};
+const corridors = new Map();
+for (const q of allRated) {
+  const key = corridorKey(q);
+  if (!corridors.has(key)) corridors.set(key, []);
+  corridors.get(key).push(q);
+}
+const tally = { easy: 0, medium: 0, hard: 0 };
+const rated = [...corridors.values()]
+  .sort((a, b) => a.length - b.length)
+  .map((group) => {
+    const pick = shuffle(group).sort((a, b) => tally[a.difficulty] - tally[b.difficulty])[0];
+    tally[pick.difficulty] += 1;
+    return pick;
+  });
 const ordered = ORDER.flatMap((level) => shuffle(rated.filter((q) => q.difficulty === level)));
 
 // Spread the correct option evenly over positions 1..6.
