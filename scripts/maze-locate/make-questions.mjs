@@ -206,7 +206,22 @@ const rated = usableScenes.map((scene) => {
   const depth = decisiveAmong(entry, others);
   return { entry, others, depth, difficulty: difficultyOf(depth) };
 });
-const ordered = ORDER.flatMap((level) => shuffle(rated.filter((q) => q.difficulty === level)));
+// Shortest corridors (end wall MIN_AHEAD cells ahead) can only open at their
+// last cell, so they show just three pictures (left, right or both). Keep as
+// many of them as there are medium questions, split evenly over the three
+// pictures, so easy no longer outweighs the rest.
+const pictureOf = ({ entry }) => `L${entry.view.left.slice(1).map(Number).join('')} R${entry.view.right.slice(1).map(Number).join('')}`;
+const shortOnes = rated.filter(({ entry }) => entry.view.ahead === MIN_AHEAD);
+const shortPictures = new Map();
+for (const q of shuffle(shortOnes)) {
+  if (!shortPictures.has(pictureOf(q))) shortPictures.set(pictureOf(q), []);
+  shortPictures.get(pictureOf(q)).push(q);
+}
+const shortTarget = rated.filter((q) => q.difficulty === 'medium').length;
+const perPicture = Math.ceil(shortTarget / Math.max(1, shortPictures.size));
+const keptShort = new Set([...shortPictures.values()].flatMap((list) => list.slice(0, perPicture)));
+const kept = rated.filter((q) => q.entry.view.ahead !== MIN_AHEAD || keptShort.has(q));
+const ordered = ORDER.flatMap((level) => shuffle(kept.filter((q) => q.difficulty === level)));
 
 // Spread the correct option evenly over positions 1..6.
 const correctSlots = shuffle(ordered.map((_, i) => i % OPTION_COUNT));
@@ -231,7 +246,7 @@ const questions = ordered.map(({ entry, others, depth, difficulty }, index) => {
 });
 
 const difficultyCounts = Object.fromEntries(ORDER.map((level) => [level, questions.filter((q) => q.difficulty === level).length]));
-const bank = { mapId: map.id, viewDepth: VIEW_DEPTH, optionCount: OPTION_COUNT, difficultyCounts, questions };
+const bank = { mapId: map.id, shortCorridorPerPicture: perPicture, viewDepth: VIEW_DEPTH, optionCount: OPTION_COUNT, difficultyCounts, questions };
 writeFileSync(join(outDir, 'questions.json'), `${JSON.stringify(bank, null, 2)}\n`);
 writeReviewPage(bank);
 writeReviewReadme(bank);

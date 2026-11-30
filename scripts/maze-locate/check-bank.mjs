@@ -114,6 +114,19 @@ for (const [index, q] of bank.questions.entries()) {
   answerSlots.set(q.answer.option, (answerSlots.get(q.answer.option) ?? 0) + 1);
 }
 
+// Shortest corridors only show three pictures; each may appear at most
+// shortCorridorPerPicture times.
+{
+  const shortPictures = new Map();
+  for (const q of bank.questions) {
+    const [r, c] = parse(q.answer.cell);
+    const v = seen(r, c, q.answer.heading);
+    if (v.ahead === 2) shortPictures.set(v.text, (shortPictures.get(v.text) ?? 0) + 1);
+  }
+  for (const [picture, n] of shortPictures) {
+    if (!(n <= bank.shortCorridorPerPicture)) problems.push(`2-cell picture ${picture} used ${n} times (limit ${bank.shortCorridorPerPicture})`);
+  }
+}
 const slots = [...answerSlots.values()];
 if (Math.max(...slots) - Math.min(...slots) > 1) problems.push(`answer positions unbalanced: ${JSON.stringify(Object.fromEntries(answerSlots))}`);
 
