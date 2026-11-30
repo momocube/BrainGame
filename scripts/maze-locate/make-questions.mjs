@@ -9,8 +9,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { allViews, mulberry32 } from './maze-map.mjs';
-import { HEADING_LABEL, VIEW_DEPTH, renderMapSvg, renderViewSvg } from './render.mjs';
+import { allViews, mulberry32 } from '../../public/maze-locate/maze-map.mjs';
+import { HEADING_LABEL, VIEW_DEPTH, renderMapSvg, renderViewSvg } from '../../public/maze-locate/render.mjs';
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => {
@@ -94,6 +94,20 @@ ${counts}。每題左邊是玩家看到的畫面，右邊是答題選項圖；�
 ${sections}`);
 }
 
+// Runtime copy for the game: map layout and answers only, no images. The
+// stage draws the view and the option map itself from this data.
+function runtimeBank(bank) {
+  return {
+    mapId: bank.mapId,
+    layout: map.layout,
+    viewDepth: bank.viewDepth,
+    optionCount: bank.optionCount,
+    questions: bank.questions.map(({ id, difficulty, answer, options }) => ({ id, difficulty, answer, options }))
+  };
+}
+const writeRuntimeBank = (bank) => writeFileSync(join(root, 'config', 'maze-locate.v1.json'), `${JSON.stringify(runtimeBank(bank), null, 2)}
+`);
+
 mkdirSync(outDir, { recursive: true });
 
 // --rerender: redraw the images of the existing questions.json (same answers
@@ -103,6 +117,7 @@ if (args.includes('--rerender')) {
   bank.questions.forEach((q, i) => writeQuestionImages(q.id, i + 1, q.answer, q.options));
   writeReviewPage(bank);
   writeReviewReadme(bank);
+  writeRuntimeBank(bank);
   console.log(`re-rendered ${bank.questions.length} questions`);
   process.exit(0);
 }
@@ -250,4 +265,5 @@ const bank = { mapId: map.id, shortCorridorPerPicture: perPicture, viewDepth: VI
 writeFileSync(join(outDir, 'questions.json'), `${JSON.stringify(bank, null, 2)}\n`);
 writeReviewPage(bank);
 writeReviewReadme(bank);
+writeRuntimeBank(bank);
 console.log(`${questions.length} questions: ${JSON.stringify(difficultyCounts)}`);

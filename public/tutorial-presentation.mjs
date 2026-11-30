@@ -67,6 +67,15 @@ function map(step) {
   if(step===0)return svg('<path d="M100 320 L240 160 L400 160 L540 320Z" fill="#203d59" stroke="#8eb4d1" stroke-width="3"/><path d="M180 250 L220 170 L260 250Z" fill="#42c9ff"/>'+rect(380,174,70,76,'#ffc84f')+text(320,365,'前方：左邊藍三角、右邊黃方塊',25));
   return svg(rect(160,20,320,290,'#17344c')+'<path d="M210 150 L240 80 L270 150Z" fill="#42c9ff"/>'+rect(370,80,60,70,'#ffc84f')+text(320,247,'A ↑',40,step===2?'#70e4ce':'#fff')+text(320,55,'B ↓',30)+(step===1?pointer(320,247):confirm('選 A → 確定')));
 }
+// 迷宮定位: corridor picture, then the map with a numbered arrow, then confirm.
+function maze(step) {
+  if(step===0)return svg('<rect x="120" y="20" width="400" height="300" fill="#e2e5e8"/><path d="M120 20 L250 120 L250 220 L120 320Z" fill="#5c6470"/><path d="M520 20 L390 120 L390 220 L520 320Z" fill="#5c6470"/><rect x="250" y="120" width="140" height="100" fill="#2e333b"/><path d="M190 73 L250 120 L250 220 L190 267Z" fill="#e2e5e8"/>'+text(320,370,'深色是牆・缺口是岔路',28));
+  const cells=['#####','#...#','#.#.#','#...#','#####'];
+  let content='';
+  cells.forEach((line,r)=>[...line].forEach((ch,c)=>{content+=`<rect x="${195+c*50}" y="${30+r*50}" width="50" height="50" fill="${ch==='#'?'#2b2f36':'#ffffff'}" stroke="#9aa3ad"/>`;}));
+  content+='<polygon points="270,120 258,145 282,145" fill="#d9480f"/><circle cx="270" cy="155" r="15" fill="#d9480f" stroke="#fff" stroke-width="3"/>'+text(270,156,'3',20);
+  return svg(content+(step===1?pointer(270,155):confirm('選 3 → 確定')));
+}
 function slither(step) {
   const x=210,y=40,size=110;
   let content='';
@@ -90,7 +99,9 @@ const stories={
   slitherlink:{steps:['看數字決定邊數','點邊畫線或打叉','連成一個封閉圈'],draw:slither}
 };
 export function illustratedTutorial(gameId, config = {}) {
-  const story = gameId === 'map_view' && config.questionMode === 'object_views'
+  const story = gameId === 'map_view' && config.questionMode === 'maze_locate'
+    ? {steps:['看走廊畫面','在地圖找位置和方向','點選號碼，按確定'],draw:maze}
+    : gameId === 'map_view' && config.questionMode === 'object_views'
     ? {steps:['看 L 型三視圖','比對六個立體物件','點選答案，按確定'],draw:objectViews} : stories[gameId];
   if(!story)throw new Error(`沒有圖解教學：${gameId}`);
   return {steps:[...story.steps],frames:story.steps.map((label,index)=>({label,svg:story.draw?.(index)??null}))};

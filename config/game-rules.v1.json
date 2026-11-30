@@ -1,7 +1,7 @@
 {
-  "rulesVersion": "1.0.19",
+  "rulesVersion": "1.0.20",
   "status": "prototype_in_progress",
-  "updatedAt": "2026-11-26",
+  "updatedAt": "2026-11-30",
   "common": {
     "sessionDurationSeconds": 2700,
     "countdownSeconds": 3,
@@ -353,7 +353,7 @@
       "communityRevealSeconds": 3
     },
     "map_view": {
-      "displayName": "2D／3D 地圖定位",
+      "displayName": "迷宮定位",
       "rounds": 20,
       "playSeconds": 30,
       "optionCount": 6,
@@ -400,24 +400,27 @@
           "lastRound": 6,
           "mapColumns": 7,
           "mapRows": 7,
-          "landmarkTypes": 3
+          "landmarkTypes": 3,
+          "mazeDifficulty": "easy"
         },
         {
           "firstRound": 7,
           "lastRound": 14,
           "mapColumns": 9,
           "mapRows": 9,
-          "landmarkTypes": 4
+          "landmarkTypes": 4,
+          "mazeDifficulty": "medium"
         },
         {
           "firstRound": 15,
           "lastRound": 20,
           "mapColumns": 11,
           "mapRows": 11,
-          "landmarkTypes": 5
+          "landmarkTypes": 5,
+          "mazeDifficulty": "hard"
         }
       ],
-      "questionMode": "object_views"
+      "questionMode": "maze_locate"
     },
     "memory_sequence": {
       "displayName": "數字速記",

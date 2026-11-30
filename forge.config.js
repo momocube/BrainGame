@@ -6,6 +6,7 @@ export default {
     appBundleId: 'tw.704.braingame',
     ignore: [
       /^\/docs(?:\/|$)/,
+      /^\/content(?:\/|$)/,
       /^\/tests(?:\/|$)/,
       /^\/tmp(?:\/|$)/,
       /^\/data(?:\/|$)/,

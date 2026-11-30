@@ -395,7 +395,12 @@ function validateGameStructure(gameId, config) {
     config.cameraAzimuthDegrees.forEach((angle, index) => assertInteger(angle, `cube_count.cameraAzimuthDegrees[${index}]`, 0, 359));
   }
   if (gameId === 'map_view') {
-    if (config.questionMode !== undefined && config.questionMode !== 'object_views') throw new Error('map_view.questionMode 設定不支援');
+    if (config.questionMode !== undefined && !['object_views', 'maze_locate'].includes(config.questionMode)) throw new Error('map_view.questionMode 設定不支援');
+    if (config.questionMode === 'maze_locate' && (config.choiceGridRect.y < 128 || config.confirmRect.y < 128 ||
+        (config.choiceGridRect.y < config.confirmRect.y + config.confirmRect.height &&
+         config.choiceGridRect.y + config.choiceGridRect.height > config.confirmRect.y))) {
+      throw new Error('迷宮定位選項與確認區不可重疊');
+    }
     if (config.questionMode === 'object_views' && (config.answerIncludesPositionAndHeading ||
         config.choiceGridRect.y < 128 || config.confirmRect.y < 128 ||
         (config.choiceGridRect.y < config.confirmRect.y + config.confirmRect.height &&
@@ -455,6 +460,9 @@ function assertBands(gameId, config) {
       if (band.landmarkTypes < config.minimumDistinctVisibleClues) {
         throw new Error('地圖地標數不可少於要求的可見線索數');
       }
+      if (config.questionMode === 'maze_locate' && !['easy', 'medium', 'hard'].includes(band.mazeDifficulty)) {
+        throw new Error('迷宮定位每個難度級距必須指定 easy、medium 或 hard');
+      }
     } else if (gameId === 'slitherlink') {
       const cells = config.boardColumns * config.boardRows;
       assertInteger(band.cluesMin, 'slitherlink.cluesMin', 0, cells);
@@ -503,7 +511,7 @@ export function getEditableRuleSettings(rules) {
   for (const [gameId, config] of Object.entries(rules.games)) {
     const settings = { enabled: config.enabled !== false };
     for (const field of EDITABLE_GAME_FIELDS) {
-      if (gameId === 'map_view' && config.questionMode === 'object_views' && ['difficultyBands', 'minimumDistinctVisibleClues'].includes(field)) continue;
+      if (gameId === 'map_view' && ['object_views', 'maze_locate'].includes(config.questionMode) && ['difficultyBands', 'minimumDistinctVisibleClues'].includes(field)) continue;
       if (Object.hasOwn(config, field)) settings[field] = structuredClone(config[field]);
     }
     games[gameId] = settings;
@@ -530,7 +538,7 @@ export function applyEditableRuleSettings(rules, settings) {
         continue;
       }
       if (!EDITABLE_GAME_FIELDS.has(field) || !Object.hasOwn(config, field) ||
-          (gameId === 'map_view' && config.questionMode === 'object_views' && ['difficultyBands', 'minimumDistinctVisibleClues'].includes(field))) {
+          (gameId === 'map_view' && ['object_views', 'maze_locate'].includes(config.questionMode) && ['difficultyBands', 'minimumDistinctVisibleClues'].includes(field))) {
         throw new Error(`${gameId}.${field} 不允許從後台修改`);
       }
       if (field === 'difficultyBands') {

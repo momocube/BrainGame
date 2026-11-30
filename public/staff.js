@@ -185,7 +185,7 @@ function renderRuleSettings(settings) {
   for (const [gameId, config] of Object.entries(settings.games ?? {})) {
     const card = document.createElement('article'); card.className = 'rule-game'; card.dataset.gameId = gameId;
     const head = document.createElement('div'); head.className = 'rule-game-head';
-    const title = document.createElement('strong'); title.textContent = gameLabels[gameId] ?? gameId;
+    const title = document.createElement('strong'); title.textContent = state?.availableGames?.find((game) => game.id === gameId)?.name ?? gameLabels[gameId] ?? gameId;
     const enabledLabel = document.createElement('label'); enabledLabel.className = 'rule-enabled';
     const enabled = document.createElement('input'); enabled.type = 'checkbox'; enabled.className = 'rule-enabled-input';
     enabled.checked = config.enabled !== false;

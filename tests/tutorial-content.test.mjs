@@ -82,8 +82,8 @@ test('all eight games have three concise illustrated tutorial steps', () => {
   assert.throws(()=>illustratedTutorial('unknown_game'), /沒有圖解教學/);
 });
 
-test('new object-view tutorial explains L layout and solid choices instead of map coordinates', () => {
-  const config=rules.games.map_view;
+test('object-view tutorial explains L layout and solid choices instead of map coordinates', () => {
+  const config={...rules.games.map_view,questionMode:'object_views'};
   const guide=getGameTutorial('map_view',config);
   assert.match(guide.goal,/六個立體物件/);
   assert.match(guide.steps.join(' '),/L 型/);
@@ -93,4 +93,17 @@ test('new object-view tutorial explains L layout and solid choices instead of ma
   assert.match(story.steps[0],/三視圖/);
   const old=structuredClone(config);delete old.questionMode;
   assert.match(getGameTutorial('map_view',old).goal,/拍攝者/);
+});
+
+test('maze tutorial explains dark walls, numbered map options and confirmation', () => {
+  const config=rules.games.map_view;
+  assert.equal(config.questionMode,'maze_locate');
+  const guide=getGameTutorial('map_view',config);
+  assert.match(guide.goal,/走廊畫面/);
+  assert.match(guide.steps.join(' '),/深色是牆/);
+  assert.match(guide.steps.join(' '),/1–6 號/);
+  const story=illustratedTutorial('map_view',config);
+  assert.equal(story.frames.length,3);
+  assert.ok(story.frames.every(f=>f.svg.includes('<svg')&&f.svg.includes('</svg>')));
+  assert.match(story.steps[0],/走廊/);
 });

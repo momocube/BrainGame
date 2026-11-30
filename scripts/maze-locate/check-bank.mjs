@@ -5,7 +5,7 @@
 import { existsSync, readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { renderViewSvg } from './render.mjs';
+import { renderViewSvg } from '../../public/maze-locate/render.mjs';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..', '..');
 const contentDir = join(root, 'content', 'maze-locate');
@@ -129,6 +129,20 @@ for (const [index, q] of bank.questions.entries()) {
 }
 const slots = [...answerSlots.values()];
 if (Math.max(...slots) - Math.min(...slots) > 1) problems.push(`answer positions unbalanced: ${JSON.stringify(Object.fromEntries(answerSlots))}`);
+
+// The game reads config/maze-locate.v1.json; it must match this bank exactly.
+{
+  const runtimeFile = join(root, 'config', 'maze-locate.v1.json');
+  if (!existsSync(runtimeFile)) problems.push('missing config/maze-locate.v1.json');
+  else {
+    const runtime = JSON.parse(readFileSync(runtimeFile, 'utf8'));
+    const expected = bank.questions.map(({ id, difficulty, answer, options }) => ({ id, difficulty, answer, options }));
+    if (runtime.mapId !== bank.mapId || JSON.stringify(runtime.layout) !== JSON.stringify(map.layout) ||
+        runtime.viewDepth !== bank.viewDepth || JSON.stringify(runtime.questions) !== JSON.stringify(expected)) {
+      problems.push('config/maze-locate.v1.json is out of date: run make-questions.mjs --rerender');
+    }
+  }
+}
 
 console.log(`checked ${bank.questions.length} questions against ${everyView.length} map views`);
 console.log(`answer positions: ${JSON.stringify(Object.fromEntries([...answerSlots].sort()))}`);

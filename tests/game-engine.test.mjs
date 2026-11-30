@@ -4,7 +4,6 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { GameEngine, GAME_IDS, evaluateFiveCardHand, evaluateBestPokerHand, preflightGameQuestions } from '../src/game-engine.mjs';
-import { objectProjectionSignature } from '../public/object-views.mjs';
 import { cubeColumnsAreReadable } from '../src/cube-visibility.mjs';
 import { createStageSnapshot } from '../src/stage-view.mjs';
 import { handleMouseInput } from '../src/mouse-input.mjs';
@@ -164,7 +163,7 @@ test('a round seed reproduces every game question and per-player variant', () =>
 
     assert.equal(first.seed, seed, `${gameId} records its seed`);
     assert.equal(first.rngAlgorithm, 'mulberry32-v1');
-    assert.equal(first.generatorVersion, '1.0.5');
+    assert.equal(first.generatorVersion, '1.0.6');
     assert.equal(first.rulesVersion, rules.rulesVersion);
     assert.equal(first.questionId, replay.questionId);
     assert.deepEqual(first.question, replay.question, `${gameId} question regenerates from its seed`);
@@ -267,9 +266,9 @@ test('difficulty boundaries generate valid questions for every round band', () =
       } else if (gameId === 'map_view') {
         assert.equal(question.choices.length, rules.games.map_view.optionCount);
         assert.equal(question.choices.filter((choice) => choice.correct).length, 1);
-        assert.equal(question.kind, 'object_views');
-        assert.equal(new Set(question.choices.map((choice) => objectProjectionSignature(choice.object))).size, question.choices.length);
-        assert.equal(objectProjectionSignature(question.object), objectProjectionSignature(question.choices.find(c => c.id === question.correctId).object));
+        assert.equal(question.kind, 'maze_locate');
+        assert.equal(question.difficulty, rules.games.map_view.difficultyBands.find((band) => round >= band.firstRound && round <= band.lastRound).mazeDifficulty);
+        assert.equal(question.correct.id, question.correctId);
       } else if (gameId === 'memory_sequence') {
         assert.equal(question.count, rules.games.memory_sequence.numberCountByRound[round - 1]);
         assert.equal(question.memorySeconds, rules.games.memory_sequence.memorySecondsByRound[round - 1]);
@@ -2292,9 +2291,10 @@ test('mine openings are bounded across all rounds without truncating flood revea
   }
 });
 test('object-view snapshots hide answer flags and the six choices accept confirmation', () => {
-  const engine=createEngine('map_view',{seed:83});
+  const objectRules=structuredClone(rules);objectRules.games.map_view.questionMode='object_views';
+  const engine=createEngine('map_view',{seed:83,gameRules:objectRules});
   const q=engine.state.currentRound.question;
-  const view=createStageSnapshot(engine,rules,zones);
+  const view=createStageSnapshot(engine,objectRules,zones);
   assert.equal(view.currentRound.question.kind,'object_views');
   assert.equal(view.currentRound.question.correctId,undefined);
   assert.ok(view.currentRound.question.choices.every(c=>c.correct===undefined));

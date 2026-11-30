@@ -1,4 +1,18 @@
 import { pokerTiming, pokerStage } from '../public/poker-timing.mjs';
+import { renderViewSvg } from '../public/maze-locate/render.mjs';
+import { loadMazeBank, parseMazeCell } from './maze-bank.mjs';
+
+// The first-person picture is drawn here so the answer position never leaves
+// the server before results; cache it per maze question.
+const mazeViewCache = new Map();
+function mazeViewSvg(question) {
+  if (!mazeViewCache.has(question.mazeId)) {
+    const bank = loadMazeBank();
+    const { row, column } = parseMazeCell(question.correct.cell);
+    mazeViewCache.set(question.mazeId, renderViewSvg(bank.grid, row, column, question.correct.heading));
+  }
+  return mazeViewCache.get(question.mazeId);
+}
 
 /**
  * Build the public projection for the shared game display.
@@ -102,7 +116,11 @@ export function createStageSnapshot(engine, rules, zones) {
       community: (config.communityCardsVisibleDuringMemory || elapsedMs >= pokerTiming(config).memoryEnd || resultPhase) ? question.community.map((card) => card.label) : null
     };
   } else if (gameId === 'map_view') {
-    publicQuestion = question.kind === 'object_views' ? {
+    publicQuestion = question.kind === 'maze_locate' ? {
+      kind: question.kind, mapId: question.mapId, layout: loadMazeBank().layout, difficulty: question.difficulty,
+      viewSvg: mazeViewSvg(question),
+      choices: question.choices.map(({ id, cell, heading }) => ({ id, cell, heading }))
+    } : question.kind === 'object_views' ? {
       kind: question.kind, object: structuredClone(question.object),
       choices: question.choices.map(({ id, object }) => ({ id, object: structuredClone(object) }))
     } : {

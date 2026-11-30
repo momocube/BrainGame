@@ -4,8 +4,8 @@
 import { mkdirSync, writeFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { analyseViews, carveMaze, mapStats, mulberry32, rowLabel } from './maze-map.mjs';
-import { renderMapSvg } from './render.mjs';
+import { analyseViews, carveMaze, mapStats, mulberry32, rowLabel } from '../../public/maze-locate/maze-map.mjs';
+import { renderMapSvg } from '../../public/maze-locate/render.mjs';
 
 const args = process.argv.slice(2);
 const option = (name, fallback) => {

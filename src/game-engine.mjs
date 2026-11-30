@@ -3,6 +3,7 @@ import { orthographicSignature, remainingSolidCells } from '../public/solid-view
 import crypto from 'node:crypto';
 import { pokerTiming } from '../public/poker-timing.mjs';
 import { resolvePlayerLayout } from './player-layouts.mjs';
+import { loadMazeBank, visibleMazePicture } from './maze-bank.mjs';
 import { cubeColumnsAreReadable } from './cube-visibility.mjs';
 import { validateGameRules } from './game-rules.mjs';
 import { EXIT_CONTROL_ZONE, canPlayerExit, exitActionAt } from '../public/exit-control.mjs';
@@ -25,7 +26,7 @@ const CARD_RANKS = '23456789TJQKA';
 const CARD_SUITS = ['♣', '♦', '♥', '♠'];
 const RANDOM_GAME_ID = 'random';
 const RNG_ALGORITHM = 'mulberry32-v1';
-const QUESTION_GENERATOR_VERSION = '1.0.5';
+const QUESTION_GENERATOR_VERSION = '1.0.6';
 // TouchService 704 uses a 2688×3840 canvas. Rotate clockwise, then remove
 // the 512 px blank strip to match the 3328×2688 CAD player-zone profile.
 const TOUCH_CANVAS_HEIGHT = 3840;
@@ -348,8 +349,33 @@ function makePoker(round, config, randomInt) {
   return { round, cards, community: selected.slice(config.memoryCards), cardLocations: 'ABCDEFGHIJKLMNOP' };
 }
 
-function makeMapQuestion(round, config, randomInt) {
+/**
+ * 迷宮定位: take a prepared question from the verified bank. The band decides
+ * the difficulty; questions already used earlier in this game run are skipped
+ * while others remain.
+ */
+function makeMazeQuestion(round, config, randomInt, { usedMazeIds = [] } = {}) {
+  const bank = loadMazeBank();
+  const difficulty = difficultyBand(config, round).mazeDifficulty;
+  const pool = bank.byDifficulty[difficulty] ?? [];
+  if (!pool.length) throw new Error(`迷宮題庫沒有「${difficulty}」難度的題目`);
+  const used = new Set(usedMazeIds);
+  const fresh = pool.filter((question) => !used.has(question.id));
+  const source = fresh.length ? fresh : pool;
+  const picked = source[randomInt(source.length)];
+  const choices = picked.options.map(({ label, cell, heading }) => ({
+    id: label, cell, heading, correct: label === picked.answer.option
+  }));
+  return {
+    kind: 'maze_locate', mazeId: picked.id, mapId: bank.mapId, difficulty,
+    choices, correctId: picked.answer.option,
+    correct: { id: picked.answer.option, cell: picked.answer.cell, heading: picked.answer.heading }
+  };
+}
+
+function makeMapQuestion(round, config, randomInt, context = {}) {
   if (config.questionMode === 'object_views') return generateObjectQuestion(round, randomInt, config.optionCount);
+  if (config.questionMode === 'maze_locate') return makeMazeQuestion(round, config, randomInt, context);
   const band = difficultyBand(config, round);
   const cols = band.mapColumns, rows = band.mapRows;
   const landmarkCount = band.landmarkTypes;
@@ -585,7 +611,7 @@ function currentRoundLimit(gameId, question, rules) {
   return config.playSeconds * 1000;
 }
 
-function generateQuestion(gameId, round, rules, randomInt) {
+function generateQuestion(gameId, round, rules, randomInt, context = {}) {
   const config = rules.games[gameId];
   switch (gameId) {
     case 'minesweeper': return makeMineBoard(round, config, randomInt);
@@ -593,7 +619,7 @@ function generateQuestion(gameId, round, rules, randomInt) {
     case 'cube_count': return makeCubeModel(round, config, randomInt);
     case 'solid_puzzle': return makeSolidPuzzle(round, config, randomInt);
     case 'memory_poker': return makePoker(round, config, randomInt);
-    case 'map_view': return makeMapQuestion(round, config, randomInt);
+    case 'map_view': return makeMapQuestion(round, config, randomInt, context);
     case 'memory_sequence': return makeMemorySequence(round, config, randomInt);
     case 'slitherlink': return makeSlitherlink(round, config, randomInt);
     default: throw new Error(`未知遊戲：${gameId}`);
@@ -729,6 +755,22 @@ function validateGeneratedQuestion(gameId, round, question, rules) {
   }
 
   if (gameId === 'map_view') {
+    if (config.questionMode === 'maze_locate') {
+      const bank = loadMazeBank();
+      const entry = bank.byId.get(question.mazeId);
+      const correct = question.choices.find((choice) => choice.id === question.correctId);
+      const answerPicture = entry && visibleMazePicture(bank.grid, entry.answer.cell, entry.answer.heading);
+      const samePicture = question.choices.filter((choice) => visibleMazePicture(bank.grid, choice.cell, choice.heading) === answerPicture);
+      if (question.kind !== 'maze_locate' || !entry || question.mapId !== bank.mapId ||
+          question.difficulty !== difficultyBand(config, round).mazeDifficulty || entry.difficulty !== question.difficulty ||
+          question.choices.length !== config.optionCount || question.choices.filter((choice) => choice.correct).length !== 1 ||
+          !correct?.correct || correct.cell !== entry.answer.cell || correct.heading !== entry.answer.heading ||
+          !sameList(question.choices.map(({ id, cell, heading }) => ({ label: id, cell, heading })), entry.options) ||
+          samePicture.length !== 1 || samePicture[0] !== correct) {
+        generatedQuestionError(`迷宮定位第 ${round} 輪題目與題庫不符或選項不只一個正解`);
+      }
+      return;
+    }
     if (config.questionMode === 'object_views') {
       const choices = question.choices;
       const signatures = choices.map(c => objectProjectionSignature(c.object));
@@ -1228,6 +1270,19 @@ export class GameEngine {
     return gameId;
   }
 
+  /** Maze questions already shown in rounds 1..round-1 of the current game run. */
+  mazeIdsUsedThisRun(gameId, round) {
+    if (gameId !== 'map_view') return [];
+    const used = [];
+    let expected = round - 1;
+    for (const result of this.state.results) {
+      if (expected < 1 || result.gameId !== gameId || result.round !== expected) break;
+      if (result.answer?.mazeId) used.push(result.answer.mazeId);
+      expected--;
+    }
+    return used;
+  }
+
   prepareRound() {
     this.state.exitConfirmation = null;
     const gameId = this.state.selectedGame;
@@ -1237,7 +1292,7 @@ export class GameEngine {
     const seed = this.seedFactory();
     if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffff_ffff) throw new Error('題目種子必須是 32 位元無號整數');
     const randomInt = seededRandom(seed);
-    const question = generateQuestion(gameId, round, this.rules, randomInt);
+    const question = generateQuestion(gameId, round, this.rules, randomInt, { usedMazeIds: this.mazeIdsUsedThisRun(gameId, round) });
     const participantIds = [...this.state.participantIds];
     const sequenceVariantOrder = gameId === 'memory_sequence'
       ? shuffle(question.variantPositions.map((_, index) => index), randomInt) : null;
@@ -2074,7 +2129,9 @@ function answerForRound(round) {
   if (id === 'cube_count') return { total: q.total, heights: q.heights, size: q.size };
   if (id === 'solid_puzzle') return { correctId: q.correctId, missing: q.missing };
   if (id === 'memory_poker') return { community: q.community.map((c) => c.label) };
-  if (id === 'map_view') return { correctId: q.correctId, correct: q.correct, landmarks: q.landmarks };
+  if (id === 'map_view') return q.kind === 'maze_locate'
+    ? { correctId: q.correctId, correct: q.correct, mazeId: q.mazeId }
+    : { correctId: q.correctId, correct: q.correct, landmarks: q.landmarks };
     if (id === 'memory_sequence') return { count: q.count };
   if (id === 'slitherlink') return { cols: q.cols, rows: q.rows, clues: q.clues, solution: q.solution };
   return null;

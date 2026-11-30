@@ -43,9 +43,10 @@ test('memory sequence distinguishes empty cells and wrong-order repeats while ac
   assert.throws(() => validateGameRules(malformed), /emptyCellCountsAsError/);
 });
 
-test('object-view wall uses six large solid options below the confirmation bar', () => {
+test('maze wall uses six large options below the confirmation bar', () => {
   const map = defaults.games.map_view;
-  assert.equal(map.questionMode, 'object_views');
+  assert.equal(map.questionMode, 'maze_locate');
+  assert.deepEqual(map.difficultyBands.map((band) => band.mazeDifficulty), ['easy', 'medium', 'hard']);
   assert.deepEqual(map.choiceGridRect, { x: 0, y: 192, width: 640, height: 448 });
   assert.equal(map.choiceGridColumns * map.choiceGridRows, map.optionCount);
   assert.equal(map.choiceGridRect.y, map.confirmRect.y + map.confirmRect.height);
@@ -226,7 +227,7 @@ test('mine opening cap rejects impossible and malformed limits but permits legac
   const legacy=structuredClone(defaults);delete legacy.games.minesweeper.maxInitialRevealCells;
   assert.deepEqual(validateGameRules(legacy),legacy);
 });
-test('object mode hides obsolete map settings and rejects overlapping answer controls', () => {
+test('maze and object modes hide obsolete map settings and rejects overlapping answer controls', () => {
   const settings=getEditableRuleSettings(defaults).games.map_view;
   assert.equal(settings.difficultyBands,undefined);
   assert.equal(settings.minimumDistinctVisibleClues,undefined);

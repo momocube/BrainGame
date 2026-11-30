@@ -9,6 +9,7 @@ import { EXIT_BUTTONS, canPlayerExit } from './exit-control.mjs';
 import { TUTORIAL_BUTTON_DIAMETER } from './tutorial-control.mjs';
 
 import { renderPerspectiveSceneSvg } from './map-scene.mjs';
+import { renderMapSvg } from './maze-locate/render.mjs';
 import { slitherlinkBoardSvg } from './slitherlink-board.mjs';
 import { sharedTutorialWalls, illustratedTutorial } from './tutorial-presentation.mjs';
 import { getGameTutorial } from './tutorial-content.mjs';
@@ -450,6 +451,7 @@ function renderChoices(body, choices, selection, kind, choiceOrder = null, confi
     if (kind === 'object') {
       const model = el('div', 'piece-svg object-piece'); model.innerHTML = objectSvg(item.object, true); tile.append(model);
     } else if (kind === 'map') tile.append(el('small', '', `${item.heading}・${item.x + 1},${item.y + 1}`));
+    else if (kind === 'maze') { tile.classList.add('maze-choice-tile'); tile.append(el('small', '', mazeChoiceText(item))); }
     else tile.append(renderShapeCells(item.cells ?? []));
     grid.append(tile);
   }
@@ -464,6 +466,7 @@ function renderChoices(body, choices, selection, kind, choiceOrder = null, confi
 
 function renderMapPlayer(body, q = {}, selection = null, config = {}) {
   if (q.kind === 'object_views') { renderChoices(body, q.choices ?? [], selection, 'object', null, config); return; }
+  if (q.kind === 'maze_locate') { renderChoices(body, q.choices ?? [], selection, 'maze', null, config); return; }
   const mapHeight = config.mapPanelRect?.height ?? 256;
   const answerRect = config.choiceGridRect ?? { height: 192 };
   const columns = config.choiceGridColumns ?? 3, rows = config.choiceGridRows ?? 2;
@@ -1038,6 +1041,7 @@ function renderPokerFloor(round) {
 }
 function renderMapFloor(q = {}, answer = null) {
   if (q.kind === 'object_views') return renderObjectQuestion(q, answer);
+  if (q.kind === 'maze_locate') return renderMazeQuestion(q, answer);
   const wrap = el('div', 'floor-stack');
   wrap.append(el('div', 'floor-title', answer ? `正確位置：${answer.correctId}・${answer.correct?.heading ?? ''}` : '對照第一人稱景象與俯視地圖'));
   const layout = el('div', 'map-layout');
@@ -1081,6 +1085,30 @@ function renderFirstPersonScene(q = {}) {
   perspective.innerHTML = renderPerspectiveSceneSvg(q.firstPersonView);
   return perspective;
 }
+const MAZE_HEADINGS = { north: ['北', '↑'], east: ['東', '→'], south: ['南', '↓'], west: ['西', '←'] };
+function mazeChoiceText(item) {
+  const [name, arrow] = MAZE_HEADINGS[item.heading] ?? [item.heading, ''];
+  return `${item.cell} 朝${name} ${arrow}`;
+}
+// 迷宮定位: first-person picture beside the map with the six numbered options.
+function renderMazeQuestion(q, answer = null) {
+  const wrap = el('div', 'floor-stack maze-question');
+  const correct = answer && q.choices?.find((c) => c.id === answer.correctId);
+  wrap.append(el('div', 'floor-title', correct ? `正確答案 ${correct.id}・${mazeChoiceText(correct)}` : '這個畫面是從哪一格、朝哪個方向看的？'));
+  const layout = el('div', 'maze-layout');
+  const view = el('div', 'maze-view');
+  view.innerHTML = q.viewSvg ?? '';
+  const grid = (q.layout ?? []).map((line) => [...line].map((ch) => (ch === '#' ? 1 : 0)));
+  const markers = (q.choices ?? []).map((c) => ({
+    label: c.id, heading: c.heading, row: c.cell.charCodeAt(0) - 65, column: Number(c.cell.slice(1)) - 1,
+    highlight: c.id === answer?.correctId
+  }));
+  const map = el('div', 'maze-map');
+  map.innerHTML = grid.length ? renderMapSvg(grid, { markers }) : '';
+  layout.append(view, map);
+  wrap.append(layout);
+  return wrap;
+}
 function renderObjectQuestion(q, answer = null) {
   const wrap = el('div', 'floor-stack object-question');
   wrap.append(el('div', 'floor-title', answer ? '正確物件：' + answer.correctId : '看三視圖，找出相同的立體物件'));
@@ -1092,6 +1120,7 @@ function renderObjectQuestion(q, answer = null) {
 }
 function renderMapFirstPerson(q = {}) {
   if (q.kind === 'object_views') return renderObjectQuestion(q);
+  if (q.kind === 'maze_locate') return renderMazeQuestion(q);
   const wrap = el('div', 'floor-stack map-first-person');
   wrap.append(el('div', 'floor-title', '固定第一人稱景象'), renderFirstPersonScene(q));
   return wrap;
@@ -1180,6 +1209,7 @@ function renderExitControl(data) {
 
 function render(data) {
   if (!data) return;
+  for (const game of data.availableGames ?? []) gameNames[game.id] = game.name;
   const structureKey = stageStructureKey(data);
   state = data;
   if (!['paused', 'resume_countdown'].includes(data.phase)) feedbackTimeline.setScope((data.sessionId ?? '') + ':' + (data.currentRound?.id ?? data.results?.[0]?.roundId ?? ''));

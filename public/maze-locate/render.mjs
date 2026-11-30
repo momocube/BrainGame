@@ -11,7 +11,7 @@ const polygon = (points, fill, stroke = '#5b636d', width = 1.5) =>
   `<polygon points="${points.map(point).join(' ')}" fill="${fill}" stroke="${stroke}" stroke-width="${width}" stroke-linejoin="round"/>`;
 
 /**
- * Top-down map. `markers` = [{ row, column, heading, label }] draws a numbered
+ * Top-down map. `markers` = [{ row, column, heading, label, highlight }] draws a numbered
  * disc on the cell with an arrow pointing in the heading.
  */
 export function renderMapSvg(grid, { markers = [], title = '', footer = [] } = {}) {
@@ -53,13 +53,15 @@ export function renderMapSvg(grid, { markers = [], title = '', footer = [] } = {
   parts.push(`<text x="${width - 24}" y="${top + 26}" ${FONT} font-size="18" fill="#2b2f36" text-anchor="middle">N↑</text>`);
 
   for (const marker of markers) {
+    // The correct option on the results screen is green; the rest stay orange.
+    const colour = marker.highlight ? '#1a9e6e' : '#d9480f';
     const cx = ox + marker.column * cell + cell / 2;
     const cy = oy + marker.row * cell + cell / 2;
     // Arrow: a wedge sticking out of the disc toward the heading.
     parts.push(`<g transform="translate(${cx} ${cy}) rotate(${HEADING_ANGLE[marker.heading]})">`
-      + `<polygon points="0,-27 -9,-10 9,-10" fill="#d9480f" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>`
+      + `<polygon points="0,-27 -9,-10 9,-10" fill="${colour}" stroke="#ffffff" stroke-width="2" stroke-linejoin="round"/>`
       + '</g>');
-    parts.push(`<circle cx="${cx}" cy="${cy}" r="13" fill="#d9480f" stroke="#ffffff" stroke-width="2.5"/>`);
+    parts.push(`<circle cx="${cx}" cy="${cy}" r="13" fill="${colour}" stroke="#ffffff" stroke-width="2.5"/>`);
     parts.push(`<text x="${cx}" y="${cy + 6}" ${FONT} font-size="17" fill="#ffffff" text-anchor="middle">${marker.label}</text>`);
   }
 

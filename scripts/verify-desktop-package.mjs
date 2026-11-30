@@ -11,13 +11,15 @@ if (!archive || !touchServiceRoot || !sourceManual) {
 }
 const entries = listPackage(archive).map((entry) => entry.replace(/\\/g, '/'));
 const included = (name) => entries.some((entry) => entry.replace(/^\//, '') === name);
-const forbidden = entries.filter((entry) => /^\/(?:docs|tests|tmp|data|scripts)(?:\/|$)/.test(entry) || entry === '/README.md');
+const forbidden = entries.filter((entry) => /^\/(?:docs|tests|tmp|data|scripts|content)(?:\/|$)/.test(entry) || entry === '/README.md');
 if (forbidden.length) throw new Error(`桌面 package 混入非執行資源：${forbidden.slice(0, 5).join(', ')}`);
 for (const required of [
   'src/mouse-input.mjs', 'public/mouse-input.mjs',
   'public/exit-control.mjs', 'public/solid-views.mjs', 'public/object-views.mjs', 'public/player-feedback.mjs',
   'public/tutorial-control.mjs', 'public/idle-scene.mjs', 'public/icons/logo-704.png',
   'src/slitherlink.mjs', 'public/slitherlink-board.mjs',
+  'src/maze-bank.mjs', 'config/maze-locate.v1.json',
+  'public/maze-locate/maze-map.mjs', 'public/maze-locate/render.mjs',
   'src/server.mjs', 'src/game-engine.mjs', 'src/cube-visibility.mjs', 'src/player-layouts.mjs', 'src/player-zone-geometry.mjs',
   'src/touch-protocol.mjs', 'src/desktop/main.mjs', 'src/desktop/display-layout.mjs', 'src/desktop/instance-handoff.mjs',
   'src/desktop/operation-manual.mjs', 'src/desktop/touch-service-manager.mjs', 'src/desktop/preload.cjs', 'src/touch-service-status.mjs',

@@ -48,7 +48,15 @@ const tutorials = {
     ],
     schedule: `公共牌 ${number(config, "communityRevealSeconds", 0)} 秒・記憶 ${number(config, "memorySeconds", 20)} 秒・選牌 ${number(config, "selectionSeconds", 10)} 秒・揭曉 ${number(config, "revealCountdownSeconds", 3)} 秒・共 ${number(config, "rounds", 5)} 輪`
   }),
-  map_view: (config) => config.questionMode === 'object_views' ? ({
+  map_view: (config) => config.questionMode === 'maze_locate' ? ({
+    goal: '看地板上的走廊畫面，在迷宮俯視地圖上找出拍攝者站在哪一格、面向哪個方向。',
+    steps: [
+      '畫面中深色是牆、淺色是走道；牆上缺口是岔路，地板橫線一條代表一格，用來數距離。',
+      '地圖上有 1–6 號選項，箭頭是面向的方向。點選號碼，再按上方確定。',
+      `答錯會清除選取並鎖答 ${number(config, 'wrongAnswerLockSeconds', 10)} 秒；不會刪除選項。`
+    ],
+    schedule: `每輪 ${number(config, 'playSeconds', 30)} 秒・共 ${number(config, 'rounds', 20)} 輪`
+  }) : config.questionMode === 'object_views' ? ({
     goal: '觀察同一物件的正視圖、上視圖與右側視圖，從六個立體物件中找出正解。',
     steps: [
       '題目呈 L 型：正視圖在下方，上視圖在正上方，右側視圖在正右方。',
