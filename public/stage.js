@@ -639,23 +639,28 @@ function renderMapPlayer(body, q = {}, selection = null, config = {}) {
   body.append(layout, el('div', 'ready-button confirm-button map-confirm', selection ? `已選 ${selection}・按此確認` : '選擇 A–F 後按確認'));
 }
 
-function renderMazeLocatePlayer(body, q = {}, selection = null, config = {}) {
+function renderMazeLocatePlayer(body, q = {}, selection = null, config = {}, answer = null) {
   body.classList.add('maze-locate-player-body');
   const rect = config.mazeMapRect;
   const size = q.layout.length;
   const map = el('div', 'maze-select-map');
   map.style.cssText = `position:absolute;left:${rect.x}px;top:${rect.y - 128}px;width:${rect.width}px;height:${rect.height}px;grid-template-columns:repeat(${size},minmax(0,1fr));grid-template-rows:repeat(${size},minmax(0,1fr))`;
-  const chosen = selection?.cell;
+  const chosen = answer?.correct?.cell ?? selection?.cell;
+  const chosenHeading = answer?.correct?.heading ?? selection?.heading;
   const headings = { north: ['北', '↑'], east: ['東', '→'], south: ['南', '↓'], west: ['西', '←'] };
   for (let row = 0; row < size; row++) for (let column = 0; column < size; column++) {
     const cellName = `${String.fromCharCode(65 + row)}${column + 1}`;
     const open = q.layout[row][column] === '.';
-    const cell = el('div', `maze-select-cell${open ? ' open' : ''}${cellName === chosen ? ' selected' : ''}`);
-    cell.setAttribute('aria-label', `${cellName}，${open ? '走道' : '牆'}${cellName === chosen && selection?.heading ? `，朝${headings[selection.heading]?.[0] ?? ''}` : ''}`);
-    if (cellName === chosen) cell.append(el('span', 'maze-select-marker', headings[selection?.heading]?.[1] ?? '•'));
+    const cell = el('div', `maze-select-cell${open ? ' open' : ''}${cellName === chosen ? ' selected' : ''}${answer && cellName === chosen ? ' solution' : ''}`);
+    cell.setAttribute('aria-label', `${cellName}，${open ? '走道' : '牆'}${cellName === chosen && chosenHeading ? `，朝${headings[chosenHeading]?.[0] ?? ''}${answer ? '，正確答案' : ''}` : ''}`);
+    if (cellName === chosen) cell.append(el('span', 'maze-select-marker', headings[chosenHeading]?.[1] ?? '•'));
     map.append(cell);
   }
   body.append(map);
+  if (answer) {
+    body.append(el('div', 'maze-answer-caption', `正確位置：${chosen}・朝${headings[chosenHeading]?.[0] ?? ''} ${headings[chosenHeading]?.[1] ?? ''}`));
+    return;
+  }
   for (const control of config.mazeHeadingButtons ?? []) {
     const [name, arrow] = headings[control.heading] ?? [control.heading, ''];
     const button = el('div', `maze-heading-button${selection?.heading === control.heading ? ' selected' : ''}`);
@@ -665,9 +670,12 @@ function renderMazeLocatePlayer(body, q = {}, selection = null, config = {}) {
     positionPlayerRect(button, control.rect);
     body.append(button);
   }
-  const detail = chosen ? `${chosen}${selection?.heading ? `・朝${headings[selection.heading]?.[0] ?? ''}` : '・請選方向'}` : '先點選地圖位置，再選擇朝向';
+  const detail = chosen ? `${chosen}${chosenHeading ? `・朝${headings[chosenHeading]?.[0] ?? ''}` : '・選方向'}` : '選位置\n與方向';
   const confirmRect = config.mazeConfirmRect;
-  const confirm = el('div', 'ready-button confirm-button maze-locate-confirm', `確認　${detail}`);
+  const confirm = el('div', 'ready-button confirm-button maze-locate-confirm');
+  confirm.setAttribute('role', 'button');
+  confirm.setAttribute('aria-label', `確定迷宮答案：${detail}`);
+  confirm.append(el('strong', '', '確定'), el('span', 'maze-confirm-detail', detail));
   positionPlayerRect(confirm, confirmRect);
   body.append(confirm);
 }
@@ -769,6 +777,28 @@ function appendCelebration(body, zoneId) {
 function renderZoneResult(header, body, panel, data) {
   const resultRow = data.results?.[0]?.rows?.find(result => result.zoneId === panel.zoneId);
   header.parentElement.classList.add('player-results-content');
+  const gameId = data.currentRound?.gameId;
+  const question = data.currentRound?.question;
+  const answer = data.results?.[0]?.answer;
+  const config = data.gameRules?.games?.[gameId] ?? {};
+  const personalAnswer = answer && (gameId === 'cube_count' || gameId === 'solid_puzzle' ||
+    (gameId === 'map_view' && question?.kind === 'maze_locate' && question.layout && config.mazeMapRect));
+  if (personalAnswer) {
+    header.parentElement.classList.add('player-answer-content');
+    header.append(playerIdentity(panel.zoneId, 'portrait', 'zone-result-identity'));
+    header.append(el('div', 'zone-result-heading', '本輪解答'), el('div', 'zone-result-detail', `本輪獲得 ${resultRow?.score ?? 0} 分`));
+    body.classList.add('player-answer-panel');
+    if (gameId === 'cube_count') {
+      body.append(el('div', 'personal-answer-title', `正確答案：${answer.total} 個小方塊`));
+      body.append(createCubeViewSvg(question, panel.camera?.azimuthDegrees ?? 45, panel.camera?.elevationDegrees ?? 35,
+        { viewWidth: 600, viewHeight: 380, margin: 20 }));
+    } else if (gameId === 'solid_puzzle') {
+      body.append(renderPuzzleFloor(question, answer));
+    } else {
+      renderMazeLocatePlayer(body, question, null, config, answer);
+    }
+    return;
+  }
   header.append(playerIdentity(panel.zoneId, 'portrait', 'zone-result-identity'));
   header.append(el('div', 'zone-result-heading', '本輪結算'), el('div', 'zone-result-detail', '本輪加分'));
   body.classList.add('player-total-panel');
@@ -1349,6 +1379,11 @@ function renderMapFirstPerson(q = {}) {
 }
 function renderRoundResult(data, target = floor, includeStandings = true) {
   const result = data.results?.[0];
+  // Keep exactly the same public-card container through selection, reveal and results.
+  if (!includeStandings && result?.gameId === 'memory_poker') {
+    target.append(renderPokerFloor(data.currentRound));
+    return;
+  }
   const wrap = el('div', 'floor-stack round-results-screen');
   wrap.append(el('div', 'floor-title', `${result?.gameName ?? ''}・本輪結算`));
   const round = data.currentRound, q = round?.question ?? {};

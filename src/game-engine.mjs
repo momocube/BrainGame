@@ -1726,7 +1726,8 @@ export class GameEngine {
       const col = Math.floor((x - rect.x) / rect.width * columns);
       const row = Math.floor((y - rect.y) / rect.height * rows);
       const key = layout.numericKeypadKeys[row * columns + col];
-      if (key && key !== 'spacer') this.act(zoneId, { key }, eventElapsedMs);
+      // A separately positioned confirm control leaves its old keypad slot inert.
+      if (key && key !== 'spacer' && !(key === 'confirm' && confirmRect)) this.act(zoneId, { key }, eventElapsedMs);
       return;
     }
     if (gameId === 'slitherlink') {
@@ -2272,7 +2273,7 @@ export class GameEngine {
     this.state.results.unshift(result);
     this.state.results = this.state.results.slice(0, 200);
     this.state.phase = 'round_results';
-    this.state.resultRemainingMs = this.rules.common.roundResultsSeconds * 1000;
+    this.state.resultRemainingMs = (this.rules.games[gameId].answerRevealSeconds ?? this.rules.common.roundResultsSeconds) * 1000;
     this.state.notice = `${this.gameNames[gameId]} 第 ${round.round} 輪結算。`;
     this.save();
   }

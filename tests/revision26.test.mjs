@@ -4,12 +4,12 @@ const rules=JSON.parse(fs.readFileSync(new URL('../config/game-rules.v1.json',im
 const zones={...JSON.parse(fs.readFileSync(new URL('../config/player-zones.704.json',import.meta.url))),profilePlan:JSON.parse(fs.readFileSync(new URL('../config/player-layouts.704.json',import.meta.url)))};
 const start=(game,count=4)=>{const e=new GameEngine({rules,zones,seedFactory:()=>704});e.startSession({initialPlayerCount:count});e.selectGame(game);e.confirmGameSelection();e.startAfterTutorial();e.tick(3000);return e;};
 const overlap=(a,b)=>a.x<b.x+b.width&&b.x<a.x+a.width&&a.y<b.y+b.height&&b.y<a.y+a.height;
-test('four controls surround each model, avoid input areas and every player rotates exactly 90 degrees',()=>{
+test('four controls beside each model avoid input areas and every player rotates exactly 90 degrees',()=>{
  validateGameRules(rules);
  for(const game of ['cube_count','solid_puzzle']){
   const c=rules.games[game],m=c.modelRect,controls=Object.fromEntries(c.modelRotateButtons.map(x=>[x.direction,x.rect]));
-  assert.ok(controls.left.x+controls.left.width<=m.x);assert.ok(controls.right.x>=m.x+m.width);assert.ok(controls.up.y+controls.up.height<=m.y);assert.ok(controls.down.y>=m.y+m.height);
-  for(const b of c.modelRotateButtons)for(const r of [m,c.numericEntryRect,c.numericKeypadRect,c.choiceGridRect,c.confirmRect].filter(Boolean))assert.ok(!overlap(b.rect,r));
+  assert.ok(m.height>=288);for(const rect of Object.values(controls))assert.ok(rect.x>=m.x+m.width);
+  for(const b of c.modelRotateButtons)for(const r of [m,c.numericEntryRect,c.numericKeypadRect,c.numericConfirmRect,c.choiceGridRect,c.confirmRect].filter(Boolean))assert.ok(!overlap(b.rect,r));
   for(let count=1;count<=8;count++){
    const e=start(game,count);
    for(const id of e.state.participantIds){const p=e.currentPlayer(id),initial=structuredClone(p.camera);
@@ -58,6 +58,60 @@ test('poker plays five complete rounds and accumulates each player score',()=>{
  }
  assert.equal(e.state.phase,'lobby');assert.equal(e.state.results.length,c.rounds);
  for(const id of e.state.participantIds){assert.equal(e.state.participants[id].roundsPlayed,c.rounds);assert.equal(e.state.participants[id].totalHalfPoints / 2,scores[id]);}
+});
+
+test('personal answers stay hidden until results, then remain for exactly five seconds',()=>{
+ for(const game of ['cube_count','solid_puzzle'])for(const count of [1,4,8]){
+  const e=start(game,count),q=e.state.currentRound.question;
+  const before=createStageSnapshot(e,rules,zones);
+  assert.equal(before.currentRound.question.total,undefined);assert.equal(before.currentRound.question.correctId,undefined);
+  for(const id of e.state.participantIds.slice(0,Math.max(1,count-1))){
+   if(game==='cube_count'){for(const key of String(q.total))e.act(id,{key});}
+   else e.act(id,{type:'select',id:q.correctId});
+   const r=game==='cube_count'?rules.games[game].numericConfirmRect:rules.games[game].confirmRect;
+   e.coordinateAction(id,(r.x+r.width/2)/640,(r.y+r.height/2)/640);
+  }
+  assert.equal(e.state.phase,'round_results',game);
+  const after=createStageSnapshot(e,rules,zones);assert.ok(after.results[0].answer);
+  assert.equal(e.state.resultRemainingMs,5000);e.tick(4999);assert.equal(e.state.phase,'round_results');e.tick(1);assert.equal(e.state.phase,'countdown');
+ }
+});
+test('raised confirm regions and maze side controls do not overlap other inputs',()=>{
+ for(const game of ['cube_count','solid_puzzle','memory_poker','map_view']){
+  const c=rules.games[game];
+  const rects=game==='cube_count'?[c.modelRect,...c.modelRotateButtons.map(b=>b.rect),c.numericEntryRect,c.numericKeypadRect,c.numericConfirmRect]:game==='solid_puzzle'?[c.modelRect,...c.modelRotateButtons.map(b=>b.rect),c.choiceGridRect,c.confirmRect]:game==='memory_poker'?[c.selectionInfoRect,c.confirmRect,c.cardGridRect]:[c.mazeMapRect,...c.mazeHeadingButtons.map(b=>b.rect),c.mazeConfirmRect];
+  for(const r of rects){assert.ok(r.x>=0&&r.y>=128&&r.x+r.width<=640&&r.y+r.height<=640);}
+  for(let a=0;a<rects.length;a++)for(let b=a+1;b<rects.length;b++)assert.ok(!overlap(rects[a],rects[b]),game);
+  const confirm=c.numericConfirmRect??c.mazeConfirmRect??c.confirmRect;assert.ok(confirm.y+confirm.height/2<=464);
+ }
+});
+test('blank numeric keypad confirm slot no longer submits an answer',()=>{
+ const e=start('cube_count'),c=rules.games.cube_count;
+ for(const key of String(e.state.currentRound.question.total))e.act('P1',{key});
+ const layout=rules.common.layout,columns=layout.numericKeypadColumns,rows=layout.numericKeypadRows;
+ const index=layout.numericKeypadKeys.indexOf('confirm'),r=c.numericKeypadRect;
+ assert.ok(index>=0);
+ e.coordinateAction('P1',(r.x+(index%columns+.5)*r.width/columns)/640,(r.y+(Math.floor(index/columns)+.5)*r.height/rows)/640);
+ assert.equal(e.currentPlayer('P1').doneAtMs,null);assert.equal(e.state.phase,'playing');
+});
+
+test('maze side controls and raised poker confirm accept input for all player counts',()=>{
+ const tap=(e,id,r)=>e.coordinateAction(id,(r.x+r.width/2)/640,(r.y+r.height/2)/640);
+ for(let count=1;count<=8;count++){
+  const maze=start('map_view',count),q=maze.state.currentRound.question,c=rules.games.map_view;
+  for(const id of maze.state.participantIds.slice(0,Math.max(1,count-1))){
+   const row=q.correct.cell.charCodeAt(0)-65,column=Number(q.correct.cell.slice(1))-1,m=c.mazeMapRect,size=q.layout.length;
+   maze.coordinateAction(id,(m.x+(column+.5)*m.width/size)/640,(m.y+(row+.5)*m.height/size)/640);
+   tap(maze,id,c.mazeHeadingButtons.find(b=>b.heading===q.correct.heading).rect);tap(maze,id,c.mazeConfirmRect);
+   assert.notEqual(maze.currentPlayer(id).doneAtMs,null);
+  }
+  assert.equal(maze.state.phase,'round_results');
+  const poker=start('memory_poker',count),p=rules.games.memory_poker;poker.tick(p.memorySeconds*1000);
+  for(const id of poker.state.participantIds){const r=p.cardGridRect;
+   for(const col of [0,1])poker.coordinateAction(id,(r.x+(col+.5)*r.width/4)/640,(r.y+.5*r.height/4)/640);
+   tap(poker,id,p.confirmRect);assert.equal(poker.currentPlayer(id).locked,true);
+  }
+ }
 });
 
 test('invalid poker category weights cannot reach the deal generator',()=>{

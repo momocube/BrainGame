@@ -1,7 +1,7 @@
 {
-  "rulesVersion": "1.0.22",
+  "rulesVersion": "1.0.23",
   "status": "prototype_in_progress",
-  "updatedAt": "2026-12-02",
+  "updatedAt": "2026-12-03",
   "common": {
     "sessionDurationSeconds": 2700,
     "countdownSeconds": 3,
@@ -208,16 +208,68 @@
         285
       ],
       "cameraElevationDegrees": 35,
-      "modelRect": { "x": 104, "y": 180, "width": 432, "height": 148 },
+      "modelRect": {
+        "x": 0,
+        "y": 128,
+        "width": 440,
+        "height": 288
+      },
       "modelRotateButtons": [
-        { "direction": "left", "rect": { "x": 0, "y": 210, "width": 104, "height": 88 } },
-        { "direction": "up", "rect": { "x": 240, "y": 128, "width": 160, "height": 48 } },
-        { "direction": "down", "rect": { "x": 240, "y": 332, "width": 160, "height": 48 } },
-        { "direction": "right", "rect": { "x": 536, "y": 210, "width": 104, "height": 88 } }
+        {
+          "direction": "left",
+          "rect": {
+            "x": 448,
+            "y": 128,
+            "width": 96,
+            "height": 64
+          }
+        },
+        {
+          "direction": "right",
+          "rect": {
+            "x": 544,
+            "y": 128,
+            "width": 96,
+            "height": 64
+          }
+        },
+        {
+          "direction": "up",
+          "rect": {
+            "x": 448,
+            "y": 192,
+            "width": 96,
+            "height": 64
+          }
+        },
+        {
+          "direction": "down",
+          "rect": {
+            "x": 544,
+            "y": 192,
+            "width": 96,
+            "height": 64
+          }
+        }
       ],
-      "numericEntryRect": { "x": 0, "y": 380, "width": 640, "height": 60 },
-      "numericKeypadRect": { "x": 0, "y": 440, "width": 640, "height": 200 },
-      "numericConfirmRect": { "x": 480, "y": 440, "width": 160, "height": 50 },
+      "numericEntryRect": {
+        "x": 448,
+        "y": 352,
+        "width": 192,
+        "height": 80
+      },
+      "numericKeypadRect": {
+        "x": 0,
+        "y": 440,
+        "width": 640,
+        "height": 200
+      },
+      "numericConfirmRect": {
+        "x": 448,
+        "y": 264,
+        "width": 192,
+        "height": 80
+      },
       "endCondition": "n_minus_one_correct_or_deadline_single_player_requires_completion",
       "ranking": "correct_completion_time",
       "incompletePoints": 0,
@@ -246,7 +298,8 @@
           "heightMin": 0,
           "heightMax": 6
         }
-      ]
+      ],
+      "answerRevealSeconds": 5
     },
     "solid_puzzle": {
       "questionMode": "remaining_solid_views",
@@ -256,24 +309,61 @@
       "optionCount": 6,
       "choiceGridRect": {
         "x": 0,
-        "y": 352,
+        "y": 424,
         "width": 640,
-        "height": 232
+        "height": 216
       },
       "choiceGridColumns": 3,
       "choiceGridRows": 2,
       "confirmRect": {
-        "x": 0,
-        "y": 576,
-        "width": 640,
-        "height": 64
+        "x": 448,
+        "y": 272,
+        "width": 192,
+        "height": 104
       },
-      "modelRect": { "x": 104, "y": 176, "width": 432, "height": 128 },
+      "modelRect": {
+        "x": 0,
+        "y": 128,
+        "width": 440,
+        "height": 288
+      },
       "modelRotateButtons": [
-        { "direction": "left", "rect": { "x": 0, "y": 196, "width": 104, "height": 88 } },
-        { "direction": "up", "rect": { "x": 240, "y": 128, "width": 160, "height": 48 } },
-        { "direction": "down", "rect": { "x": 240, "y": 304, "width": 160, "height": 48 } },
-        { "direction": "right", "rect": { "x": 536, "y": 196, "width": 104, "height": 88 } }
+        {
+          "direction": "left",
+          "rect": {
+            "x": 448,
+            "y": 128,
+            "width": 96,
+            "height": 64
+          }
+        },
+        {
+          "direction": "right",
+          "rect": {
+            "x": 544,
+            "y": 128,
+            "width": 96,
+            "height": 64
+          }
+        },
+        {
+          "direction": "up",
+          "rect": {
+            "x": 448,
+            "y": 192,
+            "width": 96,
+            "height": 64
+          }
+        },
+        {
+          "direction": "down",
+          "rect": {
+            "x": 544,
+            "y": 192,
+            "width": 96,
+            "height": 64
+          }
+        }
       ],
       "confirmationRequired": true,
       "wrongAnswerLockSeconds": 5,
@@ -321,7 +411,8 @@
           "missingCubesMin": 5,
           "missingCubesMax": 6
         }
-      ]
+      ],
+      "answerRevealSeconds": 5
     },
     "memory_poker": {
       "displayName": "記憶撲克",
@@ -340,21 +431,21 @@
       "uniqueCardsAcrossMemoryAndCommunity": true,
       "cardGridRect": {
         "x": 0,
-        "y": 192,
+        "y": 304,
         "width": 640,
-        "height": 352
+        "height": 336
       },
       "selectionInfoRect": {
         "x": 0,
         "y": 128,
         "width": 640,
-        "height": 64
+        "height": 88
       },
       "confirmRect": {
         "x": 0,
-        "y": 544,
+        "y": 224,
         "width": 640,
-        "height": 96
+        "height": 72
       },
       "sameCardMayBeSelectedByDifferentPlayers": true,
       "samePositionTwiceForOnePlayer": false,
@@ -370,7 +461,17 @@
       "aceLowStraightAllowed": true,
       "wrapAroundStraightAllowed": false,
       "communityRevealSeconds": 0,
-      "dealCategoryWeights": [0, 0, 15, 10, 30, 25, 15, 3, 2]
+      "dealCategoryWeights": [
+        0,
+        0,
+        15,
+        10,
+        30,
+        25,
+        15,
+        3,
+        2
+      ]
     },
     "map_view": {
       "displayName": "迷宮定位",
@@ -409,14 +510,56 @@
         "west"
       ],
       "answerMode": "direct_map_cell",
-      "mazeMapRect": { "x": 128, "y": 128, "width": 384, "height": 384 },
+      "mazeMapRect": {
+        "x": 128,
+        "y": 160,
+        "width": 384,
+        "height": 384
+      },
       "mazeHeadingButtons": [
-        { "heading": "north", "rect": { "x": 0, "y": 512, "width": 160, "height": 64 } },
-        { "heading": "east", "rect": { "x": 160, "y": 512, "width": 160, "height": 64 } },
-        { "heading": "south", "rect": { "x": 320, "y": 512, "width": 160, "height": 64 } },
-        { "heading": "west", "rect": { "x": 480, "y": 512, "width": 160, "height": 64 } }
+        {
+          "heading": "north",
+          "rect": {
+            "x": 0,
+            "y": 208,
+            "width": 120,
+            "height": 88
+          }
+        },
+        {
+          "heading": "south",
+          "rect": {
+            "x": 0,
+            "y": 312,
+            "width": 120,
+            "height": 88
+          }
+        },
+        {
+          "heading": "east",
+          "rect": {
+            "x": 520,
+            "y": 208,
+            "width": 120,
+            "height": 88
+          }
+        },
+        {
+          "heading": "west",
+          "rect": {
+            "x": 520,
+            "y": 312,
+            "width": 120,
+            "height": 88
+          }
+        }
       ],
-      "mazeConfirmRect": { "x": 0, "y": 576, "width": 640, "height": 64 },
+      "mazeConfirmRect": {
+        "x": 520,
+        "y": 416,
+        "width": 120,
+        "height": 96
+      },
       "playerControlledCamera": false,
       "minimumDistinctVisibleClues": 2,
       "sameLabelsForAllPlayers": true,

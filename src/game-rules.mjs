@@ -105,6 +105,7 @@ function rectsOverlap(a, b) {
 }
 
 function validateModelControls(config, name) {
+  if (config.answerRevealSeconds !== undefined) assertInteger(config.answerRevealSeconds, `${name}.answerRevealSeconds`, 1, 300);
   if (!Object.hasOwn(config, 'modelRect') && !Object.hasOwn(config, 'modelRotateButtons')) return;
   assertRect(config.modelRect, `${name}.modelRect`, 640, 640);
   if (config.modelRect.y < 128) throw new Error(`${name}.modelRect 不可進入狀態列`);

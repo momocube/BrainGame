@@ -155,8 +155,8 @@ export function renderViewSvg(grid, row, column, heading) {
 
   const CEILING = '#dce4eb';
   const FLOOR = '#e2e5e8';
-  const SEAM = '#a9b0b8';
-  const EDGE = '#1c2026';
+  const SEAM = '#000000';
+  const EDGE = '#000000';
   // Walls fade from deep grey up close to near black at the far end, so
   // distance reads from brightness as well as size. Near walls stay deep
   // grey (a lighter grey made the corridor look wider than it is).
@@ -169,7 +169,7 @@ export function renderViewSvg(grid, row, column, heading) {
   };
 
   const quad = (points, fill, stroke, width = 1.5) => polygon(points.map(([x, y, z]) => project(x, y, z)), fill, stroke, width);
-  const flat = (y, x1, x2, z1, z2, fill, stroke) => quad([[x1, y, z1], [x2, y, z1], [x2, y, z2], [x1, y, z2]], fill, stroke, 1.2);
+  const flat = (y, x1, x2, z1, z2, fill, stroke) => quad([[x1, y, z1], [x2, y, z1], [x2, y, z2], [x1, y, z2]], fill, stroke, 3.6);
 
   // Continuous ceiling/floor backgrounds stay behind the nearest visible walls.
   const flats = [];
@@ -194,7 +194,7 @@ export function renderViewSvg(grid, row, column, heading) {
   }
   const walls = mazeWallSpans(grid, row, column, heading).map(({ left, right, zLeft, zRight, facing, depth }) =>
     polygon([[left, 300 - 160 / zLeft], [right, 300 - 160 / zRight],
-      [right, 300 + 160 / zRight], [left, 300 + 160 / zLeft]], wall(facing, depth), EDGE));
+      [right, 300 + 160 / zRight], [left, 300 + 160 / zLeft]], wall(facing, depth), EDGE, 3));
   const parts = [
     `<rect width="${W}" height="${H / 2}" fill="${CEILING}"/>`,
     `<rect y="${H / 2}" width="${W}" height="${H / 2}" fill="${FLOOR}"/>`,
