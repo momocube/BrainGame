@@ -1,5 +1,5 @@
 // Mouse points use the same merged canvas and hit testing as TouchService.
-export function handleMouseInput(engine, payload, clientId) {
+export function handleMouseInput(engine, payload, clientId, onIdlePointer = () => {}) {
   if (!['down', 'move', 'up', 'cancel'].includes(payload.phase)) throw new Error('無效的滑鼠操作');
   const id = `mouse:${clientId}`;
   const cancel = () => {
@@ -14,6 +14,7 @@ export function handleMouseInput(engine, payload, clientId) {
     throw new Error('滑鼠位置不在遊戲畫面內');
   }
   const point = engine.touchCadPoint(px);
+  if (engine.state.phase === 'idle') { onIdlePointer(payload); return; }
   const inside = (rect) => point.x >= rect.x && point.y >= rect.y &&
     point.x < rect.x + rect.width && point.y < rect.y + rect.height;
   const floor = engine.layout.floorRect;

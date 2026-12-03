@@ -150,6 +150,65 @@ async function acknowledgeStagePaint(baseUrl, clientId) {
   return value;
 }
 
+test('standby relays physical floor steps and mouse clicks over a separate stage event', { timeout: 15000 }, async () => {
+  const port = await freePort(), baseUrl = `http://127.0.0.1:${port}`;
+  const touchService = await startMockTouchService();
+  let socket, heartbeat, seq = 0, reader, pump;
+  const abort = new AbortController(), flashes = [];
+  let clientId;
+  touchService.on('connection', (client) => {
+    socket = client;
+    client.send(JSON.stringify(touchHello()));
+    heartbeat = setInterval(() => client.send(JSON.stringify(touchFrame(++seq, [], []))), 100);
+  });
+  const dataDir = fs.mkdtempSync(path.join(ROOT, 'tmp', 'idle-input-test-'));
+  const { child, output } = startServerProcess({ port, dataDir, touchPort: touchService.address().port });
+  try {
+    await waitForHealth(baseUrl, child, output);
+    await waitUntil(() => fetch(`${baseUrl}/health`).then(r => r.json()), s => s.touch, 'idle touch readiness');
+    const response = await fetch(`${baseUrl}/api/events?view=stage`, { signal: abort.signal });
+    reader = response.body.getReader();
+    pump = (async () => {
+      let buffer = '';
+      const decoder = new TextDecoder();
+      while (true) {
+        const chunk = await reader.read();
+        if (chunk.done) return;
+        buffer += decoder.decode(chunk.value, { stream: true });
+        let boundary;
+        while ((boundary = buffer.indexOf('\n\n')) >= 0) {
+          const event = buffer.slice(0, boundary); buffer = buffer.slice(boundary + 2);
+          clientId = event.match(/^id: (.+)$/m)?.[1] ?? clientId;
+          if (event.includes('event: idle-touch')) flashes.push(JSON.parse(event.match(/^data: (.+)$/m)[1]));
+        }
+      }
+    })().catch(error => { if (!abort.signal.aborted) throw error; });
+    await waitUntil(() => clientId, Boolean, 'stage client ID');
+    socket.send(JSON.stringify(touchFrame(++seq, [{ id: 1, phase: 'down', face: 2, px: [1000, 1800] }], [1])));
+    await waitUntil(() => flashes.length, n => n === 1, 'physical floor flash');
+    const before = await fetch(`${baseUrl}/api/state`).then(r => r.json());
+    assert.deepEqual(flashes[0], { x: 1528, y: 1000, phaseRevision: before.input.phaseRevision });
+    const mouse = await fetch(`${baseUrl}/api/mouse-input`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ clientId, phase: 'down', px: [1100, 1700], phaseRevision: before.input.phaseRevision })
+    });
+    assert.equal(mouse.status, 200);
+    await waitUntil(() => flashes.length, n => n === 2, 'mouse floor flash');
+    assert.deepEqual(flashes[1], { x: 1628, y: 1100, phaseRevision: before.input.phaseRevision });
+    const after = await fetch(`${baseUrl}/api/state`).then(r => r.json());
+    assert.equal(after.phase, 'idle');
+    assert.deepEqual(after.participantIds, before.participantIds);
+    assert.deepEqual(after.results, before.results);
+  } finally {
+    clearInterval(heartbeat); abort.abort();
+    if (reader) await reader.cancel().catch(() => {});
+    await pump;
+    child.kill();
+    await new Promise(resolve => { if (child.exitCode !== null) resolve(); else child.once('exit', resolve); });
+    await new Promise(resolve => touchService.close(resolve));
+  }
+});
+
 function startServerProcess({ port, dataDir, touchPort }) {
   const child = spawn(process.execPath, [path.join(ROOT, 'src', 'server.mjs')], {
     cwd: ROOT,
@@ -456,7 +515,7 @@ test('HTTP service starts a session, handles random selection, and reports stage
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ action: 'start-session' })
     });
     assert.equal(startWithUnverifiableInteraction.status, 200, 'normal mouse play can start without physical interaction');
-    assert.equal((await startWithUnverifiableInteraction.json()).state.phase, 'lobby');
+    assert.equal((await startWithUnverifiableInteraction.json()).state.phase, 'opening');
     await postControl({ action: 'end-session' });
     await postControl({ action: 'return-to-standby' });
     touchService.setConfigAvailable(true);
@@ -467,7 +526,8 @@ test('HTTP service starts a session, handles random selection, and reports stage
     );
     await acknowledgeStagePaint(baseUrl, stageClientId);
 
-    await postControl({ action: 'start-session' });
+    assert.equal((await postControl({ action: 'start-session' })).phase, 'opening');
+    await postControl({ action: 'return-to-lobby' });
     const activePreflightResponse = await fetch(`${baseUrl}/api/question-preflight`, {
       method: 'POST', headers: { 'content-type': 'application/json' }, body: '{}'
     });
@@ -702,11 +762,12 @@ test('HTTP service starts a session, handles random selection, and reports stage
     assert.equal(exported.status, 200);
     assert.match(exported.headers.get('content-type'), /text\/csv/);
     assert.match(exported.headers.get('content-disposition'), /attachment; filename=/);
-    assert.match(await exported.text(), /P1,P1/);
+    assert.match(await exported.text(), /P1,愛因斯坦/);
     const fullArchive = await fetch(`${baseUrl}/api/sessions/${sessions[0].sessionId}.json`);
     assert.equal(fullArchive.status, 200);
     assert.match(fullArchive.headers.get('content-type'), /application\/json/);
-    assert.equal((await fullArchive.json()).rulesSnapshot.rulesVersion, '1.0.20');
+    assert.equal((await fullArchive.json()).rulesSnapshot.rulesVersion,
+      JSON.parse(fs.readFileSync(path.join(ROOT, 'config/game-rules.v1.json'), 'utf8')).rulesVersion);
     assert.equal((await fetch(`${baseUrl}/api/sessions/not-a-session.csv`)).status, 404);
 
     const selected = await postControl({ action: 'select-random-game' });
@@ -714,6 +775,17 @@ test('HTTP service starts a session, handles random selection, and reports stage
     assert.equal(selected.phase, 'game_preview');
     assert.ok(selected.availableGames.some((game) => game.id === selected.selectedGame));
     assert.match(selected.notice, /隨機抽中/);
+    assert.equal(selected.randomSelection.spinning, true);
+    const earlyConfirm = await fetch(`${baseUrl}/api/control`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ action: 'confirm-game-selection' })
+    });
+    assert.equal(earlyConfirm.status, 400);
+    await waitUntil(
+      async () => fetch(`${baseUrl}/api/state`).then(response => response.json()),
+      value => value.randomSelection?.spinning === false,
+      'random roulette to settle within three seconds', 80
+    );
     assert.equal((await postControl({ action: 'confirm-game-selection' })).phase, 'tutorial');
 
     const finished = await postControl({ action: 'end-session' });
@@ -728,6 +800,13 @@ test('HTTP service starts a session, handles random selection, and reports stage
     const idleState = JSON.parse(fs.readFileSync(path.join(dataDir, 'session-state.json'), 'utf8'));
     assert.equal(idleState.phase, 'idle', 'the active state must recover to standby after a restart');
     assert.equal(idleState.sessionId, null);
+
+    const skipped = await postControl({ action: 'start-session', openingMode: 'skip' });
+    assert.equal(skipped.phase, 'lobby', 'staff can skip the opening directly from the start dropdown');
+    assert.equal(skipped.participantIds.length, 4);
+    assert.ok(skipped.remainingSessionMs > 2699000);
+    await postControl({ action: 'end-session' });
+    await postControl({ action: 'return-to-standby' });
 
     await stageReader.cancel();
     stageAbort.abort();
@@ -830,6 +909,8 @@ test('normal stage mouse input works without TouchService and the lobby API pres
     assert.equal(started.input.ready, false, 'physical TouchService is offline');
     assert.equal(started.input.mouseAvailable, true);
     assert.deepEqual(started.participantIds, ['P1','P2','P3','P4']);
+    assert.equal(started.phase, 'opening');
+    await control('return-to-lobby');
     await control('select-game', { gameId: 'cube_count' });
     await control('confirm-game-selection');
     await control('start-after-tutorial');
@@ -877,4 +958,28 @@ test('normal stage mouse input works without TouchService and the lobby API pres
     child.kill();
     await new Promise((resolve) => { if (child.exitCode !== null) resolve(); else child.once('exit', resolve); });
   }
+});
+
+test('audio settings persist across server restart and visible stages share one output lease', {timeout:20000}, async()=>{
+  const port=await freePort(), baseUrl=`http://127.0.0.1:${port}`, touchPort=await freePort();
+  const dataDir=fs.mkdtempSync(path.join(ROOT,'tmp','audio-api-'));
+  let running=startServerProcess({port,dataDir,touchPort});
+  const abort=new AbortController();const readers=[];
+  const post=(url,body)=>fetch(baseUrl+url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
+  try {
+    await waitForHealth(baseUrl,running.child,running.output);
+    const wav=await fetch(baseUrl+'/audio/S01.wav');assert.equal(wav.headers.get('content-type'),'audio/wav');assert.ok((await wav.arrayBuffer()).byteLength>1000);
+    const saved={muted:true,music:.25,effects:.45};assert.equal((await post('/api/audio-settings',saved)).status,200);
+    assert.equal((await post('/api/audio-settings',{...saved,music:2})).status,400);
+    assert.deepEqual((await fetch(baseUrl+'/api/state').then(r=>r.json())).audioSettings,saved);
+    const ids=[];
+    for(let i=0;i<2;i++){const res=await fetch(baseUrl+'/api/events?view=stage',{signal:abort.signal});const reader=res.body.getReader();readers.push(reader);ids.push(await readStageClientId(reader));}
+    const claim=async(id,visibilityState='visible')=>(await post('/api/stage-ready',{clientId:id,visibilityState,audioEligible:true,audioStatus:'ready'})).json();
+    assert.equal((await claim(ids[0])).audioOwner,true);assert.equal((await claim(ids[1])).audioOwner,false);
+    assert.equal((await claim(ids[0],'hidden')).audioOwner,false);
+    abort.abort();for(const reader of readers)await reader.cancel().catch(()=>{});
+    running.child.kill();await new Promise(r=>running.child.once('exit',r));
+    running=startServerProcess({port,dataDir,touchPort});await waitForHealth(baseUrl,running.child,running.output);
+    assert.deepEqual((await fetch(baseUrl+'/api/state').then(r=>r.json())).audioSettings,saved);
+  } finally {abort.abort();for(const reader of readers)await reader.cancel().catch(()=>{});running.child.kill();await new Promise(r=>{if(running.child.exitCode!==null)r();else running.child.once('exit',r);});}
 });

@@ -1,0 +1,23 @@
+{
+  "composition": "Original note sequences, arrangements and cue designs written for 704 on 2026-12-02",
+  "style_brief": "Upbeat lobby jazz: piano/Rhodes, walking acoustic bass, syncopation, ride/snare, original melodies",
+  "reference_usage": "TETR.IO was a user-specified mood reference. No TETR.IO melodies, audio or assets were downloaded or reused.",
+  "sound_bank": {
+    "name": "GeneralUser GS",
+    "author": "S. Christian Collins",
+    "sha256": "9575028c7a1f589f5770fccc8cff2734566af40cd26ed836944e9a5152688cfe",
+    "source": "https://github.com/mrbumpy409/GeneralUser-GS",
+    "license_file": "07_GeneralUser-GS-LICENSE.txt",
+    "usage": "Author permits private/commercial music creation; original license also records uncertainty about historical sample provenance."
+  },
+  "renderer": {
+    "name": "FluidSynth",
+    "version": "2.6.3",
+    "source": "https://github.com/FluidSynth/fluidsynth/releases/tag/v2.6.3"
+  },
+  "planning_document_id": "1b3vwsuJG_N8bL_FMtzgHY8n-HXtQtILMxB-b0mO20Lg",
+  "planning_document_modified_time": "2026-12-02T07:10:19.863Z",
+  "generated_with": "scripts/audio/create-jazz-lobby-set.py",
+  "verification": "scripts/audio/verify-jazz-lobby-set.py",
+  "delivered": "Rendered music, SFX and editable MIDI; the SoundFont and renderer binaries are not included in the delivery zip."
+}

@@ -4,7 +4,7 @@ const tutorials = {
   minesweeper: (config) => ({
     goal: "翻開所有安全格；數字代表周圍八格的地雷數。",
     steps: [
-      "第一步只能翻開標示「起」的安全起點。",
+      "數字代表周圍八格的地雷數；第一步只能翻開標示「起」的安全起點。",
       "藍色為揭露模式，黃色為標記模式；按棋盤上方按鈕切換。插旗格須先拔旗才能揭露。",
       `翻到不同地雷每顆加 ${number(config, "penaltySecondsPerDistinctMine", 15)} 秒成績；揭開所有安全格即完成。`
     ],
@@ -13,47 +13,53 @@ const tutorials = {
   zero_sum_grid: (config) => ({
     goal: "找出總和為 0 的所有相鄰 2×2 方格；重疊的方格也要分別計數。",
     steps: [
-      `觀察地板上的 ${number(config, "boardColumns", 5)}×${number(config, "boardRows", 5)} 數字盤，檢查每個相鄰 2×2 區塊。`,
-      "在答題區輸入符合條件的區塊總數，再按確認。",
-      `答案錯誤會清空輸入並鎖答 ${number(config, "wrongAnswerLockSeconds", 15)} 秒；錯誤期間倒數照常。`
+      `觀察題目區的 ${number(config, "boardColumns", 5)}×${number(config, "boardRows", 5)} 數字盤，檢查每個相鄰 2×2 區塊；重疊也要計數。`,
+      "將每個 2×2 區塊的四個數字相加，計算總和為 0 的區塊有幾個。",
+      `輸入區塊總數再確認；答錯清空輸入、鎖答 ${number(config, "wrongAnswerLockSeconds", 5)} 秒，倒數照常。`
     ],
     schedule: `每輪 ${number(config, "playSeconds", 60)} 秒・共 ${number(config, "rounds", 10)} 輪`
   }),
   cube_count: (config) => ({
     goal: "數出立體模型實際使用的小方塊總數。",
     steps: [
-      `地板會同時顯示 ${config?.cameraAzimuthDegrees?.length ?? 3} 個固定視角；全部是同一個模型。`,
-      "柱子從地面到頂端都是實心。把各柱高度相加，不要把不同視角重複計數。",
-      `在答題區輸入總數並確認；答錯清空輸入並鎖答 ${number(config, "wrongAnswerLockSeconds", 15)} 秒。`
+      "每位玩家的答題牆會顯示同一個可旋轉的 3D 方塊模型。",
+      "用模型上下左右的按鈕觀察，每按一次旋轉 90 度；每根柱子都是實心。",
+      `在牆面數字鍵盤輸入小方塊總數並確認；答錯清空輸入並鎖答 ${number(config, "wrongAnswerLockSeconds", 5)} 秒。`
     ],
     schedule: `每輪 ${number(config, "playSeconds", 60)} 秒・共 ${number(config, "rounds", 10)} 輪`
   }),
   solid_puzzle: (config) => ({
-    goal: `從 ${number(config, "optionCount", 6)} 個立體零件中，對照 L 型三視圖，選出能補滿缺口的零件。`,
+    goal: `轉動牆面上的 3D 立體題目，從 ${number(config, "optionCount", 6)} 個 3D 零件中找出能補滿缺口的形狀。`,
     steps: [
-      "在牆面點選 A–F；按確認前可以改選。",
-      config.questionMode === 'remaining_solid_views'
-        ? "綠色整體輪廓是現有物件，不是缺口。對照正、上、右側三視圖，找出補回完整外框的零件；可旋轉，不能鏡像或拆開。"
-        : "黃色表示缺口投影；側圖為右側。零件可以旋轉，不能鏡像或拆開。",
-      `答錯會清除選取並鎖答 ${number(config, "wrongAnswerLockSeconds", 10)} 秒；選項不會移除。`
+      "用題目模型上下左右的按鈕旋轉，每按一次旋轉 90 度。",
+      "題目呈現現有物件；從六個 3D 零件中找出能補滿外框的形狀，可旋轉、不能鏡像或拆開。",
+      `點選 A–F 再確認；確認前可改選。答錯清除選取、鎖答 ${number(config, "wrongAnswerLockSeconds", 5)} 秒，選項保留。`
     ],
     schedule: `每輪 ${number(config, "playSeconds", 30)} 秒・共 ${number(config, "rounds", 20)} 輪`
   }),
   memory_poker: (config) => ({
-    goal: `記住 ${number(config, "memoryCards", 16)} 張牌的位置，再與 ${number(config, "communityCards", 4)} 張公共牌合併，從 ${number(config, "communityCards", 4) + number(config, "selectedCardsRequired", 3)} 張中取最佳五張牌型。`,
+    goal: `記住 ${number(config, "memoryCards", 16)} 張牌的位置，選 ${number(config, "selectedCardsRequired", 2)} 張與 ${number(config, "communityCards", 3)} 張公共牌合併，以德州撲克五張牌型比較。`,
     steps: [
-      `先公開 ${number(config, "communityCards", 4)} 張公共牌 ${number(config, "communityRevealSeconds", 0)} 秒，再記憶 16 張牌 ${number(config, "memorySeconds", 20)} 秒；蓋牌後選牌，公共牌持續顯示。`,
-      `選 ${number(config, "selectedCardsRequired", 3)} 個不同位置後按確認鎖定；不同玩家可以選同一張。`,
-      "選滿者到時自動提交；少選者得 0 分。依牌型比大小，不比花色或選牌速度。"
+      number(config, 'communityRevealSeconds', 0) > 0
+        ? `先看公共牌，再記憶 ${number(config, 'memoryCards', 16)} 張牌 ${number(config, 'memorySeconds', 20)} 秒。`
+        : `先記憶 ${number(config, 'memoryCards', 16)} 張牌 ${number(config, 'memorySeconds', 20)} 秒；此時不顯示公共牌，不能選牌。`,
+      `蓋牌後公開 ${number(config, 'communityCards', 3)} 張公共牌；選 ${number(config, 'selectedCardsRequired', 2)} 個位置並確認鎖定，組成 ${number(config, 'communityCards', 3) + number(config, 'selectedCardsRequired', 2)} 張牌。不同玩家可選同張。`,
+      "選滿者到時自動提交；少選者得 0 分。依德州牌型、點數比大小；同分平手，不比花色或選牌速度。"
     ],
-    schedule: `公共牌 ${number(config, "communityRevealSeconds", 0)} 秒・記憶 ${number(config, "memorySeconds", 20)} 秒・選牌 ${number(config, "selectionSeconds", 10)} 秒・揭曉 ${number(config, "revealCountdownSeconds", 3)} 秒・共 ${number(config, "rounds", 5)} 輪`
+    schedule: `記憶 ${number(config, "memorySeconds", 20)} 秒・選牌 ${number(config, "selectionSeconds", 10)} 秒・揭曉 ${number(config, "revealCountdownSeconds", 3)} 秒・共 ${number(config, "rounds", 5)} 輪累積`
   }),
   map_view: (config) => config.questionMode === 'maze_locate' ? ({
-    goal: '看地板上的走廊畫面，在迷宮俯視地圖上找出拍攝者站在哪一格、面向哪個方向。',
+    goal: config.answerMode === 'direct_map_cell'
+      ? '看地板上的走廊畫面，在答題牆地圖上找出拍攝者的位置與面向。'
+      : '看地板上的走廊畫面，在迷宮俯視地圖上找出拍攝者站在哪一格、面向哪個方向。',
     steps: [
       '畫面中深色是牆、淺色是走道；牆上缺口是岔路，地板橫線一條代表一格，用來數距離。',
-      '地圖上有 1–6 號選項，箭頭是面向的方向。點選號碼，再按上方確定。',
-      `答錯會清除選取並鎖答 ${number(config, 'wrongAnswerLockSeconds', 10)} 秒；不會刪除選項。`
+      config.answerMode === 'direct_map_cell'
+        ? '在答題牆點選一個走道格，再選北、東、南或西，最後按確認。'
+        : '地圖上有 1–6 號選項，箭頭是面向的方向。點選號碼，再按上方確定。',
+      config.answerMode === 'direct_map_cell'
+        ? `位置或方向答錯會清除選取並鎖答 ${number(config, 'wrongAnswerLockSeconds', 5)} 秒。`
+        : `答錯會清除選取並鎖答 ${number(config, 'wrongAnswerLockSeconds', 5)} 秒；不會刪除選項。`
     ],
     schedule: `每輪 ${number(config, 'playSeconds', 30)} 秒・共 ${number(config, 'rounds', 20)} 輪`
   }) : config.questionMode === 'object_views' ? ({
@@ -61,7 +67,7 @@ const tutorials = {
     steps: [
       '題目呈 L 型：正視圖在下方，上視圖在正上方，右側視圖在正右方。',
       '六個選項正面相似，須一起比對上方和右側的輪廓與結構；朝向固定，不需旋轉。點選 A–F，再按上方確定。',
-      `答錯會清除選取並鎖答 ${number(config, 'wrongAnswerLockSeconds', 10)} 秒；不會刪除選項。`
+      `答錯會清除選取並鎖答 ${number(config, 'wrongAnswerLockSeconds', 5)} 秒；不會刪除選項。`
     ],
     schedule: `每輪 ${number(config, 'playSeconds', 30)} 秒・共 ${number(config, 'rounds', 20)} 輪`
   }) : ({
@@ -69,7 +75,7 @@ const tutorials = {
     steps: [
       `選擇 ${number(config, "optionCount", 6)} 個候選之一；答案包含位置與方向，兩者都要正確。`,
       "先點選 A–F，再按牆面底部的確認鍵。",
-      `答錯會清除選取並鎖答 ${number(config, "wrongAnswerLockSeconds", 10)} 秒；不會刪除選項。`
+      `答錯會清除選取並鎖答 ${number(config, "wrongAnswerLockSeconds", 5)} 秒；不會刪除選項。`
     ],
     schedule: `每輪 ${number(config, "playSeconds", 30)} 秒・共 ${number(config, "rounds", 20)} 輪`
   }),
@@ -89,9 +95,9 @@ const tutorials = {
   slitherlink: (config) => ({
     goal: "在點與點之間畫線，連成一條不交叉、不分岔的封閉迴圈；格子裡的數字代表這一格四邊有幾條線。",
     steps: [
-      "點兩點之間的邊：第一下畫線，第二下打叉（確定沒有線），第三下清除。",
+      "格內數字代表四邊的線數。點邊：第一下畫線、第二下打叉、第三下清除。",
       "按「上一步」撤回上一個操作，可連續撤回；叉叉只是記號，不影響完成判定。",
-      "整條迴圈正確時自動完成；答錯不會鎖答，可以隨時修改。"
+      "連成一條不交叉、不分岔的封閉圈即完成；答錯不鎖答，可隨時修改。"
     ],
     schedule: `每輪 ${number(config, "playSeconds", 180)} 秒・共 ${number(config, "rounds", 3)} 輪`
   })

@@ -1,7 +1,7 @@
 import { generateObjectQuestion, objectOrthographicSvg, objectPerspectiveSvg } from './object-views.mjs';
 
 /** Group adjacent fixed menu regions into one shared tutorial per physical wall. */
-export function sharedTutorialWalls(zones) {
+export function sharedTutorialWalls(zones, floorRect = null) {
   const groups = new Map();
   for (const zone of zones) {
     const angle = zone.rotationDegrees;
@@ -13,7 +13,13 @@ export function sharedTutorialWalls(zones) {
       Object.assign(r, { x, y, width: Math.max(r.x + r.width, z.x + z.width) - x, height: Math.max(r.y + r.height, z.y + z.height) - y });
     }
   }
-  return [...groups.values()];
+  const walls = [...groups.values()];
+  // Include the 64px margins between the menu cards and physical wall edges.
+  if (floorRect) for (const wall of walls) {
+    if (wall.rotationDegrees === 0) Object.assign(wall.rect, { x: floorRect.x, width: floorRect.width });
+    if (wall.rotationDegrees % 180) Object.assign(wall.rect, { y: floorRect.y, height: floorRect.height });
+  }
+  return walls;
 }
 
 const text = (x,y,value,size=28,color='#f5f8ff') => `<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="middle" fill="${color}" font-size="${size}" font-weight="700">${value}</text>`;
@@ -41,12 +47,19 @@ function zero(step) {
   const values=Array(25).fill(9);Object.assign(values,{6:1,7:-1,11:-1,12:1});
   return svg(grid(values,5,{x:165,y:15,size:62,highlight:step>0?[6,7,11,12]:[]})+(step===0?text(320,370,'找總和為 0 的 2×2 方格',26):step===1?text(320,370,'1 − 1 − 1 + 1 = 0',32,'#ffdf70'):confirm('輸入 1 → 確定')));
 }
-const community=['A♥','K♥','Q♥','2♣'];
+const community=['A♥','K♥','Q♥'];
 const cards=['J♥','10♥','3♣','4♦','5♠','6♥','7♣','8♦','9♠','2♥','3♦','4♠','5♣','6♦','7♠','8♣'];
-function poker(step) {
-  let content=community.map((v,i)=>rect(138+i*94,12,86,70,'#fff7e9')+text(181+i*94,47,v,30,'#b12c49')).join('');
-  if(step===0)content+=text(320,205,'先看這四張公共牌',32)+text(320,260,'再記憶 16 張牌的位置',26,'#a9bed9');
-  else {content+=grid(step===1?cards:cards.map((_,i)=>String.fromCharCode(65+i)),4,{x:200,y:98,size:60,highlight:step===2?[0,1,2]:[]});if(step===2)content+=confirm('選 3 張 → 確定');else content+=text(320,370,'記住能搭配公共牌的位置',26);}
+function poker(step, config = {}) {
+  const count=config.selectedCardsRequired??2;
+  let content=step===0?text(320,42,'先記憶牌面與位置',28):community.map((v,i)=>rect(180+i*94,8,86,70,'#fff7e9')+text(223+i*94,43,v,30,'#b12c49')).join('');
+  if(step===2) {
+    const hand=['A♥','K♥','Q♥','J♥','10♥'];
+    content+=hand.map((v,i)=>rect(75+i*100,145,90,100,'#fff7e9')+text(120+i*100,195,v,29,'#b12c49')).join('');
+    content+=text(320,290,'3 張公共牌 ＋ 2 張自選牌',28)+text(320,355,'同花順・依牌型與點數比較',27,'#ffdf70');
+  } else {
+    content+=grid(step===0?cards:cards.map((_,i)=>String.fromCharCode(65+i)),4,{x:200,y:90,size:60,highlight:step===1?[0,1]:[]});
+    content+=step===0?text(320,370,'公共牌稍後才公開',26):confirm('選 '+count+' 張 → 確定');
+  }
   return svg(content);
 }
 function sequence(step) {
@@ -67,14 +80,18 @@ function map(step) {
   if(step===0)return svg('<path d="M100 320 L240 160 L400 160 L540 320Z" fill="#203d59" stroke="#8eb4d1" stroke-width="3"/><path d="M180 250 L220 170 L260 250Z" fill="#42c9ff"/>'+rect(380,174,70,76,'#ffc84f')+text(320,365,'前方：左邊藍三角、右邊黃方塊',25));
   return svg(rect(160,20,320,290,'#17344c')+'<path d="M210 150 L240 80 L270 150Z" fill="#42c9ff"/>'+rect(370,80,60,70,'#ffc84f')+text(320,247,'A ↑',40,step===2?'#70e4ce':'#fff')+text(320,55,'B ↓',30)+(step===1?pointer(320,247):confirm('選 A → 確定')));
 }
-// 迷宮定位: corridor picture, then the map with a numbered arrow, then confirm.
+// 迷宮定位: read the corridor picture, choose a walkable map cell and heading, then confirm.
 function maze(step) {
   if(step===0)return svg('<rect x="120" y="20" width="400" height="300" fill="#e2e5e8"/><path d="M120 20 L250 120 L250 220 L120 320Z" fill="#5c6470"/><path d="M520 20 L390 120 L390 220 L520 320Z" fill="#5c6470"/><rect x="250" y="120" width="140" height="100" fill="#2e333b"/><path d="M190 73 L250 120 L250 220 L190 267Z" fill="#e2e5e8"/>'+text(320,370,'深色是牆・缺口是岔路',28));
-  const cells=['#####','#...#','#.#.#','#...#','#####'];
+  const cells=['#######','#.....#','#.###.#','#...#.#','###.#.#','#.....#','#######'];
   let content='';
-  cells.forEach((line,r)=>[...line].forEach((ch,c)=>{content+=`<rect x="${195+c*50}" y="${30+r*50}" width="50" height="50" fill="${ch==='#'?'#2b2f36':'#ffffff'}" stroke="#9aa3ad"/>`;}));
-  content+='<polygon points="270,120 258,145 282,145" fill="#d9480f"/><circle cx="270" cy="155" r="15" fill="#d9480f" stroke="#fff" stroke-width="3"/>'+text(270,156,'3',20);
-  return svg(content+(step===1?pointer(270,155):confirm('選 3 → 確定')));
+  cells.forEach((line,r)=>[...line].forEach((ch,c)=>{content+=`<rect x="${194+c*36}" y="${16+r*36}" width="36" height="36" fill="${ch==='#'?'#2b2f36':'#ffffff'}" stroke="#9aa3ad"/>`;}));
+  content+='<circle cx="284" cy="142" r="14" fill="#087f8c" stroke="#fff" stroke-width="3"/><path d="M284 132L278 144H290Z" fill="#fff"/>';
+  const headings=['北 ↑','東 →','南 ↓','西 ←'];
+  headings.forEach((label,i)=>{const x=90+i*116;content+=rect(x,286,108,46,step>1&&i===0?'#147d70':'#183c4b','#63c9bc')+text(x+54,309,label,21);});
+  if(step===1)content+=pointer(284,142)+text(320,355,'點走道位置，再選面向',26,'#ffdf70');
+  else content+=confirm('確認位置與方向');
+  return svg(content);
 }
 function slither(step) {
   const x=210,y=40,size=110;
@@ -91,18 +108,18 @@ function slither(step) {
 const stories={
   minesweeper:{steps:['先踩「起」','切換模式插旗','翻開所有安全格'],draw:mine},
   zero_sum_grid:{steps:['找 2×2 方格','四個數字相加為 0','輸入總數，按確定'],draw:zero},
-  cube_count:{steps:['看清楚方塊堆疊','分層數，包含遮住的','輸入總數，按確定']},
-  solid_puzzle:{steps:['看前、側、上三視圖','找出能填入的零件','點選零件，按確定']},
-  memory_poker:{steps:['先看四張公共牌','記憶 16 張牌的位置','蓋牌後選三張，按確定'],draw:poker},
+  cube_count:{steps:['四向按鈕，每次轉 90°','觀察實心柱，數全部方塊','輸入總數，按確定']},
+  solid_puzzle:{steps:['旋轉牆上的 3D 題目','比對六個 3D 零件','點選答案，按確定']},
+  memory_poker:{steps:['先記憶 16 張牌','公開三張，再選兩張','五張比牌型，多輪累積'],draw:poker},
   map_view:{steps:['記住前方景象','比對位置與朝向','點選答案，按確定'],draw:map},
   memory_sequence:{steps:['記住數字與位置','蓋牌後從 1 開始','依序點完全部數字'],draw:sequence},
   slitherlink:{steps:['看數字決定邊數','點邊畫線或打叉','連成一個封閉圈'],draw:slither}
 };
 export function illustratedTutorial(gameId, config = {}) {
   const story = gameId === 'map_view' && config.questionMode === 'maze_locate'
-    ? {steps:['看走廊畫面','在地圖找位置和方向','點選號碼，按確定'],draw:maze}
+    ? {steps:['看走廊畫面','點地圖位置並選朝向','按確認送出答案'],draw:maze}
     : gameId === 'map_view' && config.questionMode === 'object_views'
     ? {steps:['看 L 型三視圖','比對六個立體物件','點選答案，按確定'],draw:objectViews} : stories[gameId];
   if(!story)throw new Error(`沒有圖解教學：${gameId}`);
-  return {steps:[...story.steps],frames:story.steps.map((label,index)=>({label,svg:story.draw?.(index)??null}))};
+  return {steps:[...story.steps],frames:story.steps.map((label,index)=>({label,svg:story.draw?.(index, config)??null}))};
 }

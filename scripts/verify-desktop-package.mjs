@@ -1,7 +1,9 @@
-import { listPackage } from '@electron/asar';
+import { listPackage, extractFile } from '@electron/asar';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
+import { SCIENTISTS } from '../public/scientists.mjs';
+import { AUDIO_IDS } from '../public/audio-policy.mjs';
 
 const archive = process.argv[2];
 const touchServiceRoot = process.argv[3];
@@ -11,16 +13,30 @@ if (!archive || !touchServiceRoot || !sourceManual) {
 }
 const entries = listPackage(archive).map((entry) => entry.replace(/\\/g, '/'));
 const included = (name) => entries.some((entry) => entry.replace(/^\//, '') === name);
+const audioManifest = JSON.parse(extractFile(archive, path.normalize('public/audio/provenance.json')).toString('utf8').replace(/^\uFEFF/, ''));
+for (const id of AUDIO_IDS) {
+  const data = extractFile(archive, path.normalize(`public/audio/${id}.wav`));
+  const expected = audioManifest.find(item => item.id === id);
+  if (!expected || data.length !== expected.bytes || createHash('sha256').update(data).digest('hex') !== expected.sha256) {
+    throw new Error(`音訊素材 ${id} 與已交付原檔不一致。`);
+  }
+}
 const forbidden = entries.filter((entry) => /^\/(?:docs|tests|tmp|data|scripts|content)(?:\/|$)/.test(entry) || entry === '/README.md');
 if (forbidden.length) throw new Error(`桌面 package 混入非執行資源：${forbidden.slice(0, 5).join(', ')}`);
 for (const required of [
+  'public/stage-audio.mjs', 'public/audio-policy.mjs', 'public/tutorial-hold-audio.mjs', 'src/game-audio.mjs', 'src/audio-output.mjs',
+  'public/audio/provenance.json', ...AUDIO_IDS.map(id => `public/audio/${id}.wav`),
+  'public/audio/GeneralUser-GS-LICENSE.txt', 'public/audio/soundbank-provenance.json',
+  'public/scientists.mjs', 'public/scientists.css', 'public/results-presentation.mjs', 'public/random-selection.mjs', 'public/staff.html',
+  ...SCIENTISTS.map(scientist => `public${scientist.avatar}`),
+  ...['no-striking', 'no-liquids', 'no-stomping'].map(name => `public/icons/safety/${name}.png`),
   'src/mouse-input.mjs', 'public/mouse-input.mjs',
   'public/exit-control.mjs', 'public/solid-views.mjs', 'public/object-views.mjs', 'public/player-feedback.mjs',
-  'public/tutorial-control.mjs', 'public/idle-scene.mjs', 'public/icons/logo-704.png',
+  'public/tutorial-control.mjs', 'public/idle-scene.mjs', 'public/idle-model.mjs', 'public/session-opening.mjs', 'public/icons/logo-704.png', 'src/idle-input.mjs',
   'src/slitherlink.mjs', 'public/slitherlink-board.mjs',
   'src/maze-bank.mjs', 'config/maze-locate.v1.json',
   'public/maze-locate/maze-map.mjs', 'public/maze-locate/render.mjs',
-  'src/server.mjs', 'src/game-engine.mjs', 'src/cube-visibility.mjs', 'src/player-layouts.mjs', 'src/player-zone-geometry.mjs',
+  'src/poker-deal.mjs', 'src/server.mjs', 'src/game-engine.mjs', 'src/cube-visibility.mjs', 'src/player-layouts.mjs', 'src/player-zone-geometry.mjs',
   'src/touch-protocol.mjs', 'src/desktop/main.mjs', 'src/desktop/display-layout.mjs', 'src/desktop/instance-handoff.mjs',
   'src/desktop/operation-manual.mjs', 'src/desktop/touch-service-manager.mjs', 'src/desktop/preload.cjs', 'src/touch-service-status.mjs',
   'public/stage.html', 'public/stage.js', 'public/stage.css', 'public/map-scene.mjs', 'public/tutorial-content.mjs', 'public/projection-layout.mjs', 'public/staff.js',

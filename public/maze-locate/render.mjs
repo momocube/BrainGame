@@ -83,6 +83,57 @@ export function renderMapSvg(grid, { markers = [], title = '', footer = [] } = {
  */
 export const VIEW_DEPTH = 6;
 
+/** Visible wall spans, split at projected corners and resolved by nearest depth.
+ * Resolve side-passage occlusion before painting the ceiling/wall boundary,
+ * including corners beyond the main corridor's direct line of sight.
+ */
+export function mazeWallSpans(grid, row, column, heading) {
+  const faces = [];
+  const farEdge = (depth) => 0.5 + depth * 0.55;
+  const add = (x1, z1, x2, z2, facing, depth) => {
+    const a = 500 + x1 / z1 * 320, b = 500 + x2 / z2 * 320;
+    const left = Math.max(0, Math.min(a, b)), right = Math.min(1000, Math.max(a, b));
+    if (right - left > 1e-7) faces.push({ x1, z1, x2, z2, left, right, facing, depth });
+  };
+  for (let depth = 0; depth < grid.length; depth++) {
+    const z1 = Math.max(0.001, farEdge(depth - 1)), z2 = farEdge(depth);
+    for (let lateral = -grid.length; lateral <= grid.length; lateral++) {
+      if (!isFloorRelative(grid, row, column, heading, depth, lateral)) continue;
+      if (!isFloorRelative(grid, row, column, heading, depth + 1, lateral)) {
+        add(lateral - 0.5, z2, lateral + 0.5, z2, 0.84, depth + 1 + Math.abs(lateral));
+      }
+      for (const sign of [-1, 1]) {
+        const x = lateral + sign * 0.5;
+        if (x * sign > 0 && !isFloorRelative(grid, row, column, heading, depth, lateral + sign)) {
+          add(x, z1, x, z2, 1, depth + Math.abs(lateral));
+        }
+      }
+    }
+  }
+  const edges = [...new Set([0, 1000, ...faces.flatMap((face) => [face.left, face.right])])].sort((a, b) => a - b);
+  const distance = (face, screenX) => face.z1 === face.z2 ? face.z1 : face.x1 * 320 / (screenX - 500);
+  const spans = [];
+  for (let i = 0; i < edges.length - 1; i++) {
+    const left = edges[i], right = edges[i + 1];
+    if (right - left < 1e-7) continue;
+    const mid = (left + right) / 2;
+    let nearest = null, z = Infinity;
+    for (const face of faces) {
+      if (mid < face.left || mid > face.right) continue;
+      const candidate = distance(face, mid);
+      if (candidate > 0 && candidate < z) { nearest = face; z = candidate; }
+    }
+    if (!nearest) continue;
+    const previous = spans.at(-1);
+    if (previous?.face === nearest) previous.right = right;
+    else spans.push({ left, right, face: nearest });
+  }
+  return spans.map(({ left, right, face }) => ({
+    left, right, zLeft: distance(face, left), zRight: distance(face, right),
+    facing: face.facing, depth: face.depth
+  }));
+}
+
 /**
  * First-person corridor view from (row, column) facing `heading`.
  * Colours follow the map: walls are dark, floor (walkable space) is light.
@@ -102,7 +153,7 @@ export function renderViewSvg(grid, row, column, heading) {
   const cellLength = 0.55;
   const farEdge = (depth) => 0.5 + depth * cellLength;
 
-  const CEILING = '#eef0f2';
+  const CEILING = '#dce4eb';
   const FLOOR = '#e2e5e8';
   const SEAM = '#a9b0b8';
   const EDGE = '#1c2026';
@@ -112,59 +163,47 @@ export function renderViewSvg(grid, row, column, heading) {
   const NEAR_WALL = [92, 100, 110];
   const FAR_WALL = [26, 28, 32];
   const FAR_DEPTH = VIEW_DEPTH + 1;
-  const SIDE = 1;
-  const FRONT = 0.84; // walls facing the player sit a step darker than side walls
   const wall = (facing, depth) => {
     const t = Math.min(depth / FAR_DEPTH, 1) ** 0.8;
     return `rgb(${NEAR_WALL.map((near, i) => Math.round((near + (FAR_WALL[i] - near) * t) * facing)).join(',')})`;
   };
 
   const quad = (points, fill, stroke, width = 1.5) => polygon(points.map(([x, y, z]) => project(x, y, z)), fill, stroke, width);
-  const frontFace = (x1, x2, z, fill, stroke = EDGE) => quad([[x1, -0.5, z], [x2, -0.5, z], [x2, 0.5, z], [x1, 0.5, z]], fill, stroke);
-  const sideFace = (x, z1, z2, fill, stroke = EDGE) => quad([[x, -0.5, z1], [x, -0.5, z2], [x, 0.5, z2], [x, 0.5, z1]], fill, stroke);
   const flat = (y, x1, x2, z1, z2, fill, stroke) => quad([[x1, y, z1], [x2, y, z1], [x2, y, z2], [x1, y, z2]], fill, stroke, 1.2);
 
-  // Floors and ceilings never hide a wall, so they all go underneath first;
-  // walls are then painted far to near. Drawing them interleaved let the
-  // ceiling outline nibble the top edge of far walls (a visible step).
+  // Continuous ceiling/floor backgrounds stay behind the nearest visible walls.
   const flats = [];
-  const walls = [];
-  const endZ = farEdge(view.visible);
-  walls.push(frontFace(-0.5, 0.5, endZ, wall(FRONT, view.visible + 1)));
 
   for (let depth = view.visible; depth >= 0; depth -= 1) {
     const z1 = depth === 0 ? zNear : farEdge(depth - 1);
     const z2 = farEdge(depth);
+    flats.push(flat(-0.5, -0.5, 0.5, z1, z2, CEILING, SEAM));
     flats.push(flat(0.5, -0.5, 0.5, z1, z2, FLOOR, SEAM));
     for (const [sideName, sign] of [['left', -1], ['right', 1]]) {
-      if (!view[sideName][depth]) {
-        walls.push(sideFace(sign * 0.5, z1, z2, wall(SIDE, depth)));
-        continue;
-      }
+      if (!view[sideName][depth]) continue;
       // Side passage: follow it sideways (up to 3 cells) to its far wall.
       let reach = 1;
       while (reach < 3 && isFloorRelative(grid, row, column, heading, depth, sign * (reach + 1))) reach += 1;
       for (let lateral = reach; lateral >= 1; lateral -= 1) {
         const inner = sign * (lateral - 0.5);
         const outer = sign * (lateral + 0.5);
-        flats.push(flat(-0.5, inner, outer, z1, z2, CEILING, CEILING));
+        flats.push(flat(-0.5, inner, outer, z1, z2, CEILING, SEAM));
         flats.push(flat(0.5, inner, outer, z1, z2, FLOOR, SEAM));
-        // The face of the cell just beyond this passage cell, facing the player.
-        walls.push(isFloorRelative(grid, row, column, heading, depth + 1, sign * lateral)
-          ? frontFace(inner, outer, z2, CEILING, CEILING)
-          : frontFace(inner, outer, z2, wall(FRONT, depth + lateral)));
       }
-      const end = sign * (reach + 0.5);
-      walls.push(isFloorRelative(grid, row, column, heading, depth, sign * (reach + 1))
-        ? sideFace(end, z1, z2, CEILING, CEILING)
-        : sideFace(end, z1, z2, wall(SIDE, depth + reach)));
     }
   }
+  const walls = mazeWallSpans(grid, row, column, heading).map(({ left, right, zLeft, zRight, facing, depth }) =>
+    polygon([[left, 300 - 160 / zLeft], [right, 300 - 160 / zRight],
+      [right, 300 + 160 / zRight], [left, 300 + 160 / zLeft]], wall(facing, depth), EDGE));
   const parts = [
     `<rect width="${W}" height="${H / 2}" fill="${CEILING}"/>`,
     `<rect y="${H / 2}" width="${W}" height="${H / 2}" fill="${FLOOR}"/>`,
     ...flats,
     ...walls
   ];
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="第一人稱走廊畫面">${parts.join('')}</svg>\n`;
+  // The outer SVG can be letterboxed inside a wide/rotated question panel.
+  // Its viewport clip includes those margins: projected off-screen polygons
+  // would leak into them as detached ceiling/floor triangles. Clip in the
+  // scene's own coordinates with a nested viewport (no shared DOM clip IDs).
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" role="img" aria-label="第一人稱走廊畫面"><svg x="0" y="0" width="${W}" height="${H}" overflow="hidden">${parts.join('')}</svg></svg>\n`;
 }

@@ -1,0 +1,139 @@
+.player-identity{display:flex;align-items:center;justify-content:center;gap:10px;min-width:0;color:#f5f8ff;pointer-events:none}
+.scientist-avatar{display:block;flex:none;width:96px;height:96px;object-fit:contain;border-radius:22%;border:2px solid #80e3d888;background:#101b2b}
+.scientist-name{font-size:28px;font-weight:800;line-height:1.3;white-space:nowrap}
+.player-identity-portrait{flex-direction:column}
+.player-identity-icon .scientist-avatar{width:48px;height:48px}
+.shared-lobby-heading{display:flex;flex-direction:column;justify-content:center;align-items:center;gap:4px;padding:4px}
+.lobby-menu-title{font-size:64px;line-height:70px}
+.lobby-heading-roster{display:flex;align-items:center;justify-content:center;gap:12px;height:44px;flex:none}
+.lobby-heading-roster:empty{display:none}
+.lobby-heading-avatar{display:block;width:44px;height:44px;object-fit:contain;border:2px solid #80e3d888;border-radius:22%;background:#101b2b}
+.lobby-background #idle-flashes{display:none}
+.lobby-background .zone.shared-menu-zone{background:transparent}
+.final-results-wall{position:absolute;overflow:hidden}
+.final-wall-content{position:absolute;left:50%;top:50%;display:grid;transform-origin:center}
+
+/* All game controls still begin at y=128 in the 640px player surface. */
+.player-game-header{grid-template-columns:220px minmax(0,1fr);grid-template-rows:44px 48px 32px;grid-template-areas:"title title" "identity clock" "detail detail";padding:2px 8px;gap:0}
+.zone-player-identity{flex-direction:column;gap:2px}
+.zone-player-identity .scientist-avatar{width:56px;height:56px}
+.zone-player-identity .scientist-name{font-size:28px;line-height:34px}
+.player-game-header>.zone-player-identity{grid-area:identity}
+.player-game-header>.zone-player-identity{flex-direction:row;gap:10px}
+.player-game-header>.zone-player-identity .scientist-avatar{width:48px;height:48px}
+.maze-choice-tile>strong{font-size:88px;line-height:1}
+.player-game-header>.player-game-title{grid-area:title;font-size:32px;line-height:44px;gap:16px}
+.player-game-header .player-round-progress{font-size:28px}
+.player-game-header>.player-game-clock{grid-area:clock;gap:8px;height:48px;font-size:24px;line-height:48px}
+.player-game-header .player-time-value{font-size:36px;line-height:44px}
+.player-game-header.map-game-header{grid-template-rows:44px 80px;grid-template-areas:"title title" "identity clock"}
+.map-game-header>.player-game-clock{height:80px;font-size:28px;line-height:80px}
+.map-game-header .player-time-value{font-size:72px;line-height:80px}
+.player-game-header>.zone-detail{grid-area:detail;width:100%;font-size:24px;line-height:32px;height:32px;min-height:0}
+.player-game-header .sequence-hearts{gap:3px;margin-left:4px;font-size:36px;line-height:48px}
+.player-countdown-header{display:grid;grid-template-columns:164px minmax(0,1fr);grid-template-rows:64px 40px;column-gap:12px}
+.player-countdown-header>.zone-player-identity{grid-row:1 / 3}
+.player-countdown-header>.player-game-title{font-size:40px;line-height:64px}
+.player-countdown-header>.zone-detail{font-size:28px;line-height:40px;height:40px}
+
+.lobby-player-circles{display:grid;grid-template-columns:repeat(4,220px);gap:32px;width:auto;max-width:100%;margin:24px 0}
+.lobby-player-card{gap:14px;padding:12px 8px;border:2px solid #80e3d855;border-radius:28px;background:#102735}
+.lobby-player-card .scientist-avatar{width:196px;height:196px;border-width:3px}
+.lobby-player-card .scientist-name{font-size:40px;line-height:52px}
+.player-just-joined{animation:scientist-arrive 900ms ease-out both}
+@keyframes scientist-arrive{0%{opacity:0;transform:translateY(24px) scale(.7)}65%{opacity:1;transform:translateY(0) scale(1.06)}100%{opacity:1;transform:scale(1)}}
+.player-arrival-toasts{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);z-index:40;display:flex;justify-content:center;gap:20px;pointer-events:none}
+.player-arrival-toast{flex:none;width:300px;padding:24px;border:3px solid #80e3d8;border-radius:32px;background:#102735f5;box-shadow:0 12px 48px #000a;text-align:center;animation:scientist-arrive 600ms ease-out both}
+.player-arrival-toast .scientist-avatar{width:220px;height:220px}
+.player-arrival-toast .scientist-name{font-size:44px}
+.player-arrival-label{display:block;margin-top:12px;font-size:32px;font-weight:800;color:#80e3d8}
+.player-arrival-toast{border-color:var(--arrival-accent);background:var(--arrival-background);box-shadow:0 12px 48px #000a,0 0 36px color-mix(in srgb,var(--arrival-accent) 45%,transparent)}
+.player-arrival-toast .scientist-avatar{border-color:var(--arrival-accent)}
+.player-arrival-toast .player-arrival-label{color:var(--arrival-accent)}
+.lobby-join-hint{margin-top:18px;font-size:32px;color:#80e3d8}
+.shared-join-control{background:#102735;border-color:#80e3d8}
+.next-player-identity{position:absolute;top:16px;width:100%;gap:8px}
+.next-player-identity .scientist-avatar{width:148px;height:148px}
+.next-player-identity .scientist-name{font-size:32px;line-height:42px}
+.shared-join-button{flex-direction:column;gap:12px;border-color:#80e3d8;background:#1a5d56;font-size:36px;letter-spacing:2px;cursor:pointer}
+.join-plus{font-size:64px;line-height:64px}
+.shared-join-button[aria-disabled="true"]{background:#253b44;color:#b9ccc9;cursor:default}
+.join-player-count,.join-roster-full{position:absolute;width:100%;text-align:center;top:448px;font-size:30px;line-height:48px;color:#c9fff3;font-weight:800}
+.join-roster-full{top:96px;font-size:28px}
+
+.player-results-content{grid-template-rows:180px 460px}
+.player-results-content>.zone-header{height:180px;display:grid;grid-template-columns:200px minmax(0,1fr);grid-template-rows:64px 64px;gap:8px;padding:18px;justify-items:center;align-content:center}
+.zone-result-identity{grid-column:1;grid-row:1 / 3;gap:6px}
+.zone-result-identity .scientist-avatar{width:104px;height:104px}
+.zone-result-identity .scientist-name{font-size:32px}
+.player-results-content .zone-result-heading{grid-column:2;grid-row:1;font-size:36px;line-height:48px;color:#dbe7f0}
+.player-results-content .zone-result-detail{grid-column:2;grid-row:2;font-size:40px;line-height:56px}
+.player-results-content>.player-total-panel{height:460px;gap:12px;border-top:2px solid #70dcca66}
+.player-results-content .player-total-label{font-size:32px;line-height:44px;letter-spacing:6px;color:#dbe7f0}
+.player-results-content .player-total-score{font-size:min(300px,calc(584px / var(--score-width)));line-height:1.06;font-style:normal;letter-spacing:-3px;color:#fff;text-shadow:0 3px 16px #0006}
+.round-completion-label{font-size:28px;line-height:40px;color:#bacbd9}
+.player-results-content.score-leader{box-shadow:inset 0 0 0 6px #ffdb62;background:radial-gradient(ellipse at 50% 65%,#493c19,#101b2b 75%)}
+.score-leader .zone-result-detail,.score-leader .player-total-score{color:#ffdb62}
+.floor-player-score.score-leader,.result-person.score-leader{border-color:#ffdb62;background:linear-gradient(145deg,#41351b,#172b35);box-shadow:inset 0 0 0 2px #ffdb6266}
+.score-leader>strong{color:#ffdb62}
+
+.floor-player-score{display:grid;grid-template-columns:110px minmax(0,1fr);grid-template-rows:32px 78px 32px;gap:4px;padding:10px;align-content:center;justify-items:center}
+.floor-player-score>.player-identity{grid-column:1;grid-row:1 / 3;flex-direction:column;gap:4px}
+.floor-player-score .scientist-avatar{width:76px;height:76px}
+.floor-player-score .player-identity-icon .scientist-avatar{width:56px;height:56px}
+.floor-player-score .scientist-name{font-size:24px;line-height:30px}
+.floor-player-score>strong{grid-column:2;grid-row:1;font-size:28px;line-height:32px}
+.floor-player-score>.result-score-value{grid-column:2;grid-row:2;font-size:min(76px,calc(180px / var(--score-width)));line-height:78px}
+.floor-player-score>small{grid-column:1 / 3;grid-row:3;font-size:22px;line-height:32px}
+.scoreboard .player-identity{flex-direction:row;gap:10px;flex:none}
+.scoreboard .scientist-avatar{width:min(88px,22cqh);height:min(88px,22cqh)}
+.scoreboard .scientist-name{font-size:clamp(16px,min(9cqw,9cqh),36px)}
+.result-scoreboard .result-score-value{font-size:min(320px,calc(92cqw / var(--score-width)),36cqh)}
+
+.final-player-content{padding:18px;grid-template-rows:36px 104px minmax(0,1fr)104px 36px;gap:6px;isolation:isolate}
+.final-player-content>:not(.final-confetti){position:relative;z-index:2}
+.final-player-identity{flex-direction:row;gap:24px}
+.final-player-identity .scientist-avatar{width:100px;height:100px}
+.final-player-identity .scientist-name{font-size:48px}
+.final-player-heading{line-height:36px}
+.final-player-standing{gap:4px}
+.final-trophy{width:156px;height:140px;flex:none;filter:drop-shadow(0 0 15px #ffffff25)}
+.final-trophy svg{display:block;width:100%;height:100%}
+.final-player-award{font-size:64px;line-height:1.12;text-shadow:0 3px 14px #000}
+.final-gold .final-player-award{font-size:80px}
+.final-silver .final-player-award{font-size:76px}
+.final-bronze .final-player-award{font-size:72px}
+.final-player-rank-label{font-size:28px;line-height:36px;text-shadow:0 2px 10px #000}
+.final-player-points .result-score-value{line-height:1.35}
+.final-player-rounds{font-size:24px;line-height:36px}
+
+/* Medal-specific moving light stays behind the trophy and readable text. */
+.final-gold .final-player-content::before,.final-silver .final-player-content::before,.final-bronze .final-player-content::before{content:"";position:absolute;inset:-30%;z-index:0;pointer-events:none;transform-origin:center}
+.final-gold .final-player-content::before{background:repeating-conic-gradient(from 0deg,transparent 0deg 23deg,#ffda75 27deg 31deg,transparent 36deg 45deg);opacity:.22;animation:gold-award-rays 24s linear infinite}
+.final-silver .final-player-content::before{background:repeating-linear-gradient(120deg,transparent 0 100px,#d3e8ff44 130px,#8dcaff55 155px,transparent 200px 300px);animation:silver-award-shimmer 7s ease-in-out infinite alternate}
+.final-bronze .final-player-content::before{background:radial-gradient(ellipse at 35% 35%,#ffb88a77,transparent 42%),radial-gradient(ellipse at 70% 65%,#da7a4766,transparent 46%);animation:bronze-award-glow 6s ease-in-out infinite alternate}
+@keyframes gold-award-rays{to{transform:rotate(360deg)}}
+@keyframes silver-award-shimmer{from{transform:translateX(-12%);opacity:.35}to{transform:translateX(12%);opacity:.8}}
+@keyframes bronze-award-glow{from{transform:translate(-4%,-4%) scale(.85);opacity:.4}to{transform:translate(4%,4%) scale(1.1);opacity:.85}}
+.final-confetti{position:absolute;inset:0;z-index:1;overflow:hidden;pointer-events:none}
+.final-confetti-piece{position:absolute;top:-30px;width:10px;height:22px;border-radius:2px;opacity:0;animation:final-confetti-fall 6s linear infinite}
+.final-confetti-piece:nth-child(3n){width:15px;height:15px;border-radius:50%}
+@keyframes final-confetti-fall{0%{opacity:0;transform:translate3d(0,-30px,0) rotate(0)}12%{opacity:.75}85%{opacity:.65}100%{opacity:0;transform:translate3d(var(--drift),var(--confetti-fall),0) rotate(var(--spin))}}
+.final-thanks{position:absolute;inset:0;isolation:isolate;overflow:hidden;background:radial-gradient(ellipse at 50% 35%,#183a45,#0a111d 75%)}
+.final-thanks-content{position:relative;z-index:2;width:100%;height:100%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:32px;padding:80px;color:#f5f8ff;text-align:center}
+.final-thanks-logo{width:74%;height:42%;max-height:580px;object-fit:contain;filter:drop-shadow(0 12px 32px #0008)}
+.final-thanks-title{font-size:144px;line-height:1.2;font-weight:900;letter-spacing:20px;color:#ffdb62;text-shadow:0 5px 30px #0008}
+.final-thanks-message{font-size:48px;line-height:1.5;font-weight:700}
+.final-thanks-invitation{font-size:40px;line-height:1.5;color:#80e3d8}
+@media(prefers-reduced-motion:reduce){.final-confetti{display:none}.final-confetti-piece,.final-gold .final-player-content::before,.final-silver .final-player-content::before,.final-bronze .final-player-content::before{animation:none}}
+
+/* The staff roster uses the same portraits and names as the projection. */
+.zone-list .player-identity{gap:8px}
+.zone-list .scientist-avatar{width:72px;height:72px}
+.zone-list .scientist-name{font-size:16px}
+.zone-list .zone{text-align:center}
+.staff-result-player{display:flex;align-items:center;gap:12px;margin-top:8px}
+.staff-result-player .player-identity{justify-content:flex-start}
+.staff-result-player .scientist-avatar{width:32px;height:32px;border-width:1px}
+.staff-result-player .scientist-name{font-size:13px}
+@media(prefers-reduced-motion:reduce){.player-just-joined,.player-arrival-toast{animation:none}}

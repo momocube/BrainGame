@@ -7,7 +7,7 @@ import { GameEngine, preflightGameQuestions } from '../src/game-engine.mjs';
 import { createStageSnapshot } from '../src/stage-view.mjs';
 import { validateGameRules } from '../src/game-rules.mjs';
 import { loadMazeBank, parseMazeCell, visibleMazePicture } from '../src/maze-bank.mjs';
-import { renderViewSvg } from '../public/maze-locate/render.mjs';
+import { renderViewSvg, mazeWallSpans } from '../public/maze-locate/render.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rules = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/game-rules.v1.json'), 'utf8'));
@@ -16,6 +16,35 @@ const zones = {
   profilePlan: JSON.parse(fs.readFileSync(path.join(ROOT, 'config/player-layouts.704.json'), 'utf8'))
 };
 const bandFor = (round) => rules.games.map_view.difficultyBands.find((b) => round >= b.firstRound && round <= b.lastRound);
+
+test('all 102 maze ceilings follow the nearest real wall at every sampled viewing ray', () => {
+  const bank = loadMazeBank();
+  const directions = { north: [-1, 0], east: [0, 1], south: [1, 0], west: [0, -1] };
+  for (const q of bank.questions) {
+    const { row, column } = parseMazeCell(q.answer.cell);
+    const [dr, dc] = directions[q.answer.heading];
+    const spans = mazeWallSpans(bank.grid, row, column, q.answer.heading);
+    assert.equal(spans[0].left, 0, q.id);
+    assert.equal(spans.at(-1).right, 1000, q.id);
+    for (let i = 1; i < spans.length; i++) assert.ok(Math.abs(spans[i - 1].right - spans[i].left) < 1e-6, `${q.id}: unpainted gap`);
+    // Independent grid traversal; no renderer faces or painter order are used.
+    for (let screenX = 1.37; screenX < 1000; screenX += 7.31) {
+      const slope = (screenX - 500) / 320, sign = Math.sign(slope);
+      let lateral = 0, forward = 0, sideZ = .5 / Math.abs(slope), frontZ = .5, hitZ;
+      for (let step = 0; step < bank.grid.length * 3; step++) {
+        if (sideZ < frontZ) { hitZ = sideZ; lateral += sign; sideZ += 1 / Math.abs(slope); }
+        else { hitZ = frontZ; forward++; frontZ += .55; }
+        const r = row + dr * forward + dc * lateral;
+        const c = column + dc * forward - dr * lateral;
+        if (bank.grid[r]?.[c] !== 0) break;
+      }
+      const span = spans.find((s) => screenX >= s.left && screenX <= s.right);
+      const t = (screenX - span.left) / (span.right - span.left);
+      const paintedCeiling = 300 - 160 * ((1 - t) / span.zLeft + t / span.zRight);
+      assert.ok(Math.abs(paintedCeiling - (300 - 160 / hitZ)) < 1e-6, `${q.id}: ceiling at x=${screenX}`);
+    }
+  }
+});
 
 function advance(engine, milliseconds) {
   for (let left = milliseconds; left > 0; left -= 1_000) engine.tick(Math.min(1_000, left));
@@ -87,7 +116,7 @@ test('saved object-view sessions keep their old mode with the new default bank',
   assert.equal(createStageSnapshot(recovered, recovered.rules, zones).currentRound.question.kind, 'object_views');
 });
 
-test('maze rounds follow the difficulty bands and never repeat a question in one game run', () => {
+test('direct maze rounds use only easy and medium maps and accept answers through all 20 rounds', () => {
   const engine = startMazeGame();
   const seen = [];
   for (let round = 1; round <= rules.games.map_view.rounds; round++) {
@@ -96,9 +125,13 @@ test('maze rounds follow the difficulty bands and never repeat a question in one
     const q = current.question;
     assert.equal(q.kind, 'maze_locate');
     assert.equal(q.difficulty, bandFor(round).mazeDifficulty);
-    assert.equal(loadMazeBank().byId.get(q.mazeId).difficulty, q.difficulty);
+    assert.equal(q.difficulty, round <= 6 ? 'easy' : 'medium');
+    assert.equal(q.mapSize, round <= 6 ? 7 : 9);
+    assert.equal(q.layout.length, q.mapSize);
+    assert.ok(q.layout.every((row) => row.length === q.mapSize));
     seen.push(q.mazeId);
-    engine.act('P1', { type: 'select', id: q.correctId });
+    engine.act('P1', { type: 'select_position', cell: q.correct.cell });
+    engine.act('P1', { type: 'select_heading', heading: q.correct.heading });
     engine.act('P1', { type: 'confirm' });
     assert.equal(engine.state.phase, 'round_results');
     assert.equal(engine.state.results[0].answer.mazeId, q.mazeId);

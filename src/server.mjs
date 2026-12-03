@@ -8,11 +8,14 @@ import { createStageSnapshot } from './stage-view.mjs';
 import { TouchFrameGuard, validateTouchServiceHello } from './touch-protocol.mjs';
 import { TouchDiagnostics } from './touch-diagnostics.mjs';
 import { handleMouseInput } from './mouse-input.mjs';
+import { createIdleInput } from './idle-input.mjs';
 import { createOperationalLog } from './operational-log.mjs';
 import { createSessionArchiveStore } from './session-archive.mjs';
 import { readTouchInteractionEnabled } from './touch-service-status.mjs';
 import { applyEditableRuleSettings, getEditableRuleSettings, validateGameRules } from './game-rules.mjs';
 import { validatePlayerZoneConfig } from './player-zone-geometry.mjs';
+import { AUDIO_DEFAULTS, audioSettings as validateAudioSettings } from '../public/audio-policy.mjs';
+import { createAudioLease } from './audio-output.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const DATA_DIR = path.resolve(process.env.GAME_DATA_DIR ?? path.join(ROOT, 'data'));
@@ -25,10 +28,15 @@ const MIME = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
   '.js': 'text/javascript; charset=utf-8', '.mjs': 'text/javascript; charset=utf-8',
   '.json': 'application/json; charset=utf-8',
-  '.svg': 'image/svg+xml', '.png': 'image/png'
+  '.svg': 'image/svg+xml', '.png': 'image/png', '.wav': 'audio/wav', '.mp3': 'audio/mpeg'
 };
 
 fs.mkdirSync(DATA_DIR, { recursive: true });
+const audioLease = createAudioLease();
+const audioSettingsFile = path.join(DATA_DIR, 'audio-settings.json');
+let audioSettings = { ...AUDIO_DEFAULTS };
+try { audioSettings = validateAudioSettings(JSON.parse(fs.readFileSync(audioSettingsFile, 'utf8'))); }
+catch (error) { if (error.code !== 'ENOENT') console.warn('音量設定無效，使用預設音量。'); }
 const defaultRules = validateGameRules(JSON.parse(fs.readFileSync(path.join(ROOT, 'config/game-rules.v1.json'), 'utf8')));
 const zones = {
   ...JSON.parse(fs.readFileSync(path.join(ROOT, 'config/player-zones.704.json'), 'utf8')),
@@ -105,6 +113,13 @@ const engine = new GameEngine({
     details: input
   })
 });
+const idleInput = createIdleInput(engine, (point) => {
+  for (const client of subscribers) {
+    if (client.view !== 'stage') continue;
+    try { client.response.write(`event: idle-touch\ndata: ${JSON.stringify(point)}\n\n`); }
+    catch { subscribers.delete(client); }
+  }
+});
 const touchDiagnostics = new TouchDiagnostics({
   canvas: zones.canvas,
   zones: engine.zones,
@@ -133,7 +148,7 @@ function stageReadyClients(now = Date.now()) {
 }
 
 function stateFor(view = 'staff') {
-  if (view === 'stage') return viewForStage();
+  if (view === 'stage') return { ...viewForStage(), audioSettings };
   if (view === 'diagnostics') {
     touchDiagnostics.updateLayout({
       zones: engine.zones,
@@ -152,7 +167,9 @@ function stateFor(view = 'staff') {
   snapshot.input.interactionEnabled = touchInteractionEnabled;
   return {
     ...snapshot, finalRankings: engine.finalRankings(),
+    audioSettings,
     output: {
+      audioStatus: [...subscribers].find(client => client.id === audioLease.owner(Date.now()))?.audioStatus ?? 'standby',
       stageConnections: stageConnectionCount(),
       stageReadyConnections: readyStageConnections,
       stageReady: readyStageConnections > 0
@@ -256,7 +273,8 @@ function performControl(body) {
     case 'start-session':
       engine.assertCanStartSession();
       if (!stageReadyClients().length) throw new Error('遊戲畫面尚未完成繪製，無法開始場次。');
-      engine.startSession();
+      if (body.openingMode !== undefined && !['full', 'skip'].includes(body.openingMode)) throw new Error('未知開場方式');
+      engine.startSession({ opening: body.openingMode !== 'skip' });
       break;
     case 'pause': engine.pause('工作人員暫停'); break;
     case 'resume':
@@ -399,6 +417,8 @@ const server = http.createServer(async (request, response) => {
       if (!client) return sendJson(response, 409, { ok: false, error: '遊戲畫面連線已失效，請等待畫面重新連線。' });
       const previousPaintAgeMs = client.lastPaintAt ? Date.now() - client.lastPaintAt : null;
       client.lastPaintAt = Date.now();
+      client.audioStatus = ['ready', 'muted', 'locked', 'loading', 'error', 'standby'].includes(payload.audioStatus) ? payload.audioStatus : 'standby';
+      const audioOutput = audioLease.claim(client.id, Date.now(), payload.audioEligible === true && payload.visibilityState === 'visible');
       client.lastVisibilityState = payload.visibilityState === 'visible' || payload.visibilityState === 'hidden'
         ? payload.visibilityState : null;
       client.lastRenderDurationMs = Number.isFinite(payload.renderDurationMs) && payload.renderDurationMs >= 0
@@ -416,13 +436,21 @@ const server = http.createServer(async (request, response) => {
         });
       }
       publishStaffState();
-      return sendJson(response, 200, { ok: true });
+      return sendJson(response, 200, { ok: true, ...audioOutput });
+    }
+    if (request.method === 'POST' && url.pathname === '/api/audio-settings') {
+      const next = validateAudioSettings(await readBody(request));
+      fs.writeFileSync(`${audioSettingsFile}.tmp`, JSON.stringify(next), 'utf8');
+      fs.renameSync(`${audioSettingsFile}.tmp`, audioSettingsFile);
+      audioSettings = next;
+      publish();
+      return sendJson(response, 200, { ok: true, audioSettings });
     }
     if (request.method === 'POST' && url.pathname === '/api/mouse-input') {
       const payload = await readBody(request);
       const client = [...subscribers].find((item) => item.view === 'stage' && item.id === payload.clientId);
       if (!client) throw new Error('遊戲畫面連線已失效，請重新開啟遊戲畫面');
-      handleMouseInput(engine, payload, client.id);
+      handleMouseInput(engine, payload, client.id, idleInput.pointer);
       return sendJson(response, 200, { ok: true });
     }
     if (request.method === 'POST' && url.pathname === '/api/control') {
@@ -627,7 +655,10 @@ function connectTouchService() {
       touchDiagnostics.accept(message);
       publishDiagnostics();
       if (frameRecovered) updateTouchReadiness();
-      if (engine.inputsReady) engine.handleTouchFrame(message);
+      if (engine.inputsReady) {
+        idleInput.frame(message);
+        if (engine.state.phase !== 'idle') engine.handleTouchFrame(message);
+      } else idleInput.reset();
     } catch (error) {
       touchStatus = `TouchService 訊息錯誤：${error.message}`;
       touchProtocolReady = false;
@@ -654,6 +685,7 @@ function connectTouchService() {
     engine.touchReleaseTimeoutMs = 0;
     engine.clearTouchContacts();
     touchDiagnostics.clear();
+    idleInput.reset();
     touchFrameGuard.reset();
     if (!shuttingDown) {
       touchStatus = 'TouchService 已中斷，正在重新連線';
@@ -671,6 +703,7 @@ const heartbeatWatch = setInterval(() => {
   if (touchSocket?.readyState === 1 && lastTouchFrameAt && Date.now() - lastTouchFrameAt > 3000) {
     const wasReady = engine.inputsReady;
     touchFrameTimedOut = true;
+    idleInput.reset();
     updateTouchReadiness();
     if (wasReady) {
       touchDiagnostics.clear();

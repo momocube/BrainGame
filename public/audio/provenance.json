@@ -1,0 +1,272 @@
+[
+  {
+    "id": "B01",
+    "source": "B01_Idle_JazzLobby_112bpm_LOOP_v1.wav",
+    "sha256": "319619e0d32a9040538107b9b6779f9b4a77f264a2ea2bd0de4c942e96e360cb",
+    "bytes": 19748676,
+    "collection": "jazz-lobby-v1",
+    "seconds": 68.571438,
+    "loop": true,
+    "bpm": 112
+  },
+  {
+    "id": "B02",
+    "source": "B02_OpeningSafety_JazzLobby_116bpm_LOOP_v1.wav",
+    "sha256": "ca16559bef5a4be3456e321e9eb1d0c745ff4b6dd684671b4fe70be0bd8a2a58",
+    "bytes": 19067688,
+    "collection": "jazz-lobby-v1",
+    "seconds": 66.206896,
+    "loop": true,
+    "bpm": 116
+  },
+  {
+    "id": "B03",
+    "source": "B03_Lobby_JazzLobby_128bpm_LOOP_v1.wav",
+    "sha256": "74ab3e068de5726b0bea88431cb4810afb2d2de406aa62a52bf7eeea29aaa932",
+    "bytes": 25920102,
+    "collection": "jazz-lobby-v1",
+    "seconds": 90.0,
+    "loop": true,
+    "bpm": 128
+  },
+  {
+    "id": "B04",
+    "source": "B04_Gameplay_JazzLobby_120bpm_LOOP_v1.wav",
+    "sha256": "8ba5578be57f583663c294828ad4e5bbff7e18eb20b88a9ee3b5d20a4cf48335",
+    "bytes": 36864102,
+    "collection": "jazz-lobby-v1",
+    "seconds": 128.0,
+    "loop": true,
+    "bpm": 120
+  },
+  {
+    "id": "B05",
+    "source": "B05_FinalResults_JazzLobby_136bpm_LOOP_v1.wav",
+    "sha256": "68b45e4bb2f0068258a1b9c81bd1d2b79e3481ed03e21f6e5f107170b0d56f9d",
+    "bytes": 24395394,
+    "collection": "jazz-lobby-v1",
+    "seconds": 84.705875,
+    "loop": true,
+    "bpm": 136
+  },
+  {
+    "id": "G01",
+    "source": "G01_MineReveal_JazzLobby_v1.wav",
+    "sha256": "f3be300a93fb19ec4aef6a057e44640dc25968320a0c2fefc703c85f749f4d92",
+    "bytes": 31782,
+    "collection": "jazz-lobby-v1",
+    "seconds": 0.11,
+    "loop": false,
+    "bpm": ""
+  },
+  {
+    "id": "G02",
+    "source": "G02_MineFlag_JazzLobby_v1.wav",
+    "sha256": "51ab469ca009b10c8bc4ccb5d5dd581537af2cbac7a5b5c9e4dc751e8a6ec3f2",
+    "bytes": 46182,
+    "collection": "jazz-lobby-v1",
+    "seconds": 0.16,
+    "loop": false,
+    "bpm": ""
+  },
+  {
+    "id": "G03",
+    "source": "G03_MineHit_JazzLobby_v1.wav",
+    "sha256": "9880f807eea9b1222e2502b0946ab0009c834ca84b24554220e5053cf3d078a6",
+    "bytes": 144102,
+    "collection": "jazz-lobby-v1",
+    "seconds": 0.5,
+    "loop": false,
+    "bpm": ""
+  },
+  {
+    "id": "G04",
+    "source": "G04_CardFlip_JazzLobby_v1.wav",
+    "sha256": "c6221fc1ea9f28443c67caf9eb5aa3c9f883f2d240357217e79d106b64193cbe",
+    "bytes": 92262,
+    "collection": "jazz-lobby-v1",
+    "seconds": 0.32,
+    "loop": false,
+    "bpm": ""
+  },
+  {
+    "id": "G05",
+    "source": "G05_CardLock_JazzLobby_v1.wav",
+    "sha256": "c19ef44f0001f51c8a245d036b6772c064e90557b0afe73b87dc872967594ed2",
+    "bytes": 80742,
+    "collection": "jazz-lobby-v1",
+    "seconds": 0.28,
+    "loop": false,
+    "bpm": ""
+  },
+  {
+    "id": "G06",
+    "source": "G06_Sequence_JazzLobby_v1.wav",
+    "sha256": "0b7d3f28cc3c6555117dca70953c0e19ebc0ccfff2b930b9b890f3a544c70b32",
+    "bytes": 34662,
+    "collection": "jazz-lobby-v1",
+    "seconds": 0.12,
+    "loop": false,
+    "bpm": ""
+  },
+  {
+    "id": "G07",
+    "source": "G07_LifeLost_JazzLobby_v1.wav",
+    "sha256": "4a328445efd871bae6179e8e1e1b72e0d2e06b40969dd1113e14ed05e5f7e291",
+    "bytes": 92262,
+    "collection": "jazz-lobby-v1",
+    "seconds": 0.32,
+    "loop": false,
+    "bpm": ""
+  },
+  {
+    "id": "G08",
+    "source": "G08_Eliminated_JazzLobby_v1.wav",
+    "sha256": "56b39c48d182c143df0e281c4c2316d3016baeecde2c49fc941cfb8d81c1ccbf",
+    "bytes": 201702,
+    "collection": "jazz-lobby-v1",
+    "seconds": 0.7,
+    "loop": false,
+    "bpm": ""
+  },
+  {
+    "id": "S01",
+    "source": "S01_Select_JazzLobby_v1.wav",
+    "sha256": "edb055a199de10207a17a134248e04554cf5d7d8e8ce4587ecfe1190bca612c3",
+    "bytes": 34662,
+    "collection": "jazz-lobby-v1",
+    "seconds": 0.12,
+    "loop": false,
+    "bpm": ""
+  },
+  {
+    "id": "S02",
+    "source": "S02_Confirm_JazzLobby_v1.wav",
+    "sha256": "149548a0d057dada308c1c5d7214d4d291e146522b64ecfdc354ef63ecc6ec7b",
+    "bytes": 80742,
+    "collection": "jazz-lobby-v1",
+    "seconds": 0.28,
+    "loop": false,
+    "bpm": ""
+  },
+  {
+    "id": "S03",
+    "source": "S03_Cancel_JazzLobby_v1.wav",
+    "sha256": "265bd4e56649641f55c194ca95ac1d5025d9b594e3fd95f8c310692cfb70cd24",
+    "bytes": 66342,
+    "collection": "jazz-lobby-v1",
+    "seconds": 0.23,
+    "loop": false,
+    "bpm": ""
+  },
+  {
+    "id": "S04",
+    "source": "S04_PlayerJoin_JazzLobby_v1.wav",
+    "sha256": "8e5272d9e5665b4ecd2607b33afe02c3482b63e82a3b3aabc825c64ff6500dbe",
+    "bytes": 207462,
+    "collection": "jazz-lobby-v1",
+    "seconds": 0.72,
+    "loop": false,
+    "bpm": ""
+  },
+  {
+    "id": "S05",
+    "source": "S05_SpinTick_JazzLobby_v1.wav",
+    "sha256": "17936feb230fd3cc0ea883530f28da1dcb74c3690d8239c37838827e47ee0227",
+    "bytes": 17382,
+    "collection": "jazz-lobby-v1",
+    "seconds": 0.06,
+    "loop": false,
+    "bpm": ""
+  },
+  {
+    "id": "S06",
+    "source": "S06_SpinLand_JazzLobby_v1.wav",
+    "sha256": "5e1492d6e7c7379decd3269ef94b9fdcf1044e5ffc3d03ffb3ba1c35fbe65788",
+    "bytes": 230502,
+    "collection": "jazz-lobby-v1",
+    "seconds": 0.8,
+    "loop": false,
+    "bpm": ""
+  },
+  {
+    "id": "S07",
+    "source": "S07_Countdown_JazzLobby_v1.wav",
+    "sha256": "6c211da15d1107f82844812f0662ea4f7750db1145bc8a6eabe98f3aadd7d43a",
+    "bytes": 51942,
+    "collection": "jazz-lobby-v1",
+    "seconds": 0.18,
+    "loop": false,
+    "bpm": ""
+  },
+  {
+    "id": "S08",
+    "source": "S08_Start_JazzLobby_v1.wav",
+    "sha256": "42975890e1e6bb7501df86060a518ccd6c1ca83f61a0bb3e68da40f994a7b5bd",
+    "bytes": 187302,
+    "collection": "jazz-lobby-v1",
+    "seconds": 0.65,
+    "loop": false,
+    "bpm": ""
+  },
+  {
+    "id": "S09",
+    "source": "S09_Correct_JazzLobby_v1.wav",
+    "sha256": "2dabeaa1c4cf05a6821d0f81bab2311223377f9f1c7548a257296f686817ac11",
+    "bytes": 216102,
+    "collection": "jazz-lobby-v1",
+    "seconds": 0.75,
+    "loop": false,
+    "bpm": ""
+  },
+  {
+    "id": "S10",
+    "source": "S10_Incorrect_JazzLobby_v1.wav",
+    "sha256": "13157a03bcad6ba59338c4a2dc4eb9d1cad138d8045d9a33435c5024ff7c10f0",
+    "bytes": 121062,
+    "collection": "jazz-lobby-v1",
+    "seconds": 0.42,
+    "loop": false,
+    "bpm": ""
+  },
+  {
+    "id": "S11",
+    "source": "S11_PhaseChange_JazzLobby_v1.wav",
+    "sha256": "006d977b2622710c651500908c28f8843b6aa3cdc62473ee0768fe0d329e12eb",
+    "bytes": 115302,
+    "collection": "jazz-lobby-v1",
+    "seconds": 0.4,
+    "loop": false,
+    "bpm": ""
+  },
+  {
+    "id": "S12",
+    "source": "S12_RoundEnd_JazzLobby_v1.wav",
+    "sha256": "6d96fb1b0348fd4332716d179eb9ca532e78182d6eb7763f5a54ded66189a830",
+    "bytes": 259302,
+    "collection": "jazz-lobby-v1",
+    "seconds": 0.9,
+    "loop": false,
+    "bpm": ""
+  },
+  {
+    "id": "S13",
+    "source": "S13_RoundResults_JazzLobby_v1.wav",
+    "sha256": "9046b8f6cdcfd95d854f119ec280634844457685d75b4971c8a8621fb5c45684",
+    "bytes": 532902,
+    "collection": "jazz-lobby-v1",
+    "seconds": 1.85,
+    "loop": false,
+    "bpm": ""
+  },
+  {
+    "id": "S14",
+    "source": "S14_FinalFanfare_JazzLobby_v1.wav",
+    "sha256": "e053c1d6786cb89ad0ebaf4ba90124ee545095ece56b8e28b8d134f4c2b9e253",
+    "bytes": 1209702,
+    "collection": "jazz-lobby-v1",
+    "seconds": 4.2,
+    "loop": false,
+    "bpm": ""
+  }
+]

@@ -30,6 +30,21 @@ test('older saved rules without numeric field rectangles remain valid for recove
   assert.equal(validateGameRules(legacy).rulesVersion, defaults.rulesVersion);
 });
 
+test('all locking games use five seconds and old overrides cannot restore longer locks', () => {
+  const legacy = getEditableRuleSettings(defaults);
+  for (const id of ['zero_sum_grid', 'cube_count', 'solid_puzzle', 'map_view']) {
+    assert.equal(defaults.games[id].wrongAnswerLockSeconds, 5);
+    assert.equal(legacy.games[id].wrongAnswerLockSeconds, undefined);
+    legacy.games[id].wrongAnswerLockSeconds = 15;
+  }
+  legacy.games.zero_sum_grid.playSeconds = 90;
+  const result = applyEditableRuleSettings(defaults, legacy);
+  for (const id of ['zero_sum_grid', 'cube_count', 'solid_puzzle', 'map_view']) assert.equal(result.games[id].wrongAnswerLockSeconds, 5);
+  assert.equal(result.games.zero_sum_grid.playSeconds, 90);
+  assert.equal(result.games.minesweeper.wrongAnswerLockSeconds, 0);
+  assert.equal(result.games.memory_sequence.wrongAnswerLockSeconds, 0);
+});
+
 test('memory sequence distinguishes empty cells and wrong-order repeats while accepting legacy snapshots', () => {
   assert.equal(defaults.games.memory_sequence.emptyCellCountsAsError, false);
   assert.equal(defaults.games.memory_sequence.previouslyCompletedCellCountsAsError, true);
@@ -46,7 +61,7 @@ test('memory sequence distinguishes empty cells and wrong-order repeats while ac
 test('maze wall uses six large options below the confirmation bar', () => {
   const map = defaults.games.map_view;
   assert.equal(map.questionMode, 'maze_locate');
-  assert.deepEqual(map.difficultyBands.map((band) => band.mazeDifficulty), ['easy', 'medium', 'hard']);
+  assert.deepEqual(map.difficultyBands.map((band) => band.mazeDifficulty), ['easy', 'medium']);
   assert.deepEqual(map.choiceGridRect, { x: 0, y: 192, width: 640, height: 448 });
   assert.equal(map.choiceGridColumns * map.choiceGridRows, map.optionCount);
   assert.equal(map.choiceGridRect.y, map.confirmRect.y + map.confirmRect.height);
@@ -202,9 +217,9 @@ test('new mine board is 8 by 6 while old 10-by-8 saved session rules still valid
 });
 
 
-test('poker requires four public cards and three selections; undo controls stay outside the board', () => {
-  for (const [field,value] of [['communityCards',3],['selectedCardsRequired',2]]) {
-    assert.throws(() => validateGameRules(changedRules(r => {r.games.memory_poker[field]=value;})), /四張公共牌/);
+test('poker requires paired 3+2 or legacy 4+3 settings; undo controls stay outside the board', () => {
+  for (const [field,value] of [['communityCards',4],['selectedCardsRequired',3]]) {
+    assert.throws(() => validateGameRules(changedRules(r => {r.games.memory_poker[field]=value;})), /公共牌/);
   }
   assert.throws(() => validateGameRules(changedRules(r => {
     r.games.slitherlink.undoRect = {...r.games.slitherlink.boardRect};
@@ -212,11 +227,11 @@ test('poker requires four public cards and three selections; undo controls stay 
 });
 
 
-test('legacy 3+2 poker snapshots remain valid for recovery while new defaults use 4+3', () => {
-  assert.equal(defaults.games.memory_poker.communityCards, 4);
-  assert.equal(defaults.games.memory_poker.selectedCardsRequired, 3);
-  const legacy = changedRules(r => { r.games.memory_poker.communityCards=3; r.games.memory_poker.selectedCardsRequired=2; });
-  assert.equal(validateGameRules(legacy).games.memory_poker.selectedCardsRequired, 2);
+test('legacy 4+3 poker snapshots remain valid for recovery while new defaults use 3+2', () => {
+  assert.equal(defaults.games.memory_poker.communityCards, 3);
+  assert.equal(defaults.games.memory_poker.selectedCardsRequired, 2);
+  const legacy = changedRules(r => { r.games.memory_poker.communityCards=4; r.games.memory_poker.selectedCardsRequired=3; });
+  assert.equal(validateGameRules(legacy).games.memory_poker.selectedCardsRequired, 3);
 });
 
 test('mine opening cap rejects impossible and malformed limits but permits legacy snapshots', () => {

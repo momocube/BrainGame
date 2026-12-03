@@ -9,6 +9,7 @@ import { createStageSnapshot } from '../src/stage-view.mjs';
 import { handleMouseInput } from '../src/mouse-input.mjs';
 import { EXIT_BUTTONS, EXIT_CONTROL_ZONE } from '../public/exit-control.mjs';
 import { edgeEndpoints } from '../src/slitherlink.mjs';
+import { SCIENTISTS } from '../public/scientists.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rules = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/game-rules.v1.json'), 'utf8'));
@@ -44,6 +45,32 @@ function advance(engine, milliseconds) {
     remaining -= step;
   }
 }
+
+test('scientist roster starts with the first four and keeps all eight identities through layout changes and recovery', () => {
+  const engine = new GameEngine({ rules, zones, onSave() {} });
+  engine.startSession();
+  assert.deepEqual(Object.values(engine.state.participants).map(player => player.name), ['愛因斯坦', '牛頓', '居禮夫人', '特斯拉']);
+  engine.state.participants.P1.totalHalfPoints = 7;
+  for (const scientist of SCIENTISTS.slice(4)) {
+    engine.join(scientist.zoneId);
+    const stage = createStageSnapshot(engine, rules, zones);
+    assert.equal(stage.playerViews[scientist.zoneId].name, scientist.name);
+    assert.deepEqual(stage.playerViews[scientist.zoneId].character, scientist);
+    assert.equal(stage.playerViews.P1.score, 3.5);
+    assert.doesNotMatch(stage.notice, /\bP[1-8]\b/);
+  }
+  const saved = structuredClone(engine.state);
+  for (const participant of Object.values(saved.participants)) participant.name = participant.zoneId;
+  const restored = new GameEngine({ rules, zones, initialState: saved, onSave() {} });
+  assert.deepEqual(Object.values(restored.state.participants).map(player => player.name), SCIENTISTS.map(scientist => scientist.name));
+  assert.equal(restored.state.participants.P1.totalHalfPoints, 7);
+  for (const scientist of SCIENTISTS) {
+    const image = fs.readFileSync(path.join(ROOT, 'public', scientist.avatar));
+    assert.equal(image.toString('ascii', 1, 4), 'PNG');
+    assert.equal(image.readUInt32BE(16), 256);
+    assert.equal(image.readUInt32BE(20), 256);
+  }
+});
 
 test('normal game sessions support mouse input without TouchService or a mode switch', () => {
   const engine = new GameEngine({ rules, zones, onSave() {} });
@@ -163,7 +190,7 @@ test('a round seed reproduces every game question and per-player variant', () =>
 
     assert.equal(first.seed, seed, `${gameId} records its seed`);
     assert.equal(first.rngAlgorithm, 'mulberry32-v1');
-    assert.equal(first.generatorVersion, '1.0.6');
+    assert.equal(first.generatorVersion, '1.0.7');
     assert.equal(first.rulesVersion, rules.rulesVersion);
     assert.equal(first.questionId, replay.questionId);
     assert.deepEqual(first.question, replay.question, `${gameId} question regenerates from its seed`);
@@ -261,8 +288,8 @@ test('difficulty boundaries generate valid questions for every round band', () =
       } else if (gameId === 'memory_poker') {
         const cards = [...question.cards, ...question.community];
         assert.equal(question.cards.length, 16);
-        assert.equal(question.community.length, 4);
-        assert.equal(new Set(cards.map((card) => card.label)).size, 20);
+        assert.equal(question.community.length, 3);
+        assert.equal(new Set(cards.map((card) => card.label)).size, 19);
       } else if (gameId === 'map_view') {
         assert.equal(question.choices.length, rules.games.map_view.optionCount);
         assert.equal(question.choices.filter((choice) => choice.correct).length, 1);
@@ -539,11 +566,31 @@ test('wrong numeric answers clear input and apply only the configured player loc
   submitNumber(engine, 'P1', wrong);
   assert.equal(player.entry, '');
   assert.equal(player.submissions, 1);
-  assert.equal(player.wrongUntilMs, 15_000);
+  assert.equal(player.wrongUntilMs, 5_000);
 
   engine.act('P1', { key: '1' });
   assert.equal(player.entry, '');
   assert.equal(engine.state.currentRound.players.P2.wrongUntilMs, 0);
+});
+
+test('all four locking games reject answers until exactly five active seconds have elapsed', () => {
+  for (const gameId of ['zero_sum_grid', 'cube_count', 'solid_puzzle', 'map_view']) {
+    const engine = createEngine(gameId);
+    const question = engine.state.currentRound.question;
+    const player = engine.state.currentRound.players.P1;
+    const numeric = ['zero_sum_grid', 'cube_count'].includes(gameId);
+    const wrong = numeric ? (gameId === 'zero_sum_grid' ? (question.answers.length + 1) % 17 : 0)
+      : question.choices.find(choice => choice.id !== question.correctId).id;
+    if (numeric) submitNumber(engine, 'P1', wrong || 1);
+    else { engine.act('P1', {type:'select',id:wrong}); engine.act('P1',{type:'confirm'}); }
+    assert.equal(player.wrongUntilMs, 5000, gameId);
+    advance(engine, 4999);
+    if (numeric) { engine.act('P1',{key:'1'}); assert.equal(player.entry,''); }
+    else { engine.act('P1',{type:'select',id:wrong}); assert.equal(player.selection,null); }
+    advance(engine, 1);
+    if (numeric) { engine.act('P1',{key:'1'}); assert.equal(player.entry,'1'); }
+    else { engine.act('P1',{type:'select',id:wrong}); assert.equal(player.selection,wrong); }
+  }
 });
 
 test('round points average occupied ranks and leave unranked players at zero', () => {
@@ -624,22 +671,27 @@ test('eight same-frame correct submissions are all accepted before the round set
   assert.ok(result.rows.every((row) => row.score === 3.5));
 });
 
-test('memory poker keeps memory and selection phases separate and locks three-card choices', () => {
+test('memory poker keeps memory and selection phases separate and locks two-card choices', () => {
   const engine = createEngine('memory_poker', { participants: ['P1', 'P2'] });
   const player = engine.state.currentRound.players.P1;
   engine.act('P1', { type: 'toggle_card', index: 0 });
   assert.deepEqual(player.selected, []);
+  advance(engine, rules.games.memory_poker.communityRevealSeconds * 1_000 + 1_000);
+  engine.act('P1', { type: 'toggle_card', index: 0 });
+  engine.act('P1', { type: 'confirm' });
+  assert.deepEqual(player.selected, [], 'the visible memory cards cannot be selected');
+  assert.equal(player.locked, false);
 
-  advance(engine, (rules.games.memory_poker.communityRevealSeconds + rules.games.memory_poker.memorySeconds) * 1_000);
+  advance(engine, (rules.games.memory_poker.memorySeconds - 1) * 1_000);
   engine.act('P1', { type: 'toggle_card', index: 0 });
   engine.act('P1', { type: 'toggle_card', index: 1 });
   engine.act('P1', { type: 'toggle_card', index: 2 });
   engine.act('P1', { type: 'toggle_card', index: 3 });
-  assert.deepEqual(player.selected, [0, 1, 2]);
+  assert.deepEqual(player.selected, [0, 1]);
   engine.act('P1', { type: 'confirm' });
   engine.act('P1', { type: 'toggle_card', index: 0 });
   assert.equal(player.locked, true);
-  assert.deepEqual(player.selected, [0, 1, 2]);
+  assert.deepEqual(player.selected, [0, 1]);
 
   advance(engine, rules.games.memory_poker.selectionSeconds * 1_000 + rules.games.memory_poker.revealCountdownSeconds * 1_000);
   assert.equal(engine.state.phase, 'round_results');
@@ -651,7 +703,7 @@ test('memory poker settles equivalent hands as ties and gives incomplete selecti
   const engine = createEngine('memory_poker', { participants });
   const question = engine.state.currentRound.question;
   const card = (rank, suit) => ({ rank, suit, label: `${rank}${suit}` });
-  const community = [card(2, 'clubs'), card(3, 'diamonds'), card(4, 'hearts'), card(11, 'clubs')];
+  const community = [card(2, 'clubs'), card(3, 'diamonds'), card(4, 'hearts')];
   const selectedCards = [
     card(14, 'spades'), card(5, 'clubs'),
     card(8, 'spades'), card(8, 'diamonds'),
@@ -665,9 +717,9 @@ test('memory poker settles equivalent hands as ties and gives incomplete selecti
   question.community = community;
 
   advance(engine, (rules.games.memory_poker.communityRevealSeconds + rules.games.memory_poker.memorySeconds) * 1_000);
-  for (const index of [0, 1, 6]) engine.act('P1', { type: 'toggle_card', index });
-  for (const index of [2, 3, 6]) engine.act('P2', { type: 'toggle_card', index });
-  for (const index of [4, 5, 6]) engine.act('P3', { type: 'toggle_card', index });
+  for (const index of [0, 1]) engine.act('P1', { type: 'toggle_card', index });
+  for (const index of [2, 3]) engine.act('P2', { type: 'toggle_card', index });
+  for (const index of [4, 5]) engine.act('P3', { type: 'toggle_card', index });
   engine.act('P4', { type: 'toggle_card', index: 6 });
   for (const id of ['P1', 'P2', 'P3']) engine.act(id, { type: 'confirm' });
 
@@ -679,11 +731,11 @@ test('memory poker settles equivalent hands as ties and gives incomplete selecti
   assert.equal(rows.P3.pokerHand.name, '順子');
   assert.equal(rows.P1.rank, 1);
   assert.equal(rows.P3.rank, 1);
-  assert.equal(rows.P1.score, 2.5);
-  assert.equal(rows.P3.score, 2.5);
+  assert.equal(rows.P1.score, 4);
+  assert.equal(rows.P3.score, 4);
   assert.equal(rows.P2.pokerHand.name, '一對');
   assert.equal(rows.P2.rank, 3);
-  assert.equal(rows.P2.score, 1);
+  assert.equal(rows.P2.score, 3);
   assert.equal(rows.P4.completed, false);
   assert.equal(rows.P4.rank, null);
   assert.equal(rows.P4.score, 0);
@@ -778,7 +830,7 @@ test('all seven games accept correct inputs from every TouchService player zone'
     } else if (gameId === 'memory_poker') {
       const config = rules.games.memory_poker;
       advance(engine, (config.communityRevealSeconds + config.memorySeconds) * 1_000);
-      for (const cardIndex of [0, 1, 2]) tapSharedPoint(engine, config.cardGridRect,
+      for (const cardIndex of [0, 1]) tapSharedPoint(engine, config.cardGridRect,
         cardIndex % config.memoryGridColumns, Math.floor(cardIndex / config.memoryGridColumns),
         config.memoryGridColumns, config.memoryGridRows);
       tapSharedPoint(engine, config.confirmRect, 0, 0, 1, 1);
@@ -1299,8 +1351,8 @@ test('stage projections keep active players active and withhold answer keys', ()
     assert.equal(Object.hasOwn(view.currentRound, 'questionId'), false, `${gameId} never exposes internal question metadata on the public stage`);
     if (gameId === 'minesweeper') assert.equal(view.currentRound.question.mines, undefined);
     if (gameId === 'memory_poker') {
-      assert.equal(view.currentRound.question.community.length, 4);
-      assert.equal(view.currentRound.question.cards, null);
+      assert.equal(view.currentRound.question.community, null);
+      assert.equal(view.currentRound.question.cards.length, 16);
       assert.equal(player.hand, undefined);
     }
     if (gameId === 'memory_sequence') {
@@ -1665,6 +1717,14 @@ test('lobby offers random selection and rejects conflicting choices from the sam
   assert.ok(GAME_IDS.includes(random.state.selectedGame));
   assert.match(random.state.notice, /隨機抽中/);
   const randomSelectionWall = random.menuZones[random.gameOrder.indexOf(random.state.selectedGame)];
+  assert.equal(random.state.randomSelection.spinning, true);
+  random.coordinateAction(randomSelectionWall.id, 0.25, 0.6);
+  assert.equal(random.state.phase, 'game_preview', 'touches cannot skip the roulette');
+  assert.throws(() => random.confirmGameSelection(), /隨機抽選中/);
+  advance(random, 2799);
+  assert.equal(random.state.randomSelection.spinning, true);
+  advance(random, 1);
+  assert.equal(random.state.randomSelection.spinning, false);
   random.coordinateAction(randomSelectionWall.id, 0.25, 0.6);
   assert.equal(random.state.phase, 'tutorial', 'the drawn game wall hosts the confirmation control');
 });
@@ -1835,6 +1895,32 @@ function exitTouchEvent(id, phase, action, u = 0.5) {
   return { id, phase, face: zones.sharedExitControl.face,
     px: [r.y + (rotated ? 1 - v : v) * r.height, 3328 - (r.x + (rotated ? 1 - u : u) * r.width)] };
 }
+
+test('east small wall adds one scientist per touch or mouse click and stops at eight players', () => {
+  const engine = new GameEngine({ rules, zones, onSave() {} });
+  engine.setInputStatus(true, 'test');
+  engine.startSession();
+  const press = exitTouchEvent(901, 'down', 'request');
+  assert.equal(engine.canvasPosition(6, press.px).zoneId, EXIT_CONTROL_ZONE);
+  engine.coordinateAction(EXIT_CONTROL_ZONE, .5, .1);
+  assert.equal(engine.state.participantIds.length, 4, 'portrait is not the add button');
+  engine.handleTouchFrame(touchFrame([press], [901]));
+  engine.handleTouchFrame(touchFrame([{ ...press, phase: 'move' }], [901]));
+  engine.handleTouchFrame(touchFrame([{ ...press, phase: 'up' }], []));
+  assert.equal(engine.state.participants.P5.name, '高斯');
+  assert.equal(engine.state.participantIds.length, 5, 'holding and releasing does not add twice');
+  const touches = [902, 903].map(id => exitTouchEvent(id, 'down', 'request'));
+  engine.handleTouchFrame(touchFrame(touches, [902, 903]));
+  engine.handleTouchFrame(touchFrame(touches.map(touch => ({ ...touch, phase: 'up' })), []));
+  assert.equal(engine.state.participantIds.length, 6, 'multiple fingers on the same button add one player');
+  for (let i = 0; i < 3; i++) {
+    for (const phase of ['down', 'up']) handleMouseInput(engine,
+      { ...exitTouchEvent(1, phase, 'request'), phaseRevision: engine.phaseRevision }, 'roster-test');
+  }
+  assert.deepEqual(Object.values(engine.state.participants).map(player => player.name), SCIENTISTS.map(scientist => scientist.name));
+  assert.equal(engine.state.phase, 'lobby');
+  assert.equal(engine.state.exitConfirmation, null);
+});
 
 test('east small wall exit rejects the old wall and reverses touch coordinates to match its text', () => {
   const engine = createEngine('cube_count');
@@ -2017,19 +2103,16 @@ test('8-by-6 minesweeper ignores the removed perimeter and toggles only at the u
 });
 
 
-test('poker reveals community before memory, gates selection, and preserves community cards', () => {
+test('poker hides community during memory, gates selection, and reveals community after covering cards', () => {
   const engine = createEngine('memory_poker');
   const view = () => createStageSnapshot(engine, engine.rules, zones).currentRound.question;
   const config = rules.games.memory_poker;
-  const community = view().community;
-  assert.equal(view().stage, 'community');
-  assert.equal(view().cards, null);
-  engine.act('P1', { type: 'toggle_card', index: 0 });
-  assert.deepEqual(engine.state.currentRound.players.P1.selected, []);
-  advance(engine, config.communityRevealSeconds * 1000);
+  const community = engine.state.currentRound.question.community.map(card => card.label);
   assert.equal(view().stage, 'memory');
   assert.equal(view().cards.length, 16);
-  assert.deepEqual(view().community, community);
+  assert.equal(view().community, null);
+  engine.act('P1', { type: 'toggle_card', index: 0 });
+  assert.deepEqual(engine.state.currentRound.players.P1.selected, []);
   advance(engine, config.memorySeconds * 1000 - 1);
   engine.act('P1', { type: 'toggle_card', index: 0 });
   assert.deepEqual(engine.state.currentRound.players.P1.selected, []);
@@ -2076,6 +2159,57 @@ test('minesweeper and slitherlink use only player boards across all player count
   }
 });
 
+test('1–8 player positions, rotations and touch sources stay fixed across games, rounds and rankings', () => {
+  for (let count = 1; count <= 8; count++) {
+    const engine = new GameEngine({ rules, zones, onSave() {}, seedFactory: () => 1234 });
+    engine.startSession({ initialPlayerCount: count });
+    const positions = structuredClone(engine.zones);
+    const displayed = engine.snapshot().zones;
+    const check = () => {
+      assert.deepEqual(engine.zones, positions, `${count} players / ${engine.state.phase}: input geometry`);
+      assert.deepEqual(createStageSnapshot(engine, rules, zones).zones, displayed, `${count} players / ${engine.state.phase}: display geometry`);
+    };
+    for (const game of GAME_IDS) {
+      engine.selectGame(game); check();
+      engine.confirmGameSelection(); check();
+      engine.startAfterTutorial(); check();
+      advance(engine, 3000); check();
+      engine.pause(); check();
+      engine.resume(); check();
+      advance(engine, rules.common.resumeCountdownSeconds * 1000); check();
+      engine.finishRound('deadline'); check();
+      advance(engine, rules.common.roundResultsSeconds * 1000); check();
+      engine.returnToLobby(); check();
+    }
+    for (const [index, id] of engine.state.participantIds.entries()) engine.state.participants[id].totalHalfPoints = index * 7;
+    engine.endSession(); check();
+    assert.equal(engine.finalRankings()[0].zoneId, `P${count}`, 'ranking order differs from physical positions');
+    const restored = new GameEngine({ rules, zones, initialState: structuredClone(engine.state), onSave() {} });
+    assert.deepEqual(restored.zones, positions);
+  }
+});
+
+test('random selection pauses and resumes without rerolling, and a new manual selection clears animation', () => {
+  const engine = new GameEngine({ rules, zones, onSave() {} });
+  engine.startSession();
+  const selected = engine.selectRandomGame();
+  advance(engine, 600);
+  engine.pause();
+  advance(engine, 5000);
+  assert.equal(engine.state.randomSelection.elapsedMs, 600);
+  engine.resume();
+  advance(engine, rules.common.resumeCountdownSeconds * 1000);
+  assert.equal(engine.state.randomSelection.elapsedMs, 600);
+  advance(engine, 2200);
+  assert.equal(engine.state.selectedGame, selected);
+  assert.equal(engine.state.randomSelection.spinning, false);
+  engine.returnToLobby();
+  engine.selectGame('zero_sum_grid');
+  assert.equal(engine.state.randomSelection, null);
+  engine.confirmGameSelection();
+  assert.equal(engine.state.phase, 'tutorial');
+});
+
 test('games needing a shared question retain their normal wall or floor display', () => {
   for (const count of [4, 8]) {
     const participants = Array.from({ length: count }, (_, i) => `P${i+1}`);
@@ -2097,18 +2231,18 @@ test('seven-card poker chooses the strongest five, including two triples and low
   assert.deepEqual(evaluateBestPokerHand(cards([9,9,9,9,14,13,2])).key, [7,9,14]);
 });
 
-test('poker requires three distinct cards, allows deselection, and rejects incomplete confirmation', () => {
+test('poker requires two distinct cards, allows deselection, and rejects incomplete confirmation', () => {
   const engine = createEngine('memory_poker');
   const config = rules.games.memory_poker;
   advance(engine, (config.communityRevealSeconds + config.memorySeconds) * 1000);
   const player = engine.currentPlayer('P1');
-  for (const index of [0,1]) engine.act('P1', { type: 'toggle_card', index });
+  for (const index of [0]) engine.act('P1', { type: 'toggle_card', index });
   engine.act('P1', { type: 'confirm' });
   assert.equal(player.locked, false);
   engine.act('P1', { type: 'toggle_card', index: 0 });
-  assert.deepEqual(player.selected, [1]);
-  for (const index of [2,3,4]) engine.act('P1', { type: 'toggle_card', index });
-  assert.deepEqual(player.selected, [1,2,3]);
+  assert.deepEqual(player.selected, []);
+  for (const index of [1,2,3]) engine.act('P1', { type: 'toggle_card', index });
+  assert.deepEqual(player.selected, [1,2]);
   engine.act('P1', { type: 'confirm' });
   assert.equal(player.locked, true);
 });

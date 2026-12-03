@@ -27,9 +27,9 @@ test("numeric and choice-game tutorials reflect editable penalties and round len
 
   const puzzle = getGameTutorial("solid_puzzle", { ...rules.games.solid_puzzle, wrongAnswerLockSeconds: 12 });
   assert.match(puzzle.steps[2], /12 秒/);
-  assert.match(puzzle.steps[1], /現有物件，不是缺口/);
-  const legacy = { ...rules.games.solid_puzzle }; delete legacy.questionMode;
-  assert.match(getGameTutorial('solid_puzzle', legacy).steps[1], /黃色表示缺口/);
+  assert.match(puzzle.steps[1], /題目呈現現有物件/);
+  assert.match(puzzle.steps[0], /90 度/);
+  assert.match(puzzle.steps[1], /不能鏡像或拆開/);
 
   const mines = getGameTutorial("minesweeper", { ...rules.games.minesweeper, penaltySecondsPerDistinctMine: 19 });
   assert.match(mines.steps[2], /19 秒/);
@@ -95,13 +95,13 @@ test('object-view tutorial explains L layout and solid choices instead of map co
   assert.match(getGameTutorial('map_view',old).goal,/拍攝者/);
 });
 
-test('maze tutorial explains dark walls, numbered map options and confirmation', () => {
+test('maze tutorial explains dark walls, direct map cells and confirmation', () => {
   const config=rules.games.map_view;
   assert.equal(config.questionMode,'maze_locate');
   const guide=getGameTutorial('map_view',config);
   assert.match(guide.goal,/走廊畫面/);
   assert.match(guide.steps.join(' '),/深色是牆/);
-  assert.match(guide.steps.join(' '),/1–6 號/);
+  assert.match(guide.steps.join(' '),/走道格/);
   const story=illustratedTutorial('map_view',config);
   assert.equal(story.frames.length,3);
   assert.ok(story.frames.every(f=>f.svg.includes('<svg')&&f.svg.includes('</svg>')));

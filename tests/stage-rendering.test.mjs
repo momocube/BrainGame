@@ -1,6 +1,99 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { compareStageStateFreshness, scoreboardColumnCount, stageStructureKey } from '../public/stage-rendering.mjs';
+import { cumulativeStandings, finalResultWalls } from '../public/results-presentation.mjs';
+import { RANDOM_SELECTION_MS, rouletteGameId } from '../public/random-selection.mjs';
+import { sharedTutorialWalls } from '../public/tutorial-presentation.mjs';
+
+test('final ranking walls place podium on physical left, middle ranks top/bottom and last rank right', () => {
+  const walls = [
+    { rotationDegrees: 0, rect: { x: 640, y: 0, width: 2048, height: 640 } },
+    { rotationDegrees: 90, rect: { x: 2688, y: 640, width: 640, height: 1408 } },
+    { rotationDegrees: 270, rect: { x: 0, y: 640, width: 640, height: 1408 } },
+    { rotationDegrees: 180, rect: { x: 1408, y: 2048, width: 1280, height: 640 } }
+  ];
+  for (let count = 1; count <= 8; count++) {
+    const rows = Array.from({ length: count }, (_, i) => ({ zoneId: `P${count-i}`, rank: i+1 }));
+    const result = finalResultWalls(rows, walls);
+    assert.deepEqual(result.flatMap(w=>w.rows.map(r=>r.zoneId)).sort(), rows.map(r=>r.zoneId).sort());
+    assert.deepEqual(result.find(w=>w.name==='left').rows.map(r=>r.rank), rows.slice(0,3).map(r=>r.rank));
+    if (count>3) assert.deepEqual(result.find(w=>w.name==='right').rows.map(r=>r.rank), [count]);
+    for(const wall of result) {
+      assert.ok(wall.cardScale*640 <= wall.width/wall.columns);
+      assert.ok(wall.cardScale*640 <= wall.height/wall.gridRows);
+    }
+  }
+  const allTied = Array.from({length:8},(_,i)=>({zoneId:`P${i+1}`,rank:1}));
+  const tied = finalResultWalls(allTied,walls);
+  assert.equal(tied.length,1);assert.equal(tied[0].name,'left');assert.equal(tied[0].rows.length,8);
+  const lastTie = finalResultWalls([{zoneId:'P1',rank:1},{zoneId:'P2',rank:2},{zoneId:'P3',rank:3},{zoneId:'P4',rank:4},{zoneId:'P5',rank:4}],walls);
+  assert.equal(lastTie.find(w=>w.name==='right').rows.length,2);
+});
+
+test('preview dimmers span complete wall margins without covering the entrance or overlapping', () => {
+  const zones = [
+    { rotationDegrees: 0, rect: { x: 704, y: 0, width: 1920, height: 640 } },
+    { rotationDegrees: 90, rect: { x: 2688, y: 704, width: 640, height: 1280 } },
+    { rotationDegrees: 270, rect: { x: 0, y: 704, width: 640, height: 1280 } },
+    { rotationDegrees: 180, rect: { x: 1408, y: 2048, width: 1280, height: 640 } }
+  ];
+  const walls = sharedTutorialWalls(zones,{x:640,y:640,width:2048,height:1408});
+  assert.deepEqual(walls[0].rect,{x:640,y:0,width:2048,height:640});
+  assert.equal(walls[1].rect.y,640);assert.equal(walls[1].rect.height,1408);
+  assert.equal(walls[3].rect.x,1408,'entrance and exit control remain unobscured');
+  for(let i=0;i<walls.length;i++)for(let j=i+1;j<walls.length;j++){
+    const a=walls[i].rect,b=walls[j].rect;
+    assert.ok(a.x+a.width<=b.x||b.x+b.width<=a.x||a.y+a.height<=b.y||b.y+b.height<=a.y);
+  }
+});
+
+test('roulette visits every available game and settles on every possible server choice within three seconds', () => {
+  assert.ok(RANDOM_SELECTION_MS <= 3000);
+  for (const ids of [['only'], ['a', 'b', 'c'], ['a', 'b', 'c', 'd', 'e', 'f', 'g', 'h']]) {
+    for (const selected of ids) {
+      const visited = new Set();
+      for (let elapsed = 0; elapsed <= RANDOM_SELECTION_MS; elapsed += 10) visited.add(rouletteGameId(ids, selected, elapsed));
+      assert.deepEqual([...visited].sort(), [...ids].sort());
+      assert.equal(rouletteGameId(ids, selected, 2450), selected);
+      assert.equal(rouletteGameId(ids, selected, RANDOM_SELECTION_MS), selected);
+      assert.equal(rouletteGameId(ids, selected, 10000), selected);
+    }
+  }
+  assert.equal(rouletteGameId([], 'missing', 0), null);
+});
+
+test('roulette ticks preserve menu nodes and completing the spin reveals confirmation', () => {
+  const state = { phase: 'game_preview', selectedGame: 'a', randomSelection: { elapsedMs: 0, spinning: true } };
+  const tick = structuredClone(state);
+  tick.randomSelection.elapsedMs = 1200;
+  assert.equal(stageStructureKey(state), stageStructureKey(tick));
+  tick.randomSelection.spinning = false;
+  assert.notEqual(stageStructureKey(state), stageStructureKey(tick));
+});
+
+test('round results compare settled cumulative totals rather than round points or round ranks', () => {
+  const data = { participantIds: ['P1', 'P2', 'P3'],
+    finalRankings: [{ zoneId: 'P1', score: 21.5 }, { zoneId: 'P2', score: 10 }, { zoneId: 'P3', score: 21.5 }],
+    results: [{ rows: [{ zoneId: 'P2', score: 7, rank: 1 }, { zoneId: 'P1', score: 0, rank: null }] }] };
+  const before = structuredClone(data);
+  assert.deepEqual(cumulativeStandings(data), [
+    { zoneId: 'P1', score: 21.5, leading: true, label: '並列領先' },
+    { zoneId: 'P3', score: 21.5, leading: true, label: '並列領先' },
+    { zoneId: 'P2', score: 10, leading: false, label: '累積總分' }
+  ]);
+  assert.deepEqual(data, before);
+  data.finalRankings[0].score = 22;
+  assert.equal(cumulativeStandings(data)[0].label, '目前領先');
+  assert.equal(cumulativeStandings(data).filter(row => row.leading).length, 1);
+  assert.deepEqual(cumulativeStandings({ participantIds: [] }), []);
+});
+
+test('round totals retain exact half points and handle all-zero, single-player and restored snapshots', () => {
+  assert.deepEqual(cumulativeStandings({participantIds:['P1'],playerViews:{P1:{score:1000.5}}}),
+    [{zoneId:'P1',score:1000.5,leading:true,label:'目前領先'}]);
+  assert.ok(cumulativeStandings({participantIds:['P1','P2']}).every(row=>row.label==='並列領先'&&row.score===0));
+  assert.equal(cumulativeStandings({participantIds:['P1'],participants:{P1:{totalHalfPoints:17}}})[0].score,8.5);
+});
 
 test('stage structure key ignores timer-only updates but detects player and question changes', () => {
   const initial = {

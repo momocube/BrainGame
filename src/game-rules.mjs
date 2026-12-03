@@ -99,6 +99,32 @@ function assertRect(rect, name, width, height) {
   }
 }
 
+function rectsOverlap(a, b) {
+  return a.x < b.x + b.width && a.x + a.width > b.x &&
+    a.y < b.y + b.height && a.y + a.height > b.y;
+}
+
+function validateModelControls(config, name) {
+  if (!Object.hasOwn(config, 'modelRect') && !Object.hasOwn(config, 'modelRotateButtons')) return;
+  assertRect(config.modelRect, `${name}.modelRect`, 640, 640);
+  if (config.modelRect.y < 128) throw new Error(`${name}.modelRect 不可進入狀態列`);
+  const controls = config.modelRotateButtons;
+  const directions = new Set(['left', 'right', 'up', 'down']);
+  if (!Array.isArray(controls) || controls.length !== directions.size ||
+      new Set(controls.map((item) => item.direction)).size !== directions.size ||
+      controls.some((item) => !directions.has(item.direction))) {
+    throw new Error(`${name}.modelRotateButtons 必須各設定左、右、上、下四個方向`);
+  }
+  const rects = [config.modelRect];
+  for (const [index, control] of controls.entries()) {
+    assertRect(control.rect, `${name}.modelRotateButtons[${index}].rect`, 640, 640);
+    if (control.rect.y < 128 || rects.some((rect) => rectsOverlap(rect, control.rect))) {
+      throw new Error(`${name}.modelRotateButtons[${index}] 超出作答列或與其他控制重疊`);
+    }
+    rects.push(control.rect);
+  }
+}
+
 function validateCommon(common) {
   assertRequiredFields(common, [
     'sessionDurationSeconds', 'countdownSeconds', 'roundResultsSeconds', 'resumeCountdownSeconds',
@@ -312,6 +338,7 @@ function validateGameStructure(gameId, config) {
   if (gameId === 'solid_puzzle' && config.questionMode !== undefined && config.questionMode !== 'remaining_solid_views') {
     throw new Error('solid_puzzle.questionMode 不支援此題目模式');
   }
+  if (gameId === 'solid_puzzle') validateModelControls(config, gameId);
   if (gameId === 'minesweeper') {
     assertInteger(config.boardColumns, `${gameId}.boardColumns`, 1, 100);
     assertInteger(config.boardRows, `${gameId}.boardRows`, 1, 100);
@@ -372,11 +399,17 @@ function validateGameStructure(gameId, config) {
   }
   if (gameId === 'memory_poker') {
     if (config.communityRevealSeconds !== undefined) assertInteger(config.communityRevealSeconds, 'memory_poker.communityRevealSeconds', 0, 60);
-    // Keep already-running legacy sessions recoverable; new sessions use the 4+3 defaults.
+    // Keep existing 4+3 sessions valid; new sessions use memory-first 3+2.
     const supportedDeal = (config.communityCards === 4 && config.selectedCardsRequired === 3) ||
       (config.communityCards === 3 && config.selectedCardsRequired === 2);
     if (config.deckSize !== 52 || config.jokers !== 0 || !supportedDeal) {
-      throw new Error('記憶撲克需使用 52 張標準牌、無鬼牌、四張公共牌並選取三張');
+      throw new Error('記憶撲克需使用 52 張標準牌、無鬼牌，三張公共牌配兩張自選牌（舊場次支援四加三）');
+    }
+    if (config.dealCategoryWeights !== undefined && (!Array.isArray(config.dealCategoryWeights) ||
+        config.dealCategoryWeights.length !== 9 || config.dealCategoryWeights.some(w => !Number.isInteger(w) || w < 0) ||
+        config.dealCategoryWeights[0] !== 0 || config.dealCategoryWeights[1] !== 0 ||
+        config.dealCategoryWeights.reduce((sum, w) => sum + w, 0) !== 100)) {
+      throw new Error('記憶撲克牌型權重須為九個非負整數，前兩項為零且總和為 100');
     }
     assertInteger(config.incompletePoints, 'memory_poker.incompletePoints', 0, 10000);
     if (config.memoryCards + config.communityCards > config.deckSize ||
@@ -389,6 +422,7 @@ function validateGameStructure(gameId, config) {
     throw new Error('數字方格子方格尺寸不可超過主盤面');
   }
   if (gameId === 'cube_count') {
+    validateModelControls(config, gameId);
     if (!Array.isArray(config.cameraAzimuthDegrees) || !config.cameraAzimuthDegrees.length) {
       throw new Error('3D 數方塊至少需要一個固定視角');
     }
@@ -396,6 +430,24 @@ function validateGameStructure(gameId, config) {
   }
   if (gameId === 'map_view') {
     if (config.questionMode !== undefined && !['object_views', 'maze_locate'].includes(config.questionMode)) throw new Error('map_view.questionMode 設定不支援');
+    if (config.answerMode !== undefined && !['direct_map_cell', 'numbered_options'].includes(config.answerMode)) throw new Error('map_view.answerMode 設定不支援');
+    if (config.questionMode === 'maze_locate' && config.answerMode === 'direct_map_cell') {
+      assertRect(config.mazeMapRect, 'map_view.mazeMapRect', 640, 640);
+      assertRect(config.mazeConfirmRect, 'map_view.mazeConfirmRect', 640, 640);
+      if (config.mazeMapRect.y < 128 || config.mazeConfirmRect.y < 128 ||
+          !Array.isArray(config.mazeHeadingButtons) || config.mazeHeadingButtons.length !== 4 ||
+          new Set(config.mazeHeadingButtons.map((item) => item.heading)).size !== 4 ||
+          config.mazeHeadingButtons.some((item) => !['north', 'east', 'south', 'west'].includes(item.heading))) {
+        throw new Error('迷宮定位需要完整的地圖、四向選擇與確認控制');
+      }
+      const controls = [config.mazeMapRect, ...config.mazeHeadingButtons.map((item) => item.rect), config.mazeConfirmRect];
+      for (const [index, rect] of controls.entries()) {
+        if (index > 0) assertRect(rect, `map_view.mazeHeadingButtons[${index - 1}].rect`, 640, 640);
+        if (rect.y < 128 || controls.slice(0, index).some((previous) => rectsOverlap(previous, rect))) {
+          throw new Error('迷宮定位地圖、方向鈕與確認鈕不可進入狀態列或互相重疊');
+        }
+      }
+    }
     if (config.questionMode === 'maze_locate' && (config.choiceGridRect.y < 128 || config.confirmRect.y < 128 ||
         (config.choiceGridRect.y < config.confirmRect.y + config.confirmRect.height &&
          config.choiceGridRect.y + config.choiceGridRect.height > config.confirmRect.y))) {
@@ -511,6 +563,7 @@ export function getEditableRuleSettings(rules) {
   for (const [gameId, config] of Object.entries(rules.games)) {
     const settings = { enabled: config.enabled !== false };
     for (const field of EDITABLE_GAME_FIELDS) {
+      if (field === 'wrongAnswerLockSeconds') continue;
       if (gameId === 'map_view' && ['object_views', 'maze_locate'].includes(config.questionMode) && ['difficultyBands', 'minimumDistinctVisibleClues'].includes(field)) continue;
       if (Object.hasOwn(config, field)) settings[field] = structuredClone(config[field]);
     }
@@ -549,7 +602,9 @@ export function applyEditableRuleSettings(rules, settings) {
         const [min, max] = NUMBER_BOUNDS[field];
         assertInteger(value, `${gameId}.${field}`, min, max);
       }
-      config[field] = structuredClone(value);
+      // Legacy overrides may contain the former 10/15-second lock setting.
+      // New sessions use the uniform shipped lock duration; retain other preferences.
+      if (field !== 'wrongAnswerLockSeconds') config[field] = structuredClone(value);
     }
   }
   return validateGameRules(updated);

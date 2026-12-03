@@ -6,6 +6,7 @@
   <meta name="theme-color" content="#101623">
   <title>704 腦力競賽｜工作人員控制台</title>
   <link rel="stylesheet" href="/staff.css">
+  <link rel="stylesheet" href="/scientists.css">
 </head>
 <body>
   <header class="topbar">
@@ -34,6 +35,13 @@
         <div><span>參賽區</span><strong id="participant-count">0</strong></div>
       </div>
       <div class="progress-track"><div id="session-progress"></div></div>
+      <div class="opening-mode-field">
+        <label for="opening-mode">開場方式</label>
+        <select id="opening-mode">
+          <option value="full">播放完整開場與安全須知</option>
+          <option value="skip">略過安全須知與開場，直接進入選遊戲</option>
+        </select>
+      </div>
       <div class="button-row primary-actions">
         <button id="start-session" class="button primary">開始 45 分鐘場次</button>
         <p id="start-session-help" class="muted" role="status">遊戲畫面完成載入後即可開場；滑鼠可直接操作第二螢幕。</p>
@@ -45,6 +53,19 @@
       <div id="notice" class="notice">等待場次開始。</div>
       <div id="pause-alert" class="pause-alert" role="status" aria-live="polite" hidden></div>
       <div id="error" class="error" role="alert" hidden></div>
+    </section>
+
+    <section class="card audio-card">
+      <div class="card-heading"><h2>音樂與音效</h2><span id="audio-status" role="status" class="muted">等待遊戲畫面</span></div>
+      <p class="muted">只由一個遊戲畫面播放；音量設定會保存。場次暫停時音樂暫停，恢復倒數結束後接續。</p>
+      <div class="button-row">
+        <label><input id="audio-muted" type="checkbox"> 全部靜音</label>
+        <label for="audio-music">背景音樂 <output id="audio-music-value">70%</output>
+          <input id="audio-music" type="range" min="0" max="100" value="70" step="1"></label>
+        <label for="audio-effects">音效 <output id="audio-effects-value">80%</output>
+          <input id="audio-effects" type="range" min="0" max="100" value="80" step="1"></label>
+      </div>
+      <p id="audio-settings-error" role="alert" class="error" hidden></p>
     </section>
 
     <section class="card game-card">
@@ -60,8 +81,8 @@
 
     <section class="card roster-card">
       <div class="card-heading"><div><div class="eyebrow">PLAYER ZONES</div><h2>參賽區與成績</h2></div><span id="roster-help" class="muted">玩家依加入順序配置，場域版型依人數更新</span></div>
+      <div class="button-row"><button id="join-next-player" class="button primary" type="button">新增玩家</button></div>
       <div id="zone-list" class="zone-list"></div>
-      <button id="join-next-player" class="button secondary" type="button">工作人員代加入下一位玩家</button>
     </section>
 
     <section class="card results-card">

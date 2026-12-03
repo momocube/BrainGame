@@ -1,4 +1,5 @@
 import { pokerTiming, pokerStage } from '../public/poker-timing.mjs';
+import { scientistForPlayer, playerName } from '../public/scientists.mjs';
 import { renderViewSvg } from '../public/maze-locate/render.mjs';
 import { loadMazeBank, parseMazeCell } from './maze-bank.mjs';
 
@@ -6,12 +7,17 @@ import { loadMazeBank, parseMazeCell } from './maze-bank.mjs';
 // the server before results; cache it per maze question.
 const mazeViewCache = new Map();
 function mazeViewSvg(question) {
-  if (!mazeViewCache.has(question.mazeId)) {
+  const cacheKey = JSON.stringify([question.mazeId, question.layout ?? null, question.correct]);
+  if (!mazeViewCache.has(cacheKey)) {
+    if (mazeViewCache.size >= 128) mazeViewCache.clear();
     const bank = loadMazeBank();
+    const grid = question.layout
+      ? question.layout.map((line) => [...line].map((cell) => cell === '#' ? 1 : 0))
+      : bank.grid;
     const { row, column } = parseMazeCell(question.correct.cell);
-    mazeViewCache.set(question.mazeId, renderViewSvg(bank.grid, row, column, question.correct.heading));
+    mazeViewCache.set(cacheKey, renderViewSvg(grid, row, column, question.correct.heading));
   }
-  return mazeViewCache.get(question.mazeId);
+  return mazeViewCache.get(cacheKey);
 }
 
 /**
@@ -26,7 +32,10 @@ export function createStageSnapshot(engine, rules, zones) {
   const sourceRound = engine.state.currentRound;
   // These games contain the question on each player's interactive board.
   // Apply this before the paused/tutorial early return so spare walls stay clear.
-  if (['slitherlink', 'minesweeper'].includes(sourceRound?.gameId ?? snapshot.selectedGame)) {
+  const sourceGameId = sourceRound?.gameId ?? snapshot.selectedGame;
+  const individual3dQuestion = sourceGameId === 'cube_count' && rules.games.cube_count.modelRect ||
+    sourceGameId === 'solid_puzzle' && rules.games.solid_puzzle.modelRect;
+  if (['slitherlink', 'minesweeper'].includes(sourceGameId) || individual3dQuestion) {
     snapshot.questionPanels = [];
     snapshot.layout.questionDisplayMode = 'player-only';
     snapshot.layout.floorRole = 'standings';
@@ -34,7 +43,7 @@ export function createStageSnapshot(engine, rules, zones) {
   const playerViews = Object.fromEntries(engine.zones.map((zone) => {
     const participant = engine.state.participants[zone.id];
     return [zone.id, {
-      zoneId: zone.id, name: zone.name, joined: Boolean(participant),
+      zoneId: zone.id, name: playerName(zone.id), character: scientistForPlayer(zone.id), joined: Boolean(participant),
       ready: Boolean(participant?.ready), score: (participant?.totalHalfPoints ?? 0) / 2
     }];
   }));
@@ -63,10 +72,14 @@ export function createStageSnapshot(engine, rules, zones) {
     } else if (gameId === 'zero_sum_grid' || gameId === 'cube_count') {
       view.entry = player.entry;
       view.lockRemainingMs = Math.max(0, player.wrongUntilMs - elapsedMs);
+      if (gameId === 'cube_count') view.camera = structuredClone(player.camera);
     } else if (gameId === 'solid_puzzle' || gameId === 'map_view') {
       view.selection = player.selection;
       view.lockRemainingMs = Math.max(0, player.wrongUntilMs - elapsedMs);
-      if (gameId === 'solid_puzzle') view.choiceOrder = [...player.choiceOrder];
+      if (gameId === 'solid_puzzle') {
+        view.choiceOrder = [...player.choiceOrder];
+        view.camera = structuredClone(player.camera);
+      }
     } else if (gameId === 'memory_poker') {
       view.selected = [...player.selected];
       view.locked = player.locked;
@@ -117,9 +130,10 @@ export function createStageSnapshot(engine, rules, zones) {
     };
   } else if (gameId === 'map_view') {
     publicQuestion = question.kind === 'maze_locate' ? {
-      kind: question.kind, mapId: question.mapId, layout: loadMazeBank().layout, difficulty: question.difficulty,
+      kind: question.kind, mapId: question.mapId, directMapInput: Boolean(question.layout),
+      layout: question.layout ?? loadMazeBank().layout, difficulty: question.difficulty,
       viewSvg: mazeViewSvg(question),
-      choices: question.choices.map(({ id, cell, heading }) => ({ id, cell, heading }))
+      choices: (question.choices ?? []).map(({ id, cell, heading }) => ({ id, cell, heading }))
     } : question.kind === 'object_views' ? {
       kind: question.kind, object: structuredClone(question.object),
       choices: question.choices.map(({ id, object }) => ({ id, object: structuredClone(object) }))

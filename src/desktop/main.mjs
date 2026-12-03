@@ -218,7 +218,7 @@ function openOperationalWindows(plan) {
       backgroundColor: '#05080e',
       webPreferences: {
         preload: PRELOAD_FILE, contextIsolation: true, nodeIntegration: false, sandbox: true,
-        backgroundThrottling: false
+        backgroundThrottling: false, autoplayPolicy: 'no-user-gesture-required'
       }
     })
   });

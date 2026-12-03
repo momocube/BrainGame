@@ -192,7 +192,9 @@
 
 /* The chosen wall tile carries its own darkened confirmation layer and round controls. */
 .shared-menu-content{position:relative}
-.shared-preview-wall-mask{position:absolute;inset:0;z-index:5;display:grid;grid-template-columns:1fr 1fr;align-items:center;justify-items:center;padding-top:128px;background:rgba(2,7,15,.82);pointer-events:none}
+.shared-preview-wall-mask{position:absolute;z-index:5;background:rgba(2,7,15,.82);pointer-events:none}
+.shared-preview-controls{position:absolute;z-index:6;pointer-events:none}
+.shared-preview-actions{position:absolute;left:calc(50% - 320px);top:calc(50% - 320px);width:640px;height:640px;display:grid;grid-template-columns:1fr 1fr;align-items:center;justify-items:center;padding-top:128px;transform-origin:center}
 .shared-preview-wall-action{width:224px;height:224px;border:4px solid;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;text-align:center;box-shadow:0 8px 28px #0009}
 .shared-preview-wall-action strong{font-size:40px;line-height:1.35;font-weight:900}
 .shared-preview-wall-action small{font-size:18px;line-height:1.15;color:inherit}
@@ -305,15 +307,27 @@
 .zero-grid .floor-number,#floor>.zero-grid .floor-number{min-width:0;min-height:0;font-size:min(3.6em,calc(100cqmin / (var(--zero-cols) * 2.1)));line-height:1}
 
 .shared-game-icon{width:220px;height:220px;object-fit:contain;display:block}
-.shared-game-tile{gap:12px;padding:18px}
+.shared-game-tile{gap:12px;padding:98px 18px 18px}
+.shared-menu-split .shared-game-tile{padding:96px 16px 16px}
 .puzzle-choice-body,.poker-body{position:relative}
 .puzzle-confirm{display:flex;align-items:center;justify-content:center;gap:32px}
 .choice-selection-count{font-size:42px;line-height:1}
 .poker-selection-detail{font-size:42px;height:60px;min-height:60px;line-height:60px}
-.poker-info.selection-count{font-size:54px;line-height:1.25;flex:none}
+.poker-info.selection-count{font-size:54px;line-height:1;flex:none}
 .poker-preview-message{font-size:48px;text-align:center;padding-top:120px;padding-bottom:36px}
 .question-content{position:relative}
-.round-timer{position:absolute;right:20px;top:12px;padding:8px 16px;border-radius:12px;background:#08121ee8;color:#ffde7b;font-size:32px;font-weight:900;line-height:1.1;pointer-events:none;z-index:2}
+.question-content-playing{display:grid;grid-template-rows:72px minmax(0,1fr);align-items:stretch;justify-content:stretch}
+.question-body{width:100%;height:100%;min-width:0;min-height:0;display:flex;align-items:center;justify-content:center;overflow:hidden}
+.round-timer{position:static;justify-self:end;align-self:center;margin:0 20px;padding:8px 16px;border-radius:12px;background:#08121ee8;color:#ffde7b;font-size:32px;font-weight:900;line-height:1.1;pointer-events:none}
+.map-question-content.question-content-playing{grid-template-rows:112px minmax(0,1fr)}
+.map-question-content .round-timer{font-size:80px;line-height:88px;padding:4px 20px}
+.question-content.map-question-content .game-countdown{font-size:480px;line-height:1}
+.zero-grid .floor-board{position:relative}
+.zero-answer-marks{position:absolute;inset:0;display:grid;gap:3px;pointer-events:none}
+.zero-answer-mark{border:5px solid var(--mark-color);border-radius:8px;box-shadow:inset 0 0 0 2px #fff9;margin:2px}
+.shared-game-tile.roulette-highlight{background:radial-gradient(ellipse,#ffe79966,#d3a63e22 65%,transparent);box-shadow:inset 0 0 0 8px #ffe18b,inset 0 0 64px 18px #ffcf6370;border-radius:30px}
+.roulette-highlight .shared-game-icon-glow{filter:drop-shadow(0 0 22px #ffe38a) drop-shadow(0 0 42px #ffc44d)}
+.roulette-highlight>strong{color:#fff1b3;text-shadow:0 0 24px #ffc44d}
 .puzzle-answer-piece .puzzle-answer-svg{width:100%;height:auto;flex:1;min-height:0;max-height:88%}
 /* One shared, illustrated tutorial per physical wall. */
 .tutorial-wall{position:absolute;overflow:hidden;background:#101d30;border:2px solid #536b88}
@@ -347,10 +361,37 @@
 /* Before staff starts a session: one floor logo over a continuous particle background. */
 #idle-particles{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
 #idle-particles[hidden]{display:none}
+#idle-flashes{position:absolute;inset:0;width:100%;height:100%;pointer-events:none;z-index:1}
+#idle-flashes[hidden]{display:none}
 #venue.idle-mode .floor{border:0;border-radius:0;background:transparent;padding:0;pointer-events:none}
-.idle-logo{display:block;width:86%;height:82%;object-fit:contain;user-select:none}
+.idle-logo{display:block;width:43%;height:41%;object-fit:contain;user-select:none}
 
 #venue.idle-mode{background:#010207}
+
+/* Face 0 is the physical left wall. Keep opening copy inside its real surface. */
+#session-opening{position:absolute;inset:0;pointer-events:none;z-index:3}
+#session-opening[hidden],.opening-page[hidden]{display:none}
+.opening-mode #idle-particles,.opening-mode #idle-flashes,.opening-mode #floor{opacity:var(--opening-idle-opacity,1)}
+.opening-page{position:absolute;left:640px;top:0;width:2048px;height:640px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:48px 96px;color:#f4fffc;overflow:hidden;text-align:center;background:radial-gradient(ellipse at 50% 50%,#153d3b 0,transparent 70%)}
+.opening-logo{width:400px;height:160px;object-fit:contain;flex:none}
+.opening-copy{min-width:0;width:100%;max-width:1780px;flex:none}
+.opening-eyebrow{font-size:30px;letter-spacing:.16em;color:#8fe8d9;font-weight:700}
+.opening-copy h1{font-size:62px;line-height:1.5;margin:14px 0 28px;font-weight:900}
+.opening-copy p{font-size:38px;line-height:1.5;margin:0;color:#deeeed}
+.opening-copy ol{margin:0;padding:0;display:grid;gap:24px;font-size:36px;line-height:1.5;list-style-position:inside}
+.opening-copy li{padding:0}
+.opening-copy li::marker{color:#8fe8d9;font-weight:900}
+.opening-welcome h1{font-size:80px;margin:8px 0 16px}
+.opening-safety .opening-eyebrow,.opening-safety li::marker,.opening-safety-environment .opening-eyebrow,.opening-safety-environment li::marker{color:#ffe0a0}
+.opening-safety,.opening-safety-environment{padding:32px 80px}
+.opening-safety h1,.opening-safety-environment h1{font-size:52px;line-height:1.3;margin:8px 0 16px}
+.opening-prohibitions{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:48px}
+.opening-prohibitions figure{margin:0;display:flex;flex-direction:column;align-items:center;gap:12px}
+.opening-prohibitions img{display:block;width:300px;height:300px;object-fit:contain;border-radius:24px;background:#fff}
+.opening-prohibitions figcaption{font-size:42px;line-height:1.4;font-weight:900;color:#fff}
+.opening-safety-environment ol{gap:12px;font-size:36px;line-height:1.5}
+.lobby-arrival #floor{opacity:var(--lobby-floor-opacity,0)}
+.lobby-arrival #zones{opacity:var(--lobby-wall-opacity,0)}
 
 /* Keep the lobby's input prerequisite visible until staff adds a player. */
 .shared-game-tile{position:relative}
@@ -368,6 +409,9 @@
 .poker-grid .card-back::after,.poker-grid .card-face::after{content:"";position:absolute;inset:4px;border:3px solid #91abc7;pointer-events:none}
 .poker-grid .card-back.selected{outline:0;box-shadow:none;background:#145950;color:#fff}
 .poker-grid .card-back.selected::after{border:6px solid #73ffde}
+.poker-grid.poker-memorizing::after{content:"";position:absolute;inset:0;z-index:1;background:rgba(239,173,49,.18);box-shadow:inset 0 0 0 6px #f3bc58;pointer-events:none}
+.poker-info.poker-memory-notice,.poker-memory-banner{display:grid;place-items:center;background:#664515;color:#fff3cd;font-size:36px;font-weight:900;line-height:1.2;pointer-events:none}
+.poker-memory-banner{background:#473410;font-size:32px}
 
 /* Let each menu icon stand on a soft white halo without a large rectangular frame. */
 .zone.shared-menu-zone{border:0;box-shadow:none;background:#0a111d}
@@ -422,7 +466,6 @@
 .slither-undo{position:absolute;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border-radius:50%;background:#184c5b;border:3px solid #70dcca;color:#efffff;font-size:24px;font-weight:900;line-height:1.1}
 .slither-undo-icon{font-size:42px;line-height:1}
 .slither-undo.disabled{background:#184c5b;border-color:#70dcca;color:#efffff}
-.shared-unselected-game-mask{position:absolute;inset:0;z-index:4;background:rgba(2,7,15,.94);pointer-events:none}
 .floor-score-center{position:absolute;inset:248px;overflow:hidden;display:flex;align-items:center;justify-content:center}
 .floor-score-center>.answer-only{display:grid;grid-template-rows:auto minmax(0,1fr);padding:12px;gap:8px}
 .floor-score-center>.answer-only>.round-result-question{height:100%;min-height:0;max-height:none}
@@ -500,3 +543,78 @@
 .question-content .maze-question>.floor-title{font-size:26px;line-height:1.2}
 .question-content .maze-layout{grid-template-columns:1fr;grid-template-rows:minmax(0,.62fr) minmax(0,1fr);gap:6px}
 .maze-choice-tile small{font-size:30px;font-weight:800;color:#e1edfa}
+
+/* Final standings occupy the participant's wall in every head-count layout. */
+.zone.final-player-zone{--final-accent:#b6d2e9;--final-glow:#203b51;border:0;box-shadow:none;background:#0a111d}
+.final-player-content{padding:28px;grid-template-rows:40px 64px minmax(0,1fr)112px 44px;gap:8px;border:4px solid var(--final-accent);background:radial-gradient(ellipse at 50% 42%,var(--final-glow),#0a111d 80%);color:var(--final-accent)}
+.final-player-heading{font-size:28px;line-height:40px;letter-spacing:.12em;color:#dbe7f0}
+.final-player-id{font-size:44px;line-height:64px;font-weight:800;color:#fff}
+.final-player-standing{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px;min-height:0}
+.final-player-award{font-size:80px;line-height:1.5;font-weight:800;white-space:nowrap}
+.final-player-rank-label{font-size:32px;line-height:1.5;color:#e4edf5}
+.final-player-points{display:flex;align-items:center;justify-content:center;gap:16px;min-width:0;border-top:2px solid var(--final-accent);padding-top:8px}
+.final-player-points>span{font-size:28px;white-space:nowrap;color:#e4edf5}
+.final-player-points .result-score-value{font-size:clamp(28px,calc(340px / var(--score-width)),64px);line-height:1.5;color:var(--final-accent);min-width:0;margin:0}
+.final-player-rounds{font-size:26px;line-height:44px;color:#c1d0dd}
+.zone.final-gold{--final-accent:#ffda75;--final-glow:#594216}
+.zone.final-silver{--final-accent:#e2edff;--final-glow:#34475e}
+.zone.final-bronze{--final-accent:#ffb88a;--final-glow:#583625}
+.final-gold .final-player-award{font-size:112px;font-weight:900;text-shadow:0 0 32px #ffcd5550}
+.final-silver .final-player-award{font-size:104px;font-weight:900;text-shadow:0 0 24px #d7e7ff30}
+.final-bronze .final-player-award{font-size:96px;font-weight:900;text-shadow:0 0 20px #ffad7528}
+
+/* 3D questions live on each player's wall, with local rotation and touch geometry. */
+.cube-player-body,.solid-player-body,.maze-locate-player-body{position:relative;display:block;flex:none}
+.cube-player-model,.solid-player-model{display:grid;place-items:center;overflow:hidden}
+.cube-player-model>svg,.solid-player-model>svg{display:block;width:100%;height:100%;overflow:visible}
+.model-rotate-button,.maze-heading-button{z-index:1;display:flex;align-items:center;justify-content:center;gap:8px;border:2px solid #4e7891;background:#183c4b;color:#effffd;font-size:24px;font-weight:900;line-height:1;white-space:nowrap}
+.model-rotate-button{background:linear-gradient(145deg,#205c65,#173849)}
+.model-rotate-button.rotate-left,.model-rotate-button.rotate-right{flex-direction:column;gap:6px}
+.model-rotate-label{font-size:20px}
+.model-rotate-arrow,.maze-heading-arrow{font-size:32px;line-height:1}
+.model-rotate-button:active,.maze-heading-button:active{background:#196b6d}
+.cube-player-body>.numeric-entry-display{grid-template-rows:18px minmax(0,1fr);padding:0 12px}
+.cube-player-body .numeric-entry-label{font-size:14px;line-height:18px}
+.cube-player-body .numeric-entry-value{height:auto;font-size:38px;line-height:1}
+.cube-player-body>.number-pad{gap:0}
+.cube-player-body>.number-pad>.key,.cube-player-body>.numeric-confirm{font-size:28px;line-height:1;min-width:0;min-height:0;padding:0;overflow:hidden}
+.solid-player-model>svg{max-width:100%;max-height:100%}
+.solid-player-body>.choice-grid{gap:0}
+.solid-player-body .choice-tile{padding:2px;font-size:24px}
+.solid-player-body .choice-tile strong{flex:none;line-height:1.05}
+.solid-player-body .choice-tile .piece-svg{width:94%;height:70%;flex:1;min-height:0}
+.solid-player-body>.puzzle-confirm{font-size:26px;gap:20px}
+.solid-player-body .choice-selection-count{font-size:30px}
+
+/* The selected walkable cell and heading are individual touch controls. */
+.maze-select-map{display:grid;overflow:hidden;background:#1a2938;box-shadow:inset 0 0 0 5px #547086}
+.maze-select-cell{position:relative;display:grid;place-items:center;min-width:0;min-height:0;border:1px solid #32465b;background:#1d2c3b}
+.maze-select-cell.open{background:#dce7ed;border-color:#91a6b4}
+.maze-select-cell.selected{z-index:1;outline:3px solid #19a88f;outline-offset:-3px;background:#a9f0d9}
+.maze-select-marker{display:grid;place-items:center;width:75%;height:75%;border:2px solid #fff;border-radius:50%;background:#087f8c;color:#fff;font-size:clamp(14px,2.2vw,28px);font-weight:900;line-height:1;box-shadow:0 2px 8px #0008}
+.maze-heading-button{font-size:24px}
+.maze-heading-button.selected{border-color:#8df2d7;background:#136c61;color:#fff;box-shadow:inset 0 0 0 2px #8df2d7}
+.maze-locate-confirm{z-index:1;font-size:23px;line-height:1.1;padding:4px 12px;overflow:hidden}
+@media(prefers-reduced-motion:reduce){.model-rotate-button,.maze-heading-button{transition:none}}
+
+/* Answer-only results have no leaderboard row; give the diagrams a definite remaining height. */
+.round-results-screen.answer-only{grid-template-rows:auto minmax(0,1fr)}
+.round-results-screen.answer-only>.round-result-question{height:100%;min-height:0}
+.round-result-question>.maze-question{display:grid;grid-template-rows:auto minmax(0,1fr);align-items:stretch;justify-content:stretch}
+.round-result-question .maze-layout{height:100%;min-height:0;align-items:stretch}
+.tutorial-wall-header>.tutorial-schedule-label{font-size:22px;line-height:1.35;max-width:760px;text-align:right}
+.tutorial-visual-steps{gap:10px}
+.tutorial-visual-step{padding:10px;gap:12px;min-height:110px}
+.tutorial-step-copy{display:flex;flex-direction:column;gap:6px;min-width:0}
+.tutorial-step-copy>strong{font-size:25px;line-height:1.2;color:#f4fcff}
+.tutorial-step-copy>span{font-size:20px;line-height:1.3;color:#c3d5e9}
+
+.tutorial-four-way{position:relative;padding-bottom:64px}
+.tutorial-four-way>svg,.tutorial-four-way>.tutorial-orthographic{width:440px;height:220px;flex:none}
+.tutorial-four-way>.tutorial-orthographic>svg{width:100%;height:100%}
+.tutorial-four-way>.tutorial-demo-caption,.tutorial-four-way>.tutorial-demo-confirm{position:absolute;bottom:0;left:50%;transform:translateX(-50%);white-space:nowrap}
+.tutorial-rotate-demo{position:absolute;display:grid;place-items:center;border:2px solid #63c9bc;border-radius:8px;background:#183c4b;font-size:24px;font-weight:800;width:96px;height:48px}
+.tutorial-rotate-demo.rotate-up{top:4px;left:272px}
+.tutorial-rotate-demo.rotate-down{top:300px;left:272px}
+.tutorial-rotate-demo.rotate-left{left:8px;top:150px}
+.tutorial-rotate-demo.rotate-right{right:8px;top:150px}

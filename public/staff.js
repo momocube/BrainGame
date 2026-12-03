@@ -1,6 +1,8 @@
+import { createPlayerIdentity, playerName, characterText } from './scientists.mjs';
+
 const $ = (selector) => document.querySelector(selector);
 const phaseNames = {
-  idle: '待機', lobby: '大廳', game_preview: '遊戲介紹待確認', tutorial: '遊戲教學', countdown: '開輪倒數',
+  idle: '待機', opening: '開場介紹與安全須知', lobby: '大廳', game_preview: '遊戲介紹待確認', tutorial: '遊戲教學', countdown: '開輪倒數',
   playing: '遊戲進行中', round_results: '輪次結算', paused: '已暫停',
   resume_countdown: '恢復倒數', final_results: '總結算'
 };
@@ -9,6 +11,25 @@ const pauseSourceNames = {
   'stage-output': '投影畫面', unknown: '系統狀態'
 };
 let state;
+let audioSaving = false;
+const audioStatusLabels = { ready: '聲音已就緒', muted: '已靜音', locked: '請在遊戲畫面點「啟用聲音」', loading: '正在載入音訊', error: '音檔載入失敗，請在遊戲畫面重試', standby: '等待聲音播放端' };
+for (const key of ['music', 'effects']) {
+  $(`#audio-${key}`).addEventListener('input', event => { $(`#audio-${key}-value`).textContent = `${event.target.value}%`; });
+}
+for (const id of ['audio-muted', 'audio-music', 'audio-effects']) {
+  $(`#${id}`).addEventListener('change', async () => {
+    const controls = ['audio-muted', 'audio-music', 'audio-effects'].map(id => $(`#${id}`));
+    audioSaving = true; controls.forEach(control => control.disabled = true);
+    $('#audio-settings-error').hidden = true;
+    try {
+      const response = await fetch('/api/audio-settings', { method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ muted: $('#audio-muted').checked, music: Number($('#audio-music').value) / 100, effects: Number($('#audio-effects').value) / 100 }) });
+      const result = await response.json();
+      if (!response.ok) throw new Error(result.error ?? '音量儲存失敗');
+    } catch (error) { $('#audio-settings-error').textContent = error.message; $('#audio-settings-error').hidden = false; }
+    finally { audioSaving = false; controls.forEach(control => control.disabled = false); }
+  });
+}
 let archiveRefreshKey = null;
 let ruleSettings = null;
 let diagnosticsStream = null;
@@ -71,7 +92,7 @@ function drawTouchMap(data) {
     ctx.fillStyle = `${color}22`; ctx.fillRect(rect.x, rect.y, rect.width, rect.height);
     ctx.strokeStyle = color; ctx.lineWidth = 12; ctx.strokeRect(rect.x, rect.y, rect.width, rect.height);
     ctx.fillStyle = '#f4f8ff'; ctx.font = 'bold 42px sans-serif'; ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
-    ctx.fillText(zone.id, rect.x + rect.width / 2, rect.y + rect.height / 2);
+    ctx.fillText(playerName(zone.id), rect.x + rect.width / 2, rect.y + rect.height / 2);
     ctx.font = '24px sans-serif'; ctx.fillStyle = color;
     ctx.fillText(`${zone.rotationDegrees}°`, rect.x + rect.width / 2, rect.y + rect.height / 2 + 44);
   }
@@ -108,7 +129,7 @@ function drawTouchMap(data) {
     ctx.fillStyle = color; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.lineWidth = 7; ctx.stroke();
     ctx.globalAlpha = 1;
     ctx.fillStyle = '#fff'; ctx.font = 'bold 24px sans-serif'; ctx.textAlign = 'left'; ctx.textBaseline = 'bottom';
-    ctx.fillText(`${point.zoneId ?? '未配置'} ${point.phase}`, x + 30, y - 22);
+    ctx.fillText(`${point.zoneId ? characterText(point.zoneId) : '未配置'} ${point.phase}`, x + 30, y - 22);
   }
 }
 
@@ -127,7 +148,7 @@ function renderTouchDiagnostics(data) {
   if (!rows.length) list.append(Object.assign(document.createElement('div'), { className: 'empty', textContent: '等待 TouchService frame…' }));
   for (const point of rows) {
     const item = document.createElement('div'); item.className = 'touch-event-row';
-    const zone = point.position ? `${point.position.zoneId}・U ${(point.position.u * 100).toFixed(1)}% / V ${(point.position.v * 100).toFixed(1)}%` : '無玩家區命中';
+    const zone = point.position ? `${characterText(point.position.zoneId)}・U ${(point.position.u * 100).toFixed(1)}% / V ${(point.position.v * 100).toFixed(1)}%` : '無玩家區命中';
     const action = document.createElement('strong'); action.textContent = `${point.phase.toUpperCase()}・${point.faceName}`;
     const detail = document.createElement('small'); detail.textContent = `ID ${point.id}・${zone}`;
     item.append(action, detail); list.append(item);
@@ -402,16 +423,21 @@ function renderZones(data) {
   const profile = data.layout?.profileCount ?? data.zones?.length ?? 8;
   $('#roster-help').textContent = data.phase === 'idle'
     ? '開始場次自動加入四位玩家；可在大廳繼續增加至八位'
-    : `${count} 位玩家・套用 ${profile} 人版型；依 P 編號站位`;
+    : `${count} 位玩家・套用 ${profile} 人版型；依角色頭像與名字站位`;
   const addPlayer = $('#join-next-player');
-  addPlayer.hidden = data.phase !== 'lobby' || count >= 8;
-  addPlayer.textContent = `工作人員代加入下一位（P${count + 1}）`;
+  const maximum = data.rulesSnapshot?.common?.maxAnswerZones ?? 8;
+  const canJoin = ['opening', 'lobby'].includes(data.phase);
+  addPlayer.hidden = false;
+  addPlayer.disabled = !canJoin || count >= maximum;
+  addPlayer.textContent = count >= maximum ? `玩家已滿（${count}／${maximum}）`
+    : canJoin ? `＋ 新增玩家（${playerName(`P${count + 1}`)}）`
+    : ['idle', 'final_results'].includes(data.phase) ? '新增玩家・請先開始場次' : '新增玩家・請先回到大廳';
   addPlayer.onclick = () => control('join-zone', { zoneId: data.zones?.[0]?.id ?? 'P1' });
   for (const zone of data.zones ?? []) {
     const participant = data.participants?.[zone.id];
     const item = document.createElement('article');
     item.className = `zone${participant ? ' joined' : ''}`;
-    const label = document.createElement('strong'); label.textContent = `${zone.id}・${zone.name}`;
+    const label = createPlayerIdentity(document, zone.id);
     const status = document.createElement('small');
     status.textContent = participant ? (participant.ready ? '已加入・已準備' : '已加入') : '尚未加入';
     item.append(label, status);
@@ -422,7 +448,7 @@ function renderZones(data) {
       item.append(score, rounds);
     } else {
       const join = document.createElement('button'); join.className = 'button secondary';
-      join.disabled = data.phase !== 'lobby'; join.textContent = '工作人員代加入';
+      join.disabled = !canJoin; join.textContent = '工作人員代加入';
       join.addEventListener('click', () => control('join-zone', { zoneId: zone.id }));
       item.append(join);
     }
@@ -444,7 +470,13 @@ function renderResults(data) {
     title.append(game, reason); card.append(title);
     const rows = [...result.rows].sort((a, b) => (a.rank ?? 999) - (b.rank ?? 999));
     const summary = document.createElement('div'); summary.className = 'result-row';
-    summary.textContent = rows.map((row) => `${row.rank ? `第${row.rank}名` : '未完成'} ${row.zoneId} +${row.score}分`).join('　');
+    for (const row of rows) {
+      const entry = document.createElement('div'); entry.className = 'staff-result-player';
+      const score = document.createElement('span');
+      score.textContent = `${row.rank ? `第${row.rank}名` : '未完成'} +${row.score}分`;
+      entry.append(createPlayerIdentity(document, row.zoneId, { variant: 'icon' }), score);
+      summary.append(entry);
+    }
     card.append(summary); list.append(card);
   }
 }
@@ -452,8 +484,16 @@ function renderResults(data) {
 function render(data) {
   if (!data) return;
   state = data;
+  $('#audio-status').textContent = audioStatusLabels[data.output?.audioStatus] ?? audioStatusLabels.standby;
+  if (!audioSaving && data.audioSettings) {
+    if (document.activeElement !== $('#audio-muted')) $('#audio-muted').checked = data.audioSettings.muted;
+    for (const key of ['music', 'effects']) {
+      const control = $(`#audio-${key}`);
+      if (document.activeElement !== control) { control.value = Math.round(data.audioSettings[key] * 100); $(`#audio-${key}-value`).textContent = `${control.value}%`; }
+    }
+  }
   $('#phase-pill').textContent = phaseNames[data.phase] ?? data.phase;
-  $('#notice').textContent = data.notice || '';
+  $('#notice').textContent = characterText(data.notice);
   const touch = data.input ?? { ready: false, detail: '尚未連線' };
   const touchPill = $('#touch-status');
   touchPill.textContent = touch.ready ? `TouchService 已連線｜${touch.detail}` : `TouchService 未就緒｜${touch.detail}；可直接使用滑鼠`;
@@ -488,11 +528,12 @@ function render(data) {
   $('#current-game').textContent = current?.gameId ? (data.availableGames.find((g) => g.id === current.gameId)?.name ?? current.gameId) : (data.selectedGame ? data.availableGames.find((g) => g.id === data.selectedGame)?.name ?? '準備中' : '尚未選擇');
   $('#round-count').textContent = current ? `${current.round} / ${data.availableGames.find((g) => g.id === current.gameId)?.rounds ?? '?'}` : '—';
   $('#participant-count').textContent = String(data.participantIds?.length ?? 0);
-  $('#game-flow-label').textContent = data.selectedGame ? `${data.availableGames.find((g) => g.id === data.selectedGame)?.name ?? data.selectedGame}｜${phaseNames[data.phase] ?? data.phase}` : '請在大廳選擇遊戲';
+  $('#game-flow-label').textContent = data.phase === 'opening' ? '開場播放中；播放完畢後開始 45 分鐘計時' : data.selectedGame ? `${data.availableGames.find((g) => g.id === data.selectedGame)?.name ?? data.selectedGame}｜${phaseNames[data.phase] ?? data.phase}` : '請在大廳選擇遊戲';
 
   const active = !['idle', 'final_results'].includes(data.phase);
   const startSession = $('#start-session');
   startSession.disabled = data.phase !== 'idle' || !stageReady;
+  $('#opening-mode').disabled = data.phase !== 'idle';
   startSession.title = !stageReady ? '遊戲畫面尚未完成繪製或回報逾時' : '開始 45 分鐘場次';
   $('#start-session-help').textContent = !stageReady
     ? '遊戲畫面尚未完成繪製或回報逾時，請確認第二螢幕後再開始場次。'
@@ -504,9 +545,10 @@ function render(data) {
   $('#end-session').disabled = data.phase === 'idle';
   $('#end-session').textContent = data.phase === 'final_results' ? '遊戲結束・返回待機' : '立即結束場次';
   const startTutorial = $('#start-tutorial');
-  startTutorial.disabled = !['game_preview', 'tutorial'].includes(data.phase);
+  startTutorial.disabled = !['game_preview', 'tutorial'].includes(data.phase) || Boolean(data.randomSelection?.spinning && data.phase === 'game_preview');
   startTutorial.textContent = data.phase === 'game_preview' ? '代玩家確認遊戲並進入教學' : '代玩家完成教學並開始倒數';
-  $('#return-lobby').disabled = !['game_preview', 'tutorial', 'countdown', 'playing', 'round_results', 'paused', 'resume_countdown'].includes(data.phase)
+  $('#return-lobby').textContent = data.phase === 'opening' ? '略過開場・進入選遊戲' : '回到大廳';
+  $('#return-lobby').disabled = !['opening', 'game_preview', 'tutorial', 'countdown', 'playing', 'round_results', 'paused', 'resume_countdown'].includes(data.phase)
     || data.sessionExpired || data.remainingSessionMs <= 0
     || (['paused', 'resume_countdown'].includes(data.phase) && !stageReady);
   $('#restart-round').disabled = !['countdown', 'playing'].includes(data.phase);
@@ -522,7 +564,7 @@ function render(data) {
   }
 }
 
-$('#start-session').addEventListener('click', () => control('start-session'));
+$('#start-session').addEventListener('click', () => control('start-session', { openingMode: $('#opening-mode').value }));
 $('#pause-session').addEventListener('click', () => control('pause'));
 $('#resume-session').addEventListener('click', () => control('resume'));
 $('#end-session').addEventListener('click', () => control(state?.phase === 'final_results' ? 'return-to-standby' : 'end-session'));
