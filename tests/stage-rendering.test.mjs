@@ -27,9 +27,21 @@ test('final ranking walls center all champions and share one card size across bo
   const thirdTie=finalResultWalls([1,2,3,3,5].map((rank,i)=>({rank,zoneId:'P'+(i+1)})),walls);
   assert.deepEqual(thirdTie.find(w=>w.name==='left').rows.map(r=>r.rank),[2,1]);
   assert.equal(thirdTie.filter(w=>w.name!=='left').flatMap(w=>w.rows).filter(r=>r.rank===3).length,2);
-  const allTied = Array.from({length:8},(_,i)=>({zoneId:`P${i+1}`,rank:1}));
-  const tied = finalResultWalls(allTied,walls);
-  assert.equal(tied.length,1);assert.equal(tied[0].name,'left');assert.equal(tied[0].rows.length,8);
+  // Enumerate every possible pattern of rank ties among 1–8 entrants.
+  for(let n=1;n<=8;n++)for(let mask=0;mask<2**(n-1);mask++){
+    let rank=1;
+    const rows=Array.from({length:n},(_,i)=>({zoneId:'P'+(i+1),rank:rank=i && (mask & (1<<(i-1)))?i+1:rank}));
+    const out=finalResultWalls(rows,walls),main=out[0];
+    const ids=rs=>rs.map(r=>r.zoneId),gold=rows.filter(r=>r.rank===1),silver=rows.filter(r=>r.rank===2),bronze=rows.filter(r=>r.rank===3);
+    const expected=gold.length>1?gold.slice(0,3):silver.length>2?gold:[silver[0],gold[0],silver[1]??(bronze.length===1?bronze[0]:null)].filter(Boolean);
+    assert.deepEqual(ids(main.rows),ids(expected));
+    assert.deepEqual(out.flatMap(w=>ids(w.rows)).sort(),ids(rows).sort());
+    if(gold.length===1)assert.equal(main.offsets[main.rows.indexOf(gold[0])],0);
+    for(const w of out){
+      assert.equal(w.cardScale*640,336);
+      w.offsets.forEach((x,i)=>{assert.ok(Math.abs(x)+168<=w.width/2);if(i)assert.ok(x-w.offsets[i-1]>=336);});
+    }
+  }
   const lastTie = finalResultWalls([{zoneId:'P1',rank:1},{zoneId:'P2',rank:2},{zoneId:'P3',rank:3},{zoneId:'P4',rank:4},{zoneId:'P5',rank:4}],walls);
   assert.equal(lastTie.filter(w=>w.name!=='left').flatMap(w=>w.rows).filter(r=>r.rank===4).length,2);
 });

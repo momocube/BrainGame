@@ -1,4 +1,3 @@
-import { FLOOR_CONFIRM_DIAMETER } from '../public/field-controls.mjs';
 import { generateObjectQuestion, objectProjectionSignature } from '../public/object-views.mjs';
 import { GameAudio } from './game-audio.mjs';
 import { variedPokerDeal } from './poker-deal.mjs';
@@ -1765,7 +1764,6 @@ export class GameEngine {
     }
     if (this.state.exitConfirmation) return;
     if (zoneId === 'FLOOR') {
-      if (phase === 'game_preview' && this.gamePreviewActionAt('FLOOR',u,v)==='confirm') { this.confirmGameSelection(); return; }
       if (phase === 'tutorial' &&
           this.pointInsideHoldTarget(tutorialHoldTarget(this.layout.floorRect.rect), { u, v }) &&
           heldMs >= this.rules.common.readyHoldSeconds * 1000) {
@@ -2113,7 +2111,7 @@ export class GameEngine {
     }
     if (this.state.exitConfirmation) return null;
     const floor = this.layout.floorRect;
-    if (['game_preview','tutorial'].includes(this.state.phase) && floor && faceIndex === floor.face &&
+    if (this.state.phase === 'tutorial' && floor && faceIndex === floor.face &&
         cadX >= floor.rect.x && cadY >= floor.rect.y &&
         cadX < floor.rect.x + floor.rect.width && cadY < floor.rect.y + floor.rect.height) {
       return {
@@ -2167,10 +2165,6 @@ export class GameEngine {
 
   gamePreviewActionAt(zoneId, u, v) {
     if (this.state.randomSelection?.spinning) return null;
-    if (zoneId === 'FLOOR' && this.layout.floorRect) {
-      const {width,height}=this.layout.floorRect.rect;
-      return Math.hypot((u-.5)*width,(v-.5)*height)<=FLOOR_CONFIRM_DIAMETER/2 ? 'confirm' : null;
-    }
     const slot = this.menuSlots().find((item) => item.zoneId === zoneId);
     if (!slot?.optionIds.includes(this.state.selectedGame)) return null;
     const buttons = [

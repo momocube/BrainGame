@@ -9,7 +9,7 @@
       "floorRole": "standings"
     },
     "5": {
-      "playerSlots": ["long-inner-left", "long-inner-right", "P4", "P6", "P8"],
+      "playerSlots": ["long-inner-left", "long-inner-right", "P4", "P6", "entrance-east"],
       "questionPanelSlots": [],
       "questionDisplayMode": "floor",
       "floorRole": "question"
@@ -21,13 +21,13 @@
       "floorRole": "question"
     },
     "7": {
-      "playerSlots": ["long-inner-left", "long-inner-right", "P4", "P5", "P6", "P7", "P8"],
+      "playerSlots": ["long-inner-left", "long-inner-right", "P4", "P5", "P6", "P7", "entrance-east"],
       "questionPanelSlots": [],
       "questionDisplayMode": "floor",
       "floorRole": "question"
     },
     "8": {
-      "playerSlots": ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "P8"],
+      "playerSlots": ["P1", "P2", "P3", "P4", "P5", "P6", "P7", "entrance-east"],
       "questionPanelSlots": [],
       "questionDisplayMode": "floor",
       "floorRole": "question"
@@ -39,8 +39,8 @@
     "entrance-east": {
       "name": "入口側外側玩家",
       "rotationDegrees": 180,
-      "rect": { "x": 2048, "y": 2048, "width": 640, "height": 640 },
-      "sources": [{ "face": 4, "x": 2048, "y": 2048, "width": 640, "height": 640 }]
+      "rect": { "x": 1888, "y": 2048, "width": 640, "height": 640 },
+      "sources": [{ "face": 4, "x": 1888, "y": 2048, "width": 640, "height": 640 }]
     }
   },
   "questionPanelSlots": {
@@ -66,7 +66,7 @@
       "name": "入口側題目區",
       "face": 4,
       "rotationDegrees": 180,
-      "rect": { "x": 1408, "y": 2048, "width": 640, "height": 640 }
+      "rect": { "x": 1408, "y": 2048, "width": 480, "height": 640 }
     }
   }
 }

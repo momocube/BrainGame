@@ -1,5 +1,5 @@
 {
-  "rulesVersion": "1.0.25",
+  "rulesVersion": "1.0.26",
   "status": "prototype_in_progress",
   "updatedAt": "2026-12-04",
   "common": {
@@ -254,10 +254,10 @@
         }
       ],
       "numericEntryRect": {
-        "x": 448,
-        "y": 352,
-        "width": 192,
-        "height": 80
+        "x": 444,
+        "y": 348,
+        "width": 90,
+        "height": 84
       },
       "numericKeypadRect": {
         "x": 0,
@@ -266,10 +266,10 @@
         "height": 200
       },
       "numericConfirmRect": {
-        "x": 511,
-        "y": 199,
-        "width": 62,
-        "height": 72
+        "x": 540,
+        "y": 348,
+        "width": 96,
+        "height": 84
       },
       "endCondition": "n_minus_one_correct_or_deadline_single_player_requires_completion",
       "ranking": "correct_completion_time",
@@ -335,10 +335,10 @@
       "choiceGridColumns": 3,
       "choiceGridRows": 2,
       "confirmRect": {
-        "x": 511,
-        "y": 199,
-        "width": 62,
-        "height": 72
+        "x": 540,
+        "y": 342,
+        "width": 96,
+        "height": 76
       },
       "modelRect": {
         "x": 0,

@@ -89,6 +89,16 @@ test('P8 uses the outer entrance-side wall segment and leaves 640 px to the exit
   assert.equal(p8.rect.x - (entrance.x + entrance.width), 640);
 });
 
+test('door-side answer position moves toward center with its input, while the selection wall stays fixed',()=>{
+  assert.equal(layout.players.find(p=>p.sources[0].face===4).rect.x,2048);
+  for(const count of [4,5,6,7,8]){
+    const p=resolvePlayerLayout(layout,count).players.find(p=>p.sources[0].face===4);
+    if(count===6){assert.equal(p,undefined);continue;}
+    assert.equal(p.rect.x,1888);assert.equal(p.sources[0].x,p.rect.x);
+    assert.equal(p.rect.width,640);assert.equal(2688-(p.rect.x+p.rect.width),160);
+  }
+});
+
 test('player display and touch regions cannot cover the entrance clearance', () => {
   const invalid = structuredClone(layout);
   invalid.players[7].rect = structuredClone(invalid.reservedRects[0].rect);

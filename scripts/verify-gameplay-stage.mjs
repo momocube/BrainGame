@@ -8,7 +8,8 @@ seq.tick(6000);seq.act('P1',{type:'cell',index:seq.currentPlayer('P1').values.in
 poker.tick(20000);poker.act('P1',{type:'toggle_card',index:0});poker.act('P1',{type:'toggle_card',index:1});poker.tick(13000);
 const final=start('slitherlink');final.endSession();
 const ranked=snap(final);ranked.finalRankings.forEach((p,i)=>{p.rank=i+1;p.score=8-i});
-const data=[snap(seq),snap(poker),snap(solid),snap(start('slitherlink')),ranked,snap(final)];
+const extreme=structuredClone(ranked);extreme.finalRankings.forEach((r,i)=>{r.rank=i?2:1;r.score=i?5:8;});
+const data=[snap(seq),snap(poker),snap(solid),snap(start('slitherlink')),ranked,snap(final),extreme];
 // Four-player integration fixtures use the venue build's timing and wall geometry.
 const fieldPoker=start('memory_poker',4), timing=rules.games.memory_poker;
 fieldPoker.tick(timing.memorySeconds*1000);
@@ -27,8 +28,8 @@ for(const game of ['cube_count','solid_puzzle','map_view']){
 const interactive=Object.fromEntries(['cube_count','solid_puzzle','map_view'].map(game=>[game,start(game,4)]));
 const menu=new GameEngine({rules,zones,seedFactory:()=>704});
 menu.startSession({initialPlayerCount:8});field.lobby=snap(menu);menu.selectGame('cube_count');field.preview=snap(menu);
-interactive.menu=menu;interactive.slither=start('slitherlink',8);interactive.selection=start('memory_poker',4);interactive.selection.tick(20000);
-const round2=start('cube_count',4);round2.finishRound('deadline');round2.tick(5000);field.countdown=snap(round2);
+const cancelMenu=new GameEngine({rules,zones});cancelMenu.startSession({initialPlayerCount:8});cancelMenu.selectGame('cube_count');interactive.menuCancel=cancelMenu;interactive.menu=menu;interactive.slither=start('slitherlink',8);interactive.selection=start('memory_poker',4);interactive.selection.tick(20000);
+const round2=start('cube_count',4);round2.finishRound('deadline');round2.tick(5000);field.countdown=snap(round2);field.countdowns=['map_view','memory_poker'].flatMap(id=>[4,8].map(n=>{const e=start(id,n);e.finishRound('deadline');e.tick(5000);return snap(e);}));
 const players=start('memory_poker',8);players.tick(20000);
 for(let i=0;i<7;i++)for(const index of [i,i+6])players.act('P'+(i+1),{type:'toggle_card',index});
 players.tick(13000);field.rankedPoker=snap(players);
@@ -81,6 +82,7 @@ const probe=async function(){
       check(cards.length===8 && new Set(cards.map(x=>x.style.width)).size===1,'all eight cards equal size');
       check(cards.every(c=>contained(c.getBoundingClientRect(),c.closest('.final-results-wall').getBoundingClientRect())),'all cards inside assigned walls');
       const center=document.querySelector('[data-wall="left"]'),rect=center.getBoundingClientRect(),rr=[...center.querySelectorAll('.final-player-zone')].map(c=>c.getBoundingClientRect());
+      check(rr.length<=3 && (d!==data[6] || (rr.length===1 && cards.filter(c=>c.dataset.rank==='2').length===7)),'central wall caps the podium; overflow retains rank');
       check(Math.abs((Math.min(...rr.map(r=>r.left))+Math.max(...rr.map(r=>r.right)))-(rect.left+rect.right))<1,'champion group centered');
     }
     const field=await(await fetch('/field')).json();
@@ -134,7 +136,7 @@ const probe=async function(){
     }
     const expectedPiece=field.results.solid_puzzle.results[0].answer.correctId;
     await point('solid_puzzle',[...document.querySelectorAll('[data-zone-id="P1"] .choice-tile')].find(t=>t.querySelector('strong').textContent===expectedPiece));
-    check((await point('solid_puzzle',byZone('P1','.puzzle-confirm'))).playerViews.P1.done,'pressing puzzle cross center submits the selected piece');
+    check((await point('solid_puzzle',byZone('P1','.puzzle-confirm'))).playerViews.P1.done,'pressing the separate upper-right puzzle confirm submits the selected piece');
     renderNow(field.map_view);
     const correct=field.results.map_view.results[0].answer.correct;
     await point('map_view',byZone('P1','.maze-select-cell[aria-label^="'+correct.cell+'，"]'));
@@ -145,12 +147,15 @@ const probe=async function(){
     renderNow(field.lobby);
     check(document.querySelectorAll('.roster-marker').length===8 && getComputedStyle(document.querySelector('.roster-orbit')).animationName!=='none' && !document.querySelector('.lobby-join-hint,.lobby-player-circles'),'eight avatars orbit without the old two lines');
     renderNow(field.preview);
-    const accepted=await point('menu',document.querySelector('.orbit-confirm'));check(accepted.phase==='tutorial','pressing the floor circle center confirms the selected game');
-    renderNow(field.countdown);const number=byZone('P1','.personal-countdown .game-countdown');
-    const context=document.createElement('canvas').getContext('2d'),style=getComputedStyle(number);
-    context.font=style.fontWeight+' '+style.fontSize+' '+style.fontFamily;
-    const metrics=context.measureText(number.textContent),ink=metrics.actualBoundingBoxAscent+metrics.actualBoundingBoxDescent;
-    check(ink>=640*.69 && ink<=640*.81 && ink<=number.parentElement.clientHeight,'countdown digit ink fills about three quarters of the personal wall');
+    const caption=document.querySelector('.orbit-caption');
+    check(caption.querySelector('strong').textContent==='8' && caption.querySelector('span').textContent==='位玩家' && !document.querySelector('.orbit-confirm'),'ring center shows only the two-line player count');
+    check((await point('menu',caption)).phase===field.preview.phase,'floor center does not confirm');
+    check((await point('menuCancel',document.querySelector('.shared-preview-wall-cancel'))).phase==='lobby','original wall cancel returns to lobby');
+    check((await point('menu',document.querySelector('.shared-preview-wall-confirm'))).phase==='tutorial','original wall confirm starts tutorial');
+    for(const f of [field.countdown,...field.countdowns]){
+      renderNow(f);const all=[...document.querySelectorAll('.game-countdown')];
+      check(all.length>f.participantIds.length && all.every(n=>getComputedStyle(n).fontSize==='320px' && n.offsetHeight<=n.parentElement.clientHeight),'all rendered countdown digits match 320px and fit '+f.currentRound.gameId+' / '+f.participantIds.length);
+    }
     renderNow(field.stages[0]);
     for(const step of [0,1,2]){
       const btn=byZone('P1','.poker-confirm');
@@ -159,6 +164,8 @@ const probe=async function(){
     }
     check((await point('selection',byZone('P1','.poker-confirm'))).playerViews.P1.locked,'raised ready button locks the chosen two cards');
     renderNow(field.rankedPoker);
+    const avatars=[...document.querySelectorAll('.poker-standing .scientist-avatar')].map(a=>a.getBoundingClientRect());
+    check(avatars.length===8 && Math.max(...avatars.map(r=>r.top))-Math.min(...avatars.map(r=>r.top))<1,'eight avatar centers line up independent of name width');
     const rows=field.rankedPoker.results[0].rows.slice().sort((a,b)=>(a.rank??99)-(b.rank??99));
     check([...document.querySelectorAll('.poker-standing')].every((r,i)=>r.dataset.player===rows[i].zoneId && r.querySelector('.poker-type').textContent===(rows[i].pokerHand?.name??'未選滿')) && document.querySelectorAll('.poker-standing').length===8,'eight floor hands in settled rank order, incomplete last');
     check(rows.filter(r=>r.pokerHand).every(r=>byZone(r.zoneId,'.poker-hand-strip').querySelectorAll('svg').length===5 && byZone(r.zoneId,'.poker-hand-strip').innerHTML===document.querySelector('[data-player="'+r.zoneId+'"] .poker-hand-strip').innerHTML),'every completed player sees the same five card pictures and outlines on wall and floor');
@@ -178,6 +185,11 @@ const probe=async function(){
       const next=await point('cube_count',rendered[keys.indexOf(action)]);
       check(next.playerViews.P1.entry===(action==='backspace'?'1':''),'raised keypad '+action+' works from the rendered position');
     }
+    const correctCount=String(field.results.cube_count.results[0].answer.total);
+    const keys=field.cube_count.gameRules.games.cube_count.numericKeypadKeys;
+    const rendered=[...document.querySelectorAll('[data-zone-id="P4"] .number-pad .key')];
+    for(const digit of correctCount)await point('cube_count',rendered[keys.indexOf(digit)]);
+    check((await point('cube_count',byZone('P4','.numeric-confirm'))).playerViews.P4.done,'door-side player submits correct count using relocated keypad and separate confirm');
     const frame=document.createElement('iframe');frame.width='375';frame.height='812';frame.style.border='0';frame.src='/stage.html';
     await new Promise(resolve=>{frame.onload=resolve;document.body.append(frame);});
     const mobile=frame.contentWindow;mobile.previewField(field.solid_puzzle);

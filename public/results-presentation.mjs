@@ -15,33 +15,25 @@ export function cumulativeStandings(data) {
 /** Physical left = 0°, top = 90°, bottom = 270°, right = 180° in the CAD scene. */
 export function finalResultWalls(rankings, walls) {
   const sorted = [...rankings].sort((a, b) => a.rank - b.rank || a.zoneId.localeCompare(b.zoneId));
-  const groups = {left:[],top:[],bottom:[]};
   const champions=sorted.filter(r=>r.rank===1);
-  const thirds=sorted.filter(r=>r.rank===3);
-  const podium=sorted.filter(r=>r.rank===2 || (r.rank===3 && thirds.length===1));
-  const leftWing=podium.filter((_,i)=>i%2===0), rightWing=podium.filter((_,i)=>i%2!==0);
-  groups.left=[...leftWing.reverse(),...champions,...rightWing];
-  const podiumSet=new Set(groups.left);
-  sorted.filter(r=>!podiumSet.has(r)).forEach((r,i)=>groups[i%2?'bottom':'top'].push(r));
-  const layout=walls.flatMap(wall=>{
-    const name=({0:'left',90:'top',270:'bottom'})[wall.rotationDegrees], rows=groups[name];
-    if(!rows?.length) return [];
-    const width=wall.rotationDegrees%180?wall.rect.height:wall.rect.width;
-    const height=wall.rotationDegrees%180?wall.rect.width:wall.rect.height;
-    let best=0, columns=1;
-    for(let n=1;n<=rows.length;n++){
-      const size=Math.min(640,width/n,height/Math.ceil(rows.length/n));
-      if(size>best){best=size;columns=n;}
-    }
-    if(name==='left' && podium.length){
-      // Reserve an empty flank when needed so the champion group stays physically centered.
-      columns=champions.length+2*Math.max(leftWing.length,rightWing.length);
-      return [{...wall,name,rows,width,height,columns,gridRows:1,cardScale:Math.min(640,width/columns,height)/640}];
-    }
-    return [{...wall,name,rows,width,height,columns,gridRows:Math.ceil(rows.length/columns),cardScale:best/640}];
+  const seconds=sorted.filter(r=>r.rank===2), thirds=sorted.filter(r=>r.rank===3);
+  const alone=champions.length===1;
+  // Shared gold keeps its rank even when four or more champions need the side walls.
+  const wings=alone && seconds.length<=2 ? [...seconds,...(seconds.length===1 && thirds.length===1 ? thirds : [])] : [];
+  const main=alone ? [wings[0],champions[0],wings[1]].filter(Boolean) : champions.slice(0,3);
+  const remaining=sorted.filter(r=>!main.includes(r));
+  const groups={left:main,top:remaining.filter((_,i)=>i%2===0),bottom:remaining.filter((_,i)=>i%2===1)};
+  const size=336; // Four fixed-size cards and three 12px gaps fit a 1408px side wall.
+  return walls.flatMap(wall=>{
+    const name=({0:'left',90:'top',270:'bottom'})[wall.rotationDegrees],rows=groups[name];
+    if(!rows?.length)return [];
+    const sideways=wall.rotationDegrees%180!==0;
+    const width=sideways?wall.rect.height:wall.rect.width,height=sideways?wall.rect.width:wall.rect.height;
+    const offsets=rows.map((row,i)=>name==='left' && alone
+      ? (row===champions[0]?0:row===wings[0]?-1:1)*480
+      : (i-(rows.length-1)/2)*(size+(name==='left'?96:12)));
+    return [{...wall,name,width,height,rows,offsets,columns:rows.length,gridRows:1,cardScale:size/640}];
   });
-  const scale=Math.min(...layout.map(w=>w.cardScale));
-  return layout.map(w=>({...w,cardScale:scale}));
 }
 
 /** Vector artwork inherits the gold, silver, bronze or participation color. */

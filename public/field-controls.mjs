@@ -1,6 +1,3 @@
-// Physical CAD pixels; displayed button and floor hit-test share this diameter.
-export const FLOOR_CONFIRM_DIAMETER = 680;
-
 export function displayHand(hand) {
   if (!hand?.labels?.length) return [];
   const rank=label=>{const face=label.replace(/[♠♥♦♣]/g,'');return ({A:14,K:13,Q:12,J:11,T:10})[face] ?? Number(face);};

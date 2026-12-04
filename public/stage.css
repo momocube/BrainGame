@@ -321,7 +321,6 @@
 .round-timer{position:static;justify-self:end;align-self:center;margin:0 20px;padding:8px 16px;border-radius:12px;background:#08121ee8;color:#ffde7b;font-size:32px;font-weight:900;line-height:1.1;pointer-events:none}
 .map-question-content.question-content-playing{grid-template-rows:112px minmax(0,1fr)}
 .map-question-content .round-timer{font-size:80px;line-height:88px;padding:4px 20px}
-.question-content.map-question-content .game-countdown{font-size:480px;line-height:1}
 .zero-grid .floor-board{position:relative}
 .zero-answer-marks{position:absolute;inset:0;display:grid;gap:3px;pointer-events:none}
 .zero-answer-mark{border:5px solid var(--mark-color);border-radius:8px;box-shadow:inset 0 0 0 2px #fff9;margin:2px}
@@ -354,9 +353,7 @@
 @media(prefers-reduced-motion:reduce){.tutorial-tap-ring{animation:none}.tutorial-frames{display:flex;align-items:center}.tutorial-frame{position:relative;inset:auto;width:33.333%;height:140px;flex:none;opacity:1;animation:none}.tutorial-solid-demo{transform:scale(.333333);transform-origin:top left}.tutorial-visual-step{animation:none;color:#f4fcff}}
 
 /* Opening 3/2/1: ten times the previous title size, with a tight line box to fit walls. */
-.floor-title.game-countdown{font-size:21em;line-height:1;flex:none;font-variant-numeric:tabular-nums}
-.question-content .game-countdown{font-size:20em}
-.zone-body .game-countdown{font-size:480px}
+.game-countdown{flex:none;font-variant-numeric:tabular-nums}
 
 /* Before staff starts a session: one floor logo over a continuous particle background. */
 #idle-particles{position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
@@ -646,3 +643,6 @@
 /* Size cards by the available row, never independently stretch width and height. */
 .poker-public-display .card-row,.round-result-question .poker-public-display .card-row{container-type:size;display:flex;justify-content:center;align-items:center;width:100%;height:75%;flex:none;gap:2%;min-height:0}
 .poker-public-display .public-card,.question-content .poker-public-display .public-card,.round-result-question .poker-public-display .public-card{box-sizing:border-box;flex:0 0 auto;width:min(22cqw,66.6667cqh);height:auto;max-width:none;max-height:none;aspect-ratio:2 / 3;border-width:3px;border-radius:14px}
+
+.cube-player-body>.numeric-entry-display{padding:0 2px}
+.cube-player-body .numeric-entry-value{font-size:32px;font-variant-numeric:tabular-nums}

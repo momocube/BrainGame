@@ -156,11 +156,10 @@
 .orbit-identity .scientist-name{font-size:38px;line-height:1.15}
 @keyframes roster-turn{from{rotate:0deg}to{rotate:360deg}}
 @media(prefers-reduced-motion:reduce){.roster-orbit,.orbit-identity{animation:none}}
-.orbit-confirm,.orbit-caption{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;align-content:center;justify-items:center;text-align:center}
-.orbit-confirm{box-sizing:border-box;border-radius:50%;border:10px solid #94f4d6;background:#195e55;color:#fff;gap:12px;font-size:54px;font-weight:800}
-.orbit-confirm strong{font-size:126px;line-height:1.1}.orbit-confirm small{font-size:38px}.orbit-caption{color:#defaf2;font-size:64px;font-weight:800}
+.orbit-caption{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:16px;color:#defaf2;font-size:60px;font-weight:700;line-height:1.15;pointer-events:none}
+.orbit-caption .roster-count{font-size:200px;line-height:1;font-variant-numeric:tabular-nums;color:#fff}
 .zone-body.personal-countdown{padding:0;overflow:hidden;display:grid;place-items:center}
-.zone-body.personal-countdown .floor-title.game-countdown{font:900 640px/.78 "Segoe UI",sans-serif;margin:0;padding:0;color:#ff7474;letter-spacing:0}
+#venue .floor-title.game-countdown{font:900 320px/1 "Segoe UI",sans-serif;margin:0;padding:0;color:#ff7474;letter-spacing:0}
 .cube-player-body>.model-rotate-button,.solid-player-body>.model-rotate-button{padding:0;gap:0}
 .model-rotate-button .model-rotate-arrow{font-size:28px;line-height:29px}
 .model-rotate-button .model-rotate-label{font-size:14px;line-height:17px}
@@ -183,3 +182,7 @@
 .poker-standing .hand-card{width:76px;height:114px}.poker-standing .poker-hand-strip{gap:14px}
 
 .shared-join-button:after{content:'';position:absolute;bottom:0;left:0;height:12px;background:#86f6cd;width:var(--join-fill,0%);transition:width .12s linear}.slither-body[data-edge-mode=cross]{background-color:#322b20}.slither-body[data-edge-mode=line]{background-color:#142835}
+
+.poker-standing>.player-identity{justify-self:stretch;display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;justify-items:start;gap:24px;padding-left:32px;text-align:left}
+.poker-standing>.player-identity .scientist-name{white-space:nowrap;text-align:left}
+.cube-player-body>.numeric-confirm,.solid-player-body>.puzzle-confirm{background:#206e60;border:3px solid #84e2c7;font-size:30px}

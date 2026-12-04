@@ -1,4 +1,4 @@
-import { FLOOR_CONFIRM_DIAMETER, displayHand } from './field-controls.mjs';
+import { displayHand } from './field-controls.mjs';
 import { guideRuns } from './voxel-guides.mjs';
 import { objectOrthographicSvg, objectPerspectiveSvg } from './object-views.mjs';
 import { createStageAudio } from './stage-audio.mjs';
@@ -849,7 +849,7 @@ function renderFloor(data) {
     return;
   }
   if (data.phase === 'lobby' || data.phase === 'game_preview') {
-    const ids=data.participantIds ?? [], preview=data.phase==='game_preview', spinning=data.randomSelection?.spinning;
+    const ids=data.participantIds ?? [];
     const scene=el('div','roster-orbit-scene');
     const rotor=el('div','roster-orbit');
     ids.forEach((id,i)=>{
@@ -857,14 +857,9 @@ function renderFloor(data) {
       const marker=el('div','roster-marker');marker.append(playerIdentity(id,'portrait','orbit-identity'));spoke.append(marker);rotor.append(spoke);
     });
     scene.append(rotor);
-    if(preview && !spinning){
-      const confirm=el('div','orbit-confirm');confirm.setAttribute('role','button');
-      confirm.style.width=confirm.style.height=FLOOR_CONFIRM_DIAMETER+'px';
-      confirm.append(el('span','',gameNames[data.selectedGame] ?? ''),el('strong','','確定'),el('small','','進入教學'));
-      scene.append(confirm);
-    } else {
-      scene.append(el('div','orbit-caption',spinning?'隨機抽選中':ids.length?ids.length+' 位玩家':'長按東小牆加入玩家'));
-    }
+    const count=el('div','orbit-caption');
+    count.append(el('strong','roster-count',String(ids.length)),el('span','','位玩家'));
+    scene.append(count);
     floor.append(scene);return;
   }
   if (data.phase === 'tutorial' && data.selectedGame) {
@@ -984,6 +979,9 @@ function renderQuestionPanel(panel, data) {
   const node = el('section', 'question-panel'); node.style.cssText = rectStyle(panel.rect);
   const content = el('div', 'question-content');
   content.style.transform = `rotate(${panel.rotationDegrees}deg)`;
+  if(panel.rotationDegrees===180 && panel.rect.width<640){
+    content.style.width=panel.rect.width+'px';content.style.left='0';
+  }
   node.append(content);
   if (data.currentRound?.gameId === 'map_view') content.classList.add('map-question-content');
   const zeroAnswer = data.phase === 'round_results' && data.currentRound?.gameId === 'zero_sum_grid';
@@ -1605,8 +1603,7 @@ function renderFinalWall(wall, rankings) {
   const size=640*wall.cardScale;
   for (const [i,row] of wall.rows.entries()) {
     const card = renderFinalPlayerWall({ id: row.zoneId, rotationDegrees: 0, rect: { x: 0, y: 0, width: 640, height: 640 } }, row, rankings);
-    const line=Math.floor(i/wall.columns), count=wall.name==="left" && wall.gridRows===1 ? wall.columns : Math.min(wall.columns,wall.rows.length-line*wall.columns);
-    card.style.cssText=`position:absolute;width:${size}px;height:${size}px;left:${(wall.width-count*size)/2+(i%wall.columns)*size}px;top:${(wall.height-wall.gridRows*size)/2+line*size}px`;
+    card.style.cssText=`position:absolute;width:${size}px;height:${size}px;left:${(wall.width-size)/2+wall.offsets[i]}px;top:${(wall.height-size)/2}px`;
     card.dataset.rotation = String(wall.rotationDegrees);
     const body = card.querySelector('.final-player-content');
     body.style.left = '50%'; body.style.top = '50%';

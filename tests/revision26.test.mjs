@@ -68,6 +68,8 @@ test('personal answers stay hidden until results, then remain for exactly five s
   for(const id of e.state.participantIds.slice(0,Math.max(1,count-1))){
    if(game==='cube_count'){for(const key of String(q.total))e.act(id,{key});}
    else e.act(id,{type:'select',id:q.correctId});
+   e.coordinateAction(id,542/640,235/640);
+   assert.equal(e.currentPlayer(id).doneAtMs,null,'old cross center must not submit');
    const r=game==='cube_count'?rules.games[game].numericConfirmRect:rules.games[game].confirmRect;
    e.coordinateAction(id,(r.x+r.width/2)/640,(r.y+r.height/2)/640);
   }
