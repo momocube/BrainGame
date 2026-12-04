@@ -10,7 +10,13 @@ import { fileURLToPath } from 'node:url';
 if (process.platform !== 'win32') throw new Error('現場測試包需要在 Windows 製作。');
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rules = JSON.parse(fs.readFileSync(path.join(root, 'config/game-rules.v1.json'), 'utf8'));
-const date = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Taipei', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+const { date, version } = JSON.parse(fs.readFileSync(path.join(root, 'config/field-release.json'), 'utf8'));
+if (!/^\d{4}-\d{2}-\d{2}$/.test(date) || !Number.isSafeInteger(version) || version < 1) throw new Error('請先設定交付日期及版號。');
+const output = path.join(root, 'out/field-test');
+const filename = path.join(output, `BrainGame-${date}-v${version}-win-x64.zip`);
+if (fs.existsSync(output) && fs.readdirSync(output).some(name => name.endsWith(`-v${version}-win-x64.zip`))) {
+  throw new Error(`第 ${version} 版已交付；新版本請更新 config/field-release.json，不覆寫舊包。`);
+}
 const staging = fs.mkdtempSync(path.join(os.tmpdir(), '704bg-field-'));
 const junction = path.join(staging, 'node_modules');
 const run = (args, cwd = staging) => {
@@ -33,7 +39,7 @@ try {
   run([cli, 'package']);
   const portable = path.join(staging, 'out/704 腦力競賽-win32-x64');
   fs.copyFileSync(path.join(root, 'docs/現場測試包說明.md'), path.join(portable, '開始測試.md'));
-  fs.writeFileSync(path.join(portable, 'VERSION.txt'), `704 BrainGame\nRules: ${rules.rulesVersion}\nBuild date: ${date}\nPortable Windows x64 field-test build\n`);
+  fs.writeFileSync(path.join(portable, 'VERSION.txt'), `704 BrainGame v${version}\r\nRelease date: ${date}\r\nRules: ${rules.rulesVersion}\r\nWindows x64\r\n`, 'utf8');
   run([path.join(root, 'scripts/verify-desktop-package.mjs'), path.join(portable, 'resources/app.asar'), path.join(portable, 'resources/touch-service'), manual], root);
   run([cli, 'make', '--from-package', '--targets', '@electron-forge/maker-zip']);
   const archives = walk(path.join(staging, 'out/make')).filter(p => p.endsWith('.zip'));
@@ -46,10 +52,7 @@ try {
     const relative = path.relative(portable, file), copy = path.join(extracted, relative);
     if (!fs.existsSync(copy) || hash(file) !== hash(copy)) throw new Error(`ZIP 檔案缺少或雜湊不符：${relative}`);
   }
-  const output = path.join(root, 'out/field-test');
   fs.mkdirSync(output, { recursive: true });
-  let revision = 1, filename;
-  do { filename = path.join(output, `704-現場測試-${date}-rules-${rules.rulesVersion}-${revision++}.zip`); } while (fs.existsSync(filename));
   fs.copyFileSync(archives[0], filename, fs.constants.COPYFILE_EXCL);
   console.log(`FIELD_TEST_ZIP: ${filename}`);
   console.log(`SHA256: ${hash(filename)}`);
