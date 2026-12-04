@@ -9,19 +9,19 @@
       "floorRole": "standings"
     },
     "5": {
-      "playerSlots": ["P1", "P3", "P4", "P6", "P8"],
+      "playerSlots": ["long-inner-left", "long-inner-right", "P4", "P6", "P8"],
       "questionPanelSlots": [],
       "questionDisplayMode": "floor",
       "floorRole": "question"
     },
     "6": {
-      "playerSlots": ["P1", "P3", "P4", "P5", "P6", "P7"],
+      "playerSlots": ["long-inner-left", "long-inner-right", "P4", "P5", "P6", "P7"],
       "questionPanelSlots": [],
       "questionDisplayMode": "floor",
       "floorRole": "question"
     },
     "7": {
-      "playerSlots": ["P1", "P3", "P4", "P5", "P6", "P7", "P8"],
+      "playerSlots": ["long-inner-left", "long-inner-right", "P4", "P5", "P6", "P7", "P8"],
       "questionPanelSlots": [],
       "questionDisplayMode": "floor",
       "floorRole": "question"
@@ -34,6 +34,8 @@
     }
   },
   "customPlayerSlots": {
+    "long-inner-left": {"name":"長牆左位","rotationDegrees":0,"rect":{"x":960,"y":0,"width":640,"height":640},"sources":[{"face":0,"x":960,"y":0,"width":640,"height":640}]},
+    "long-inner-right": {"name":"長牆右位","rotationDegrees":0,"rect":{"x":1728,"y":0,"width":640,"height":640},"sources":[{"face":0,"x":1728,"y":0,"width":640,"height":640}]},
     "entrance-east": {
       "name": "入口側外側玩家",
       "rotationDegrees": 180,

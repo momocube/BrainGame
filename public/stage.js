@@ -1,3 +1,4 @@
+import { FLOOR_CONFIRM_DIAMETER, displayHand } from './field-controls.mjs';
 import { guideRuns } from './voxel-guides.mjs';
 import { objectOrthographicSvg, objectPerspectiveSvg } from './object-views.mjs';
 import { createStageAudio } from './stage-audio.mjs';
@@ -182,7 +183,7 @@ function sharedMenuTile(option, data, split) {
   if (data.phase === 'lobby' && !(data.layout?.participantCount > 0)) {
     tile.setAttribute('aria-disabled', 'true');
     const mask = el('div', 'lobby-player-required');
-    mask.append(el('strong', '', '請先加入玩家'), el('small', '', '觸碰東小牆「新增玩家」'), el('span', '', '尚未開放選擇遊戲'));
+    mask.append(el('strong', '', '請先加入玩家'), el('small', '', '長按東小牆「新增玩家」2 秒'), el('span', '', '尚未開放選擇遊戲'));
     tile.append(mask);
   }
   if (data.phase === 'game_preview') tile.setAttribute('aria-disabled', 'true');
@@ -338,7 +339,7 @@ function renderZone(zone, view, data) {
     const number = Math.max(1, Math.ceil((data.currentRound?.countdownMs ?? 0) / 1000));
     header.classList.add('player-countdown-header');
     header.append(el('div', 'player-game-title', gameNames[data.currentRound?.gameId] ?? '遊戲'), el('div', 'zone-detail', `第 ${data.currentRound?.round ?? ''} 輪`));
-    body.classList.add('zone-body-centered'); body.append(el('div', 'floor-title game-countdown', String(number))); return node;
+    body.classList.add('zone-body-centered','personal-countdown'); body.append(el('div', 'floor-title game-countdown', String(number))); return node;
   }
   if (data.phase === 'round_results') {
     renderZoneResult(header, body, panel, data); return node;
@@ -472,11 +473,9 @@ function renderSlitherlinkZone(body, slither = {}, q = {}, config = {}, solution
   if(!solution && config.modeRect) {
     const bar=el('div','slither-mode');
     positionPlayerRect(bar,config.modeRect);
-    for(const [mode,label] of [['line','畫線'],['cross','打叉']]){
-      const btn=el('div','slither-mode-option',label);
-      btn.setAttribute('role','button');btn.setAttribute('aria-pressed',String((slither.mode??'line')===mode));
-      bar.append(btn);
-    }
+    const cross=slither.mode==='cross';body.dataset.edgeMode=cross?'cross':'line';bar.dataset.mode=cross?'cross':'line';
+    bar.setAttribute('role','button');bar.setAttribute('aria-label',cross?'打叉模式，按一下切換畫線':'畫線模式，按一下切換打叉');
+    bar.append(el('strong','',cross?'×　打叉模式':'━　畫線模式'),el('span','','點此切換'));
     const clear=el('div','slither-clear','全清');clear.setAttribute('role','button');
     positionPlayerRect(clear,config.clearRect);body.append(bar,clear);
   }
@@ -576,6 +575,7 @@ function renderCubePlayer(body, q = {}, panel = {}, config = {}, commonLayout = 
   renderKeypad(body, {
     ...commonLayout,
     numericEntryRect: config.numericEntryRect,
+    numericKeypadKeys: config.numericKeypadKeys ?? commonLayout.numericKeypadKeys,
     numericKeypadRect: config.numericKeypadRect,
     numericConfirmRect: config.numericConfirmRect
   }, panel.entry, panel.lockRemainingMs, 128);
@@ -597,8 +597,6 @@ function renderSolidPuzzlePlayer(body, q = {}, panel = {}, config = {}) {
 
 function renderChoices(body, choices, selection, kind, choiceOrder = null, config = {}) {
   const grid = el('div', 'choice-grid');
-  grid.style.gridTemplateColumns = `repeat(${config.choiceGridColumns ?? 2}, minmax(0, 1fr))`;
-  grid.style.gridTemplateRows = `repeat(${config.choiceGridRows ?? 3}, minmax(0, 1fr))`;
   const choicesById = new Map(choices.map((item) => [item.id, item]));
   const orderedChoices = choiceOrder?.length === choices.length
     ? choiceOrder.map((id) => choicesById.get(id)).filter(Boolean) : choices;
@@ -614,10 +612,13 @@ function renderChoices(body, choices, selection, kind, choiceOrder = null, confi
   }
   body.classList.add('puzzle-choice-body');
   const confirm = el('div', 'ready-button confirm-button puzzle-confirm');
-  confirm.append(el('span', 'choice-selection-count', `已選 ${selection ? 1 : 0} / 1`), el('span', '', '確定'));
+  if (!config.modelRotateButtons) confirm.append(el('span', 'choice-selection-count', `已選 ${selection ? 1 : 0} / 1`));
+  confirm.append(el('span', '', '確定'));
   for (const [node, rect] of [[grid, config.choiceGridRect], [confirm, config.confirmRect]]) {
     if (rect) node.style.cssText = `position:absolute;left:${rect.x}px;top:${rect.y - 128}px;width:${rect.width}px;height:${rect.height}px`;
   }
+  grid.style.gridTemplateColumns = `repeat(${config.choiceGridColumns ?? 2}, minmax(0, 1fr))`;
+  grid.style.gridTemplateRows = `repeat(${config.choiceGridRows ?? 3}, minmax(0, 1fr))`;
   body.append(grid, confirm);
 }
 
@@ -729,23 +730,16 @@ function renderPokerZone(body, panel, q, elapsedMs, config) {
     if (memory && /[♦♥]/.test(label ?? '')) card.classList.add('red');
     grid.append(card);
   }
-  const info = el('div', `compact-info poker-info${memory ? ' poker-memory-notice' : ' selection-count'}`, memory ? '記憶中・暫時不能選牌' : `已選 ${panel.selected?.length ?? 0} / ${config.selectedCardsRequired ?? 3}`);
-  const upperRect = config.selectionInfoRect.y < config.confirmRect.y ? config.selectionInfoRect : config.confirmRect;
-  const lowerRect = config.selectionInfoRect.y < config.confirmRect.y ? config.confirmRect : config.selectionInfoRect;
-  const infoRect = memory ? lowerRect : config.selectionInfoRect;
-  info.style.cssText = `position:absolute;left:${infoRect.x}px;top:${infoRect.y - 128}px;width:${infoRect.width}px;height:${infoRect.height}px`;
-  body.append(grid, info);
-  if (memory) {
-    const notice = el('div', 'poker-memory-banner', '請記住牌面與位置');
-    const rect = upperRect;
-    notice.style.cssText = `position:absolute;left:${rect.x}px;top:${rect.y - 128}px;width:${rect.width}px;height:${rect.height}px`;
-    body.append(notice);
-  }
-  if (!memory && elapsedMs < selectionEnd) {
-    const confirm = el('div', 'ready-button confirm-button poker-confirm', panel.locked ? '已確認' : `選滿 ${config.selectedCardsRequired ?? 3} 張後按確認`);
-    const rect = config.confirmRect;
-    confirm.style.cssText = `position:absolute;left:${rect.x}px;top:${rect.y - 128}px;width:${rect.width}px;height:${rect.height}px`;
-    body.append(confirm);
+  body.append(grid);
+  if(memory){
+    const notice=el('div','poker-memory-banner','請記住牌面與位置');positionPlayerRect(notice,config.confirmRect);body.append(notice);
+  }else if(elapsedMs<selectionEnd){
+    const selected=panel.selected?.length ?? 0,needed=config.selectedCardsRequired,ready=selected===needed;
+    const confirm=el('div','ready-button confirm-button poker-confirm');
+    confirm.dataset.ready=String(ready);confirm.setAttribute('role','button');
+    confirm.setAttribute('aria-disabled',String(!ready || panel.locked));
+    confirm.append(el('strong','',panel.locked?'已確認':'確認'),el('span','poker-confirm-count',selected+'/'+needed));
+    positionPlayerRect(confirm,config.confirmRect);body.append(confirm);
   }
 }
 
@@ -795,6 +789,12 @@ function renderZoneResult(header, body, panel, data) {
   const question = data.currentRound?.question;
   const answer = data.results?.[0]?.answer;
   const config = data.gameRules?.games?.[gameId] ?? {};
+  if(gameId==='memory_poker'){
+    header.append(playerIdentity(panel.zoneId,'portrait','zone-result-identity'),el('div','zone-result-heading','本輪牌型'),el('div','zone-result-detail','本輪獲得 '+(resultRow?.score ?? 0)+' 分'));
+    body.classList.add('poker-hand-result');
+    if(resultRow?.pokerHand)body.append(pokerHandStrip(resultRow.pokerHand));
+    body.append(el('div','round-completion-label',resultRow?.pokerHand?.name ?? '未選滿牌，沒有牌型'));return;
+  }
   const personalAnswer = answer && (gameId === 'cube_count' || gameId === 'solid_puzzle' ||
     (gameId === 'map_view' && question?.kind === 'maze_locate' && question.layout && config.mazeMapRect));
   if (personalAnswer) {
@@ -839,7 +839,7 @@ function sequencePhase(round, config) {
 
 function renderFloor(data) {
   floor.replaceChildren();
-  floor.classList.toggle('shared-floor-controls-active', data.phase === 'tutorial');
+  floor.classList.toggle('shared-floor-controls-active', ['tutorial','lobby','game_preview'].includes(data.phase));
   if (data.phase === 'idle') {
     const logo = el('img', 'idle-logo');
     logo.src = '/icons/logo-704.png';
@@ -848,46 +848,24 @@ function renderFloor(data) {
     floor.append(logo);
     return;
   }
-  if (data.phase === 'lobby') {
-    const joined = data.layout?.participantCount ?? 0;
-    const box = el('div', 'shared-floor-screen shared-lobby-floor');
-    box.append(el('div', 'lobby-player-count', `已選擇 ${joined} 位玩家`));
-    if (joined > 0) {
-      const markers = el('div', 'lobby-player-circles');
-      markers.setAttribute('aria-label', `已選擇 ${joined} 位玩家`);
-      for (const id of data.participantIds ?? []) {
-        const card = playerIdentity(id, 'portrait', 'lobby-player-card');
-        const elapsed = performance.now() - (playerArrivalTimes.get(id) ?? -Infinity);
-        if (elapsed < 900) {
-          card.classList.add('player-just-joined');
-          card.style.animationDelay = `${-elapsed}ms`;
-        }
-        markers.append(card);
-      }
-      box.append(markers);
+  if (data.phase === 'lobby' || data.phase === 'game_preview') {
+    const ids=data.participantIds ?? [], preview=data.phase==='game_preview', spinning=data.randomSelection?.spinning;
+    const scene=el('div','roster-orbit-scene');
+    const rotor=el('div','roster-orbit');
+    ids.forEach((id,i)=>{
+      const spoke=el('div','roster-spoke');spoke.style.setProperty('--angle',(i*360/ids.length)+'deg');
+      const marker=el('div','roster-marker');marker.append(playerIdentity(id,'portrait','orbit-identity'));spoke.append(marker);rotor.append(spoke);
+    });
+    scene.append(rotor);
+    if(preview && !spinning){
+      const confirm=el('div','orbit-confirm');confirm.setAttribute('role','button');
+      confirm.style.width=confirm.style.height=FLOOR_CONFIRM_DIAMETER+'px';
+      confirm.append(el('span','',gameNames[data.selectedGame] ?? ''),el('strong','','確定'),el('small','','進入教學'));
+      scene.append(confirm);
+    } else {
+      scene.append(el('div','orbit-caption',spinning?'隨機抽選中':ids.length?ids.length+' 位玩家':'長按東小牆加入玩家'));
     }
-    box.append(el('div', `floor-subtitle${joined ? '' : ' lobby-player-warning'}`, joined
-      ? '請共同選擇牆面上的一款遊戲'
-      : '請先觸碰東小牆「新增玩家」，再選擇遊戲'));
-    if (joined > 0 && joined < (data.gameRules.common.maxAnswerZones ?? 8)) {
-      box.append(el('div', 'lobby-join-hint', '增加夥伴：觸碰東小牆「新增玩家」'));
-    }
-    floor.append(box);
-    return;
-  }
-  if (data.phase === 'game_preview' && data.selectedGame) {
-    if (data.randomSelection?.spinning) {
-      showTitle('隨機抽選中', '看看光暈最後停在哪一款遊戲！', floor);
-      return;
-    }
-    const guide = getGameTutorial(data.selectedGame, data.gameRules?.games?.[data.selectedGame] ?? {});
-    const box = el('div', 'shared-floor-screen shared-preview-floor');
-    box.append(el('div', 'floor-title', `${gameNames[data.selectedGame] ?? '小遊戲'}・遊戲介紹`));
-    box.append(el('div', 'shared-floor-description', `${guide.goal}　${guide.schedule}`));
-    box.append(el('div', 'shared-floor-notice', '請在牆面所選遊戲上，觸碰圓形「確定」或「取消」按鈕。'));
-    if (data.notice) box.append(el('div', 'shared-floor-notice staff-preview-notice', data.notice));
-    floor.append(box);
-    return;
+    floor.append(scene);return;
   }
   if (data.phase === 'tutorial' && data.selectedGame) {
     const box = el('div', 'shared-floor-screen shared-tutorial-floor');
@@ -910,6 +888,7 @@ function renderFloor(data) {
   }
   if (data.phase === 'countdown') return renderCountdown(data, floor);
   if (data.phase === 'final_results') return renderFinalThanks(data);
+  if(data.phase==='round_results' && data.results?.[0]?.gameId==='memory_poker')return renderPokerStandings(data);
   if (['playing', 'round_results'].includes(data.phase)) return renderFloorPlayerScores(data);
   if (!['player-panels', 'player-only'].includes(data.layout?.questionDisplayMode)) {
     renderQuestionDisplay(data, floor);
@@ -1273,14 +1252,9 @@ function renderPuzzleFloor(q = {}, answer = null) {
   wrap.append(el('div', 'puzzle-legend', remaining ? '綠色：現有物件・補回完整外框・零件可旋轉' : '黃色：缺口投影・舊場次題目・零件可旋轉'));
   return wrap;
 }
-function renderPokerFloor(round) {
-  const gameConfig = state?.gameRules?.games?.memory_poker ?? { communityCards: 3, selectedCardsRequired: 2 };
-  const wrap = el('div', 'floor-stack poker-public-display'); wrap.append(el('div', 'floor-title', `${gameConfig.communityCards} 張公共牌＋${gameConfig.selectedCardsRequired} 張自選牌，${gameConfig.communityCards + gameConfig.selectedCardsRequired === 5 ? "組成 5 張比牌型" : "取最佳 5 張"}`));
-  const cards = round.question?.community;
-  if (cards?.length) {
-    const row = el('div', 'card-row');
+function pokerCardImage(label) {
     const suitNames = { '♠': '黑桃', '♥': '紅心', '♦': '方塊', '♣': '梅花' };
-    for (const label of cards) {
+
       const suit = label.match(/[♠♥♦♣]/)?.[0] ?? '';
       const rank = label.replace(/[♠♥♦♣]/g, '');
       const card = el('div', `public-card${/[♦♥]/.test(suit) ? ' red' : ''}`);
@@ -1295,8 +1269,33 @@ function renderPokerFloor(round) {
         node.setAttribute('text-anchor', 'middle'); node.setAttribute('class', className); node.textContent = text;
         svg.append(node);
       }
-      card.append(svg); row.append(card);
-    }
+
+  card.append(svg);return card;
+}
+function pokerHandStrip(hand) {
+  const strip=el('div','poker-hand-strip');
+  for (const {label,highlight} of displayHand(hand)) {
+    const card=pokerCardImage(label);card.classList.add('hand-card');card.classList.toggle('hand-gold',highlight);strip.append(card);
+  }
+  return strip;
+}
+function renderPokerStandings(data) {
+  const board=el('div','poker-standings');board.append(el('h2','','本輪牌型排名'));
+  const rows=[...(data.results[0].rows)].sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity));
+  for(const row of rows) {
+    const item=el('div','poker-standing');item.dataset.player=row.zoneId;
+    item.append(el('strong','poker-place',row.rank?'第 '+row.rank+' 名':'—'),playerIdentity(row.zoneId,'icon'),pokerHandStrip(row.pokerHand),el('strong','poker-type',row.pokerHand?.name??'未選滿'));
+    board.append(item);
+  }
+  floor.append(board);
+}
+function renderPokerFloor(round) {
+  const gameConfig = state?.gameRules?.games?.memory_poker ?? { communityCards: 3, selectedCardsRequired: 2 };
+  const wrap = el('div', 'floor-stack poker-public-display'); wrap.append(el('div', 'floor-title', `${gameConfig.communityCards} 張公共牌＋${gameConfig.selectedCardsRequired} 張自選牌，${gameConfig.communityCards + gameConfig.selectedCardsRequired === 5 ? "組成 5 張比牌型" : "取最佳 5 張"}`));
+  const cards = round.question?.community;
+  if (cards?.length) {
+    const row = el('div', 'card-row');
+    for (const label of cards) row.append(pokerCardImage(label));
     wrap.append(row);
   } else wrap.append(el('div', 'floor-subtitle', '公共牌即將公開'));
   return wrap;
@@ -1538,7 +1537,7 @@ function renderExitControl(data) {
     const button = el('div', 'shared-exit-button shared-join-button');
     button.setAttribute('role', 'button');
     button.setAttribute('aria-disabled', String(full));
-    button.append(el('span', 'join-plus', full ? '✓' : '＋'), el('span', '', full ? '玩家已滿' : '新增玩家'));
+    button.append(el('span', 'join-plus', full ? '✓' : '＋'), el('span', '', full ? '玩家已滿' : '長按 2 秒新增玩家'));
     const rect = EXIT_BUTTONS.request;
     button.style.cssText = `left:${rect.x * 100}%;top:${rect.y * 100}%;width:${rect.width * 100}%;height:${rect.height * 100}%`;
     node.append(button, el('div', 'join-player-count', `${count} / ${maximum} 位玩家`));
@@ -1606,7 +1605,7 @@ function renderFinalWall(wall, rankings) {
   const size=640*wall.cardScale;
   for (const [i,row] of wall.rows.entries()) {
     const card = renderFinalPlayerWall({ id: row.zoneId, rotationDegrees: 0, rect: { x: 0, y: 0, width: 640, height: 640 } }, row, rankings);
-    const line=Math.floor(i/wall.columns), count=Math.min(wall.columns,wall.rows.length-line*wall.columns);
+    const line=Math.floor(i/wall.columns), count=wall.name==="left" && wall.gridRows===1 ? wall.columns : Math.min(wall.columns,wall.rows.length-line*wall.columns);
     card.style.cssText=`position:absolute;width:${size}px;height:${size}px;left:${(wall.width-count*size)/2+(i%wall.columns)*size}px;top:${(wall.height-wall.gridRows*size)/2+line*size}px`;
     card.dataset.rotation = String(wall.rotationDegrees);
     const body = card.querySelector('.final-player-content');
@@ -1704,6 +1703,7 @@ function renderNow(data) {
 }
 
 function updateVolatileStageText(data) {
+  document.querySelector('.shared-join-button')?.style.setProperty('--join-fill',((data.joinHoldFraction??0)*100)+'%');
   if (data.phase === 'playing' && data.currentRound) {
     const round = data.currentRound;
     const config = data.gameRules?.games?.[round.gameId] ?? {};

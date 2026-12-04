@@ -1896,8 +1896,8 @@ function exitTouchEvent(id, phase, action, u = 0.5) {
     px: [r.y + (rotated ? 1 - v : v) * r.height, 3328 - (r.x + (rotated ? 1 - u : u) * r.width)] };
 }
 
-test('east small wall adds one scientist per touch or mouse click and stops at eight players', () => {
-  const engine = new GameEngine({ rules, zones, onSave() {} });
+test('east small wall requires a continuous two-second hold, adds once and stops at eight', () => {
+  let now=1000;const engine = new GameEngine({ rules, zones, clock:()=>now, onSave() {} });
   engine.setInputStatus(true, 'test');
   engine.startSession();
   const press = exitTouchEvent(901, 'down', 'request');
@@ -1905,17 +1905,28 @@ test('east small wall adds one scientist per touch or mouse click and stops at e
   engine.coordinateAction(EXIT_CONTROL_ZONE, .5, .1);
   assert.equal(engine.state.participantIds.length, 4, 'portrait is not the add button');
   engine.handleTouchFrame(touchFrame([press], [901]));
-  engine.handleTouchFrame(touchFrame([{ ...press, phase: 'move' }], [901]));
+  now+=500;engine.handleTouchFrame(touchFrame([{...press,phase:'up'}],[]));
+  assert.equal(engine.state.participantIds.length,4,'quick tap does not join');
+  engine.handleTouchFrame(touchFrame([press],[901]));
+  now+=1000;engine.handleTouchFrame(touchFrame([{...press,phase:'move',px:[0,0]}],[901]));
+  now+=1500;engine.handleTouchFrame(touchFrame([{...press,phase:'up'}],[]));
+  assert.equal(engine.state.participantIds.length,4,'sliding away cancels the hold');
+  engine.handleTouchFrame(touchFrame([press],[901]));
+  now+=1999;engine.tick();assert.equal(engine.state.participantIds.length,4);
+  now+=1+engine.touchReleaseTimeoutMs;engine.tick();
+  now+=2500;engine.tick();
+  assert.equal(engine.state.participantIds.length,5,'one addition even before release');
   engine.handleTouchFrame(touchFrame([{ ...press, phase: 'up' }], []));
   assert.equal(engine.state.participants.P5.name, '高斯');
   assert.equal(engine.state.participantIds.length, 5, 'holding and releasing does not add twice');
   const touches = [902, 903].map(id => exitTouchEvent(id, 'down', 'request'));
   engine.handleTouchFrame(touchFrame(touches, [902, 903]));
+  now+=2300+engine.touchReleaseTimeoutMs;engine.tick();
   engine.handleTouchFrame(touchFrame(touches.map(touch => ({ ...touch, phase: 'up' })), []));
   assert.equal(engine.state.participantIds.length, 6, 'multiple fingers on the same button add one player');
   for (let i = 0; i < 3; i++) {
-    for (const phase of ['down', 'up']) handleMouseInput(engine,
-      { ...exitTouchEvent(1, phase, 'request'), phaseRevision: engine.phaseRevision }, 'roster-test');
+    for (const phase of ['down','up']) {if (phase==='up') now+=2000;handleMouseInput(engine,
+      { ...exitTouchEvent(1, phase, 'request'), phaseRevision: engine.phaseRevision }, 'roster-test');}
   }
   assert.deepEqual(Object.values(engine.state.participants).map(player => player.name), SCIENTISTS.map(scientist => scientist.name));
   assert.equal(engine.state.phase, 'lobby');

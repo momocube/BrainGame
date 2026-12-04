@@ -1,3 +1,4 @@
+import { FLOOR_CONFIRM_DIAMETER } from '../public/field-controls.mjs';
 import { generateObjectQuestion, objectProjectionSignature } from '../public/object-views.mjs';
 import { GameAudio } from './game-audio.mjs';
 import { variedPokerDeal } from './poker-deal.mjs';
@@ -11,7 +12,7 @@ import { loadMazeBank, parseMazeCell, readableMazeProfile, visibleMazePicture } 
 import { allViews, carveMaze, cellLabel } from '../public/maze-locate/maze-map.mjs';
 import { cubeColumnsAreReadable } from './cube-visibility.mjs';
 import { validateGameRules } from './game-rules.mjs';
-import { EXIT_CONTROL_ZONE, canPlayerExit, exitActionAt } from '../public/exit-control.mjs';
+import { EXIT_CONTROL_ZONE, EXIT_BUTTONS, canPlayerExit, exitActionAt } from '../public/exit-control.mjs';
 import { tutorialHoldTarget } from '../public/tutorial-control.mjs';
 import { OPENING_DURATION_MS, LOBBY_ARRIVAL_MS } from '../public/session-opening.mjs';
 import {
@@ -1139,6 +1140,8 @@ export class GameEngine {
     state.sharedExitControl = structuredClone(this.zoneConfig.sharedExitControl ?? null);
     const tutorialContacts = this.state.phase === 'tutorial' && !this.state.exitConfirmation ? [...this.contacts.values()].filter((contact) =>
       !contact.cancelled && contact.phaseRevision === this.phaseRevision && contact.holdTarget?.kind === 'complete-tutorial') : [];
+    const joinContacts=[...this.contacts.values()].filter(c=>state.phase==='lobby' && !c.cancelled && c.holdTarget?.kind==='join-player' && c.phaseRevision===this.phaseRevision);
+    state.joinHoldFraction=Math.min(1,Math.max(0,...joinContacts.map(c=>this.clock()-c.started))/(1000*(this.rules.common.joinHoldSeconds??2)));
     state.tutorialHold = {
       active: tutorialContacts.length > 0,
       heldMs: Math.max(0, ...tutorialContacts.map((contact) => this.clock() - contact.started)),
@@ -1740,7 +1743,7 @@ export class GameEngine {
     if (zoneId === EXIT_CONTROL_ZONE) {
       if (phase === 'lobby') {
         const maximum = Math.min(this.knownPlayerIds.size, this.rules.common.maxAnswerZones ?? 8);
-        if (this.state.participantIds.length < maximum && exitActionAt(u, v, false) === 'request') {
+        if (heldMs >= (this.rules.common.joinHoldSeconds ?? 2)*1000 && this.state.participantIds.length < maximum && exitActionAt(u, v, false) === 'request') {
           const nextId = `P${this.state.participantIds.length + 1}`;
           this.join(nextId);
           this.recordPlayerInput(nextId, { type: 'join' }, { phase: 'lobby' });
@@ -1762,6 +1765,7 @@ export class GameEngine {
     }
     if (this.state.exitConfirmation) return;
     if (zoneId === 'FLOOR') {
+      if (phase === 'game_preview' && this.gamePreviewActionAt('FLOOR',u,v)==='confirm') { this.confirmGameSelection(); return; }
       if (phase === 'tutorial' &&
           this.pointInsideHoldTarget(tutorialHoldTarget(this.layout.floorRect.rect), { u, v }) &&
           heldMs >= this.rules.common.readyHoldSeconds * 1000) {
@@ -1820,7 +1824,7 @@ export class GameEngine {
       const columns = layout.numericKeypadColumns, rows = layout.numericKeypadRows;
       const col = Math.floor((x - rect.x) / rect.width * columns);
       const row = Math.floor((y - rect.y) / rect.height * rows);
-      const key = layout.numericKeypadKeys[row * columns + col];
+      const key = (gameId === 'cube_count' && gameConfig.numericKeypadKeys || layout.numericKeypadKeys)[row * columns + col];
       // A separately positioned confirm control leaves its old keypad slot inert.
       if (key && key !== 'spacer' && !(key === 'confirm' && confirmRect)) this.act(zoneId, { key }, eventElapsedMs);
       return;
@@ -1828,7 +1832,7 @@ export class GameEngine {
     if (gameId === 'slitherlink') {
       const config = this.rules.games.slitherlink;
       if(config.modeRect && inside(config.modeRect)){
-        this.act(zoneId,{type:'set_edge_mode',mode:x<config.modeRect.x+config.modeRect.width/2?'line':'cross'},eventElapsedMs); return;
+        this.act(zoneId,{type:'set_edge_mode',mode:player.mode==='cross'?'line':'cross'},eventElapsedMs); return;
       }
       if(config.clearRect && inside(config.clearRect)){this.act(zoneId,{type:'clear_edges'},eventElapsedMs);return;}
       const undo = config.undoRect;
@@ -1901,11 +1905,24 @@ export class GameEngine {
   }
 
   touchHoldTarget(zoneId, position) {
+    if (this.state.phase === 'lobby' && zoneId === EXIT_CONTROL_ZONE && exitActionAt(position.u,position.v,false)==='request') {
+      return {phase:'lobby',kind:'join-player',rect:EXIT_BUTTONS.request};
+    }
     const rect = tutorialHoldTarget(this.layout.floorRect.rect);
     if (this.state.phase === 'tutorial' && zoneId === 'FLOOR' && this.pointInsideHoldTarget(rect, position)) {
       return { phase: 'tutorial', kind: 'complete-tutorial', rect };
     }
     return null;
+  }
+
+  completeHeldJoin(now) {
+    if (this.state.phase !== 'lobby') return;
+    const contacts = [...this.contacts.values()].filter(c => c.holdTarget?.kind === 'join-player' && !c.cancelled && c.phaseRevision === this.phaseRevision);
+    const required = (this.rules.common.joinHoldSeconds ?? 2)*1000;
+    const ready = contacts.find(c => now-c.started >= required + (c.releaseDelayMs ?? 0));
+    if (!ready) return;
+    for (const c of contacts) c.cancelled=true; // One addition per press, including simultaneous touches.
+    this.coordinateAction(ready.zoneId, ready.u, ready.v, required);
   }
 
   completeHeldTutorial(now = this.clock()) {
@@ -1984,6 +2001,7 @@ export class GameEngine {
     for (const [id, contact] of this.contacts) {
       if ((contact.source ?? 'touch') === source && !alive.has(id)) this.contacts.delete(id);
     }
+    this.completeHeldJoin(receivedAt);
     if (this.completeHeldTutorial(receivedAt)) return;
     if (this.state.phase === 'tutorial') this.changed();
     this.batchDepth++;
@@ -2095,7 +2113,7 @@ export class GameEngine {
     }
     if (this.state.exitConfirmation) return null;
     const floor = this.layout.floorRect;
-    if (this.state.phase === 'tutorial' && floor && faceIndex === floor.face &&
+    if (['game_preview','tutorial'].includes(this.state.phase) && floor && faceIndex === floor.face &&
         cadX >= floor.rect.x && cadY >= floor.rect.y &&
         cadX < floor.rect.x + floor.rect.width && cadY < floor.rect.y + floor.rect.height) {
       return {
@@ -2149,6 +2167,10 @@ export class GameEngine {
 
   gamePreviewActionAt(zoneId, u, v) {
     if (this.state.randomSelection?.spinning) return null;
+    if (zoneId === 'FLOOR' && this.layout.floorRect) {
+      const {width,height}=this.layout.floorRect.rect;
+      return Math.hypot((u-.5)*width,(v-.5)*height)<=FLOOR_CONFIRM_DIAMETER/2 ? 'confirm' : null;
+    }
     const slot = this.menuSlots().find((item) => item.zoneId === zoneId);
     if (!slot?.optionIds.includes(this.state.selectedGame)) return null;
     const buttons = [
@@ -2192,6 +2214,7 @@ export class GameEngine {
       } else this.changed();
       return;
     }
+    if (this.state.phase === 'lobby' && this.contacts.size) {this.completeHeldJoin(tickAt);this.changed();}
     if (this.state.phase === 'lobby' && this.state.lobbyArrivalElapsedMs != null && this.state.lobbyArrivalElapsedMs < LOBBY_ARRIVAL_MS) {
       this.state.lobbyArrivalElapsedMs = Math.min(LOBBY_ARRIVAL_MS, this.state.lobbyArrivalElapsedMs + d);
       this.changed();

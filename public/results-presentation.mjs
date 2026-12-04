@@ -16,8 +16,13 @@ export function cumulativeStandings(data) {
 export function finalResultWalls(rankings, walls) {
   const sorted = [...rankings].sort((a, b) => a.rank - b.rank || a.zoneId.localeCompare(b.zoneId));
   const groups = {left:[],top:[],bottom:[]};
-  let side=0;
-  for(const row of sorted) groups[row.rank===1?'left':side++%2?'bottom':'top'].push(row);
+  const champions=sorted.filter(r=>r.rank===1);
+  const thirds=sorted.filter(r=>r.rank===3);
+  const podium=sorted.filter(r=>r.rank===2 || (r.rank===3 && thirds.length===1));
+  const leftWing=podium.filter((_,i)=>i%2===0), rightWing=podium.filter((_,i)=>i%2!==0);
+  groups.left=[...leftWing.reverse(),...champions,...rightWing];
+  const podiumSet=new Set(groups.left);
+  sorted.filter(r=>!podiumSet.has(r)).forEach((r,i)=>groups[i%2?'bottom':'top'].push(r));
   const layout=walls.flatMap(wall=>{
     const name=({0:'left',90:'top',270:'bottom'})[wall.rotationDegrees], rows=groups[name];
     if(!rows?.length) return [];
@@ -27,6 +32,11 @@ export function finalResultWalls(rankings, walls) {
     for(let n=1;n<=rows.length;n++){
       const size=Math.min(640,width/n,height/Math.ceil(rows.length/n));
       if(size>best){best=size;columns=n;}
+    }
+    if(name==='left' && podium.length){
+      // Reserve an empty flank when needed so the champion group stays physically centered.
+      columns=champions.length+2*Math.max(leftWing.length,rightWing.length);
+      return [{...wall,name,rows,width,height,columns,gridRows:1,cardScale:Math.min(640,width/columns,height)/640}];
     }
     return [{...wall,name,rows,width,height,columns,gridRows:Math.ceil(rows.length/columns),cardScale:best/640}];
   });

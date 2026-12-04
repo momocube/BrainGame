@@ -24,7 +24,14 @@ for(const game of ['cube_count','solid_puzzle','map_view']){
   engine.tick(engine.state.currentRound.limitMs);
   field.results[game]=snap(engine);
 }
-const interactive=Object.fromEntries(['cube_count','map_view'].map(game=>[game,start(game,4)]));
+const interactive=Object.fromEntries(['cube_count','solid_puzzle','map_view'].map(game=>[game,start(game,4)]));
+const menu=new GameEngine({rules,zones,seedFactory:()=>704});
+menu.startSession({initialPlayerCount:8});field.lobby=snap(menu);menu.selectGame('cube_count');field.preview=snap(menu);
+interactive.menu=menu;interactive.slither=start('slitherlink',8);interactive.selection=start('memory_poker',4);interactive.selection.tick(20000);
+const round2=start('cube_count',4);round2.finishRound('deadline');round2.tick(5000);field.countdown=snap(round2);
+const players=start('memory_poker',8);players.tick(20000);
+for(let i=0;i<7;i++)for(const index of [i,i+6])players.act('P'+(i+1),{type:'toggle_card',index});
+players.tick(13000);field.rankedPoker=snap(players);
 const probe=async function(){
   if(window.parent!==window){window.previewField=renderNow;return;}
   try{
@@ -120,6 +127,14 @@ const probe=async function(){
     const before=field.cube_count.playerViews;
     const rotated=await point('cube_count',byZone('P1','.rotate-left'));
     check(rotated.playerViews.P1.camera.azimuthDegrees===(before.P1.camera.azimuthDegrees+270)%360 && rotated.playerViews.P2.camera.azimuthDegrees===before.P2.camera.azimuthDegrees,'rendered left control rotates only the intended player');
+    renderNow(field.solid_puzzle);
+    for(const tile of document.querySelectorAll('[data-zone-id="P1"] .choice-tile')){
+      const selected=await point('solid_puzzle',tile);
+      check(selected.playerViews.P1.selection===tile.querySelector('strong').textContent,'displayed puzzle tile '+tile.querySelector('strong').textContent+' selects the matching piece');
+    }
+    const expectedPiece=field.results.solid_puzzle.results[0].answer.correctId;
+    await point('solid_puzzle',[...document.querySelectorAll('[data-zone-id="P1"] .choice-tile')].find(t=>t.querySelector('strong').textContent===expectedPiece));
+    check((await point('solid_puzzle',byZone('P1','.puzzle-confirm'))).playerViews.P1.done,'pressing puzzle cross center submits the selected piece');
     renderNow(field.map_view);
     const correct=field.results.map_view.results[0].answer.correct;
     await point('map_view',byZone('P1','.maze-select-cell[aria-label^="'+correct.cell+'，"]'));
@@ -127,6 +142,42 @@ const probe=async function(){
     await point('map_view',document.querySelectorAll('[data-zone-id="P1"] .maze-heading-button')[headingIndex]);
     const answered=await point('map_view',byZone('P1','.maze-locate-confirm'));
     check(answered.playerViews.P1.done===true && !answered.playerViews.P2.done,'rendered maze cell, heading and confirm reach the engine for player one');
+    renderNow(field.lobby);
+    check(document.querySelectorAll('.roster-marker').length===8 && getComputedStyle(document.querySelector('.roster-orbit')).animationName!=='none' && !document.querySelector('.lobby-join-hint,.lobby-player-circles'),'eight avatars orbit without the old two lines');
+    renderNow(field.preview);
+    const accepted=await point('menu',document.querySelector('.orbit-confirm'));check(accepted.phase==='tutorial','pressing the floor circle center confirms the selected game');
+    renderNow(field.countdown);const number=byZone('P1','.personal-countdown .game-countdown');
+    const context=document.createElement('canvas').getContext('2d'),style=getComputedStyle(number);
+    context.font=style.fontWeight+' '+style.fontSize+' '+style.fontFamily;
+    const metrics=context.measureText(number.textContent),ink=metrics.actualBoundingBoxAscent+metrics.actualBoundingBoxDescent;
+    check(ink>=640*.69 && ink<=640*.81 && ink<=number.parentElement.clientHeight,'countdown digit ink fills about three quarters of the personal wall');
+    renderNow(field.stages[0]);
+    for(const step of [0,1,2]){
+      const btn=byZone('P1','.poker-confirm');
+      check(btn.textContent.endsWith(step+'/2') && btn.dataset.ready===String(step===2) && !byZone('P1','.selection-count'),'count and enabled state match '+step+' selected cards');
+      if(step<2)renderNow(await point('selection',document.querySelectorAll('[data-zone-id="P1"] .poker-grid > div')[step]));
+    }
+    check((await point('selection',byZone('P1','.poker-confirm'))).playerViews.P1.locked,'raised ready button locks the chosen two cards');
+    renderNow(field.rankedPoker);
+    const rows=field.rankedPoker.results[0].rows.slice().sort((a,b)=>(a.rank??99)-(b.rank??99));
+    check([...document.querySelectorAll('.poker-standing')].every((r,i)=>r.dataset.player===rows[i].zoneId && r.querySelector('.poker-type').textContent===(rows[i].pokerHand?.name??'未選滿')) && document.querySelectorAll('.poker-standing').length===8,'eight floor hands in settled rank order, incomplete last');
+    check(rows.filter(r=>r.pokerHand).every(r=>byZone(r.zoneId,'.poker-hand-strip').querySelectorAll('svg').length===5 && byZone(r.zoneId,'.poker-hand-strip').innerHTML===document.querySelector('[data-player="'+r.zoneId+'"] .poker-hand-strip').innerHTML),'every completed player sees the same five card pictures and outlines on wall and floor');
+    renderNow(data[4]);const first=document.querySelector('.final-results-wall [data-rank="1"].final-player-zone'),wall=first.closest('.final-results-wall');
+    const c=first.getBoundingClientRect(),w=wall.getBoundingClientRect();
+    check(wall.querySelectorAll('.final-player-zone').length===3 && Math.abs((c.top+c.bottom)-(w.top+w.bottom))<1 && Math.abs((c.left+c.right)-(w.left+w.right))<1,'actual champion card centered between runner-up and third');
+    renderNow(data[3]);
+    for(const expected of ['cross','line']){
+      const toggled=await point('slither',byZone('P1','.slither-mode'));renderNow(toggled);
+      check(byZone('P1','.slither-mode').dataset.mode===expected && byZone('P2','.slither-mode').dataset.mode==='line','one mode button switches to '+expected+' independently');
+    }
+    renderNow(field.cube_count);
+    for(const action of ['backspace','clear']){
+      const keys=field.cube_count.gameRules.games.cube_count.numericKeypadKeys;
+      const rendered=[...document.querySelectorAll('[data-zone-id="P1"] .number-pad .key')];
+      for(const digit of ['1','2'])await point('cube_count',rendered[keys.indexOf(digit)]);
+      const next=await point('cube_count',rendered[keys.indexOf(action)]);
+      check(next.playerViews.P1.entry===(action==='backspace'?'1':''),'raised keypad '+action+' works from the rendered position');
+    }
     const frame=document.createElement('iframe');frame.width='375';frame.height='812';frame.style.border='0';frame.src='/stage.html';
     await new Promise(resolve=>{frame.onload=resolve;document.body.append(frame);});
     const mobile=frame.contentWindow;mobile.previewField(field.solid_puzzle);

@@ -1,5 +1,5 @@
 const volatileStageFields = new Set([
-  'updatedAt', 'sessionElapsedMs', 'remainingSessionMs', 'countdownMs', 'audio', 'audioSettings',
+  'joinHoldFraction', 'updatedAt', 'sessionElapsedMs', 'remainingSessionMs', 'countdownMs', 'audio', 'audioSettings',
   'elapsedMs', 'resultRemainingMs', 'lockRemainingMs', 'tutorialHold', 'openingElapsedMs', 'lobbyArrivalElapsedMs'
 ]);
 

@@ -145,3 +145,41 @@
 .slither-mode-option:last-child[aria-pressed=true]{background:#ffce66;border-color:#ffe3a3}
 .slither-clear{position:absolute;border-color:#e8ac71;color:#ffe2bc}
 .final-results-wall .final-player-award{font-size:72px}
+
+/* v32: the roster rotates around the same physical center used for touch input. */
+.roster-orbit-scene,.roster-orbit {position:absolute;inset:0;display:grid;place-items:center}
+.roster-orbit{animation:roster-turn 55s linear infinite;pointer-events:none}
+.roster-spoke{position:absolute;left:50%;top:50%;width:0;height:0;transform:rotate(var(--angle)) translateY(-484px)}
+.roster-marker{position:absolute;width:240px;height:218px;left:-120px;top:-109px;display:grid;place-items:center;transform:rotate(calc(-1 * var(--angle)))}
+.orbit-identity{animation:roster-turn 55s linear infinite reverse;gap:4px}
+.orbit-identity .scientist-avatar{width:148px;height:148px}
+.orbit-identity .scientist-name{font-size:38px;line-height:1.15}
+@keyframes roster-turn{from{rotate:0deg}to{rotate:360deg}}
+@media(prefers-reduced-motion:reduce){.roster-orbit,.orbit-identity{animation:none}}
+.orbit-confirm,.orbit-caption{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;align-content:center;justify-items:center;text-align:center}
+.orbit-confirm{box-sizing:border-box;border-radius:50%;border:10px solid #94f4d6;background:#195e55;color:#fff;gap:12px;font-size:54px;font-weight:800}
+.orbit-confirm strong{font-size:126px;line-height:1.1}.orbit-confirm small{font-size:38px}.orbit-caption{color:#defaf2;font-size:64px;font-weight:800}
+.zone-body.personal-countdown{padding:0;overflow:hidden;display:grid;place-items:center}
+.zone-body.personal-countdown .floor-title.game-countdown{font:900 640px/.78 "Segoe UI",sans-serif;margin:0;padding:0;color:#ff7474;letter-spacing:0}
+.cube-player-body>.model-rotate-button,.solid-player-body>.model-rotate-button{padding:0;gap:0}
+.model-rotate-button .model-rotate-arrow{font-size:28px;line-height:29px}
+.model-rotate-button .model-rotate-label{font-size:14px;line-height:17px}
+.solid-player-body>.puzzle-confirm,.cube-player-body>.numeric-confirm{min-height:0;padding:0;gap:0;font-size:22px;line-height:1.1;display:grid;place-items:center}
+.poker-body>.poker-confirm{display:flex;align-items:center;justify-content:center;gap:25px;padding:0;min-height:0;font-size:34px}
+.poker-body>.poker-confirm[data-ready=false]{background:#414c55;color:#d4d9dd;border-color:#76818c}
+.poker-body>.poker-confirm[data-ready=true]{background:#167244;color:#fff;border-color:#84e3a7}
+.poker-confirm-count{font-size:28px;font-variant-numeric:tabular-nums}
+.slither-body>.slither-mode{display:flex;align-items:center;justify-content:center;gap:28px;box-sizing:border-box;border:3px solid #80cee9;border-radius:12px;background:#174b69;color:white;font-size:32px}
+.slither-mode[data-mode=cross]{background:#e2b44e;color:#211904;border-color:#ffe9a7}.slither-mode span{font-size:22px}
+.player-results-content>.poker-hand-result{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:30px;padding:12px;height:460px}
+.poker-hand-result .round-completion-label{font-size:54px;font-weight:900;color:#ffda72;text-align:center}
+.poker-hand-strip{display:flex;justify-content:center;align-items:center;gap:8px}
+.poker-hand-strip .hand-card{flex:none;box-sizing:border-box;width:108px;height:162px;max-width:none;border:5px solid #8996a0;background:#fffdf6;color:#142033;padding:0;border-radius:10px}
+.poker-hand-strip .hand-card.red{color:#ab1636}.poker-hand-strip .hand-card.hand-gold{border-color:#ffc400;box-shadow:0 0 0 2px #ba8500}
+.poker-standings{width:92%;height:96%;display:flex;flex-direction:column;align-items:stretch;justify-content:center;gap:10px;color:#f4fafb}
+.poker-standings h2{font-size:64px;line-height:1;margin:0 0 16px;text-align:center}
+.poker-standing{display:grid;grid-template-columns:190px 1fr 630px 260px;align-items:center;justify-items:center;min-height:0;height:132px;background:#132b3b;border-radius:16px}
+.poker-standing .scientist-avatar{width:80px;height:80px}.poker-standing .scientist-name,.poker-place,.poker-type{font-size:40px}
+.poker-standing .hand-card{width:76px;height:114px}.poker-standing .poker-hand-strip{gap:14px}
+
+.shared-join-button:after{content:'';position:absolute;bottom:0;left:0;height:12px;background:#86f6cd;width:var(--join-fill,0%);transition:width .12s linear}.slither-body[data-edge-mode=cross]{background-color:#322b20}.slither-body[data-edge-mode=line]{background-color:#142835}

@@ -16,14 +16,17 @@ test('final ranking walls center all champions and share one card size across bo
     const rows = Array.from({ length: count }, (_, i) => ({ zoneId: `P${count-i}`, rank: i+1 }));
     const result = finalResultWalls(rows, walls);
     assert.deepEqual(result.flatMap(w=>w.rows.map(r=>r.zoneId)).sort(), rows.map(r=>r.zoneId).sort());
-    assert.deepEqual(result.find(w=>w.name==='left').rows.map(r=>r.rank), [1]);
+    assert.deepEqual(result.find(w=>w.name==='left').rows.map(r=>r.rank), [2,1,3].filter(rank=>rank<=count));
     assert.equal(new Set(result.map(w=>w.cardScale)).size,1);
-    assert.deepEqual(result.filter(w=>w.name!=='left').flatMap(w=>w.rows.map(r=>r.rank)).sort((a,b)=>a-b),rows.slice(1).map(r=>r.rank));
+    assert.deepEqual(result.filter(w=>w.name!=='left').flatMap(w=>w.rows.map(r=>r.rank)).sort((a,b)=>a-b),rows.slice(3).map(r=>r.rank));
     for(const wall of result) {
       assert.ok(wall.cardScale*640 <= wall.width/wall.columns);
       assert.ok(wall.cardScale*640 <= wall.height/wall.gridRows);
     }
   }
+  const thirdTie=finalResultWalls([1,2,3,3,5].map((rank,i)=>({rank,zoneId:'P'+(i+1)})),walls);
+  assert.deepEqual(thirdTie.find(w=>w.name==='left').rows.map(r=>r.rank),[2,1]);
+  assert.equal(thirdTie.filter(w=>w.name!=='left').flatMap(w=>w.rows).filter(r=>r.rank===3).length,2);
   const allTied = Array.from({length:8},(_,i)=>({zoneId:`P${i+1}`,rank:1}));
   const tied = finalResultWalls(allTied,walls);
   assert.equal(tied.length,1);assert.equal(tied[0].name,'left');assert.equal(tied[0].rows.length,8);

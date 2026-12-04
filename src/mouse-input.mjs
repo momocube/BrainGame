@@ -21,7 +21,7 @@ export function handleMouseInput(engine, payload, clientId, onIdlePointer = () =
   const exitControl = engine.zoneConfig.sharedExitControl;
   const zones = ['lobby', 'game_preview'].includes(engine.state.phase) ? engine.menuZones : engine.zones;
   const face = exitControl && inside(exitControl.rect) ? exitControl.face
-    : engine.state.phase === 'tutorial' && floor && inside(floor.rect)
+    : ['game_preview','tutorial'].includes(engine.state.phase) && floor && inside(floor.rect)
     ? floor.face : zones.flatMap((zone) => zone.sources).find(inside)?.face;
   // An outside move/release cancels a held tutorial control.
   if (face == null) { cancel(); return; }

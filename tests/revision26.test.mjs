@@ -119,3 +119,20 @@ test('invalid poker category weights cannot reach the deal generator',()=>{
   const changed=structuredClone(rules);changed.games.memory_poker.dealCategoryWeights=weights;assert.throws(()=>validateGameRules(changed),/權重/);
  }
 });
+
+test('settled poker artwork orders printed ranks and highlights the requested cards for every category',async()=>{
+ const {displayHand}=await import('../public/field-controls.mjs');
+ const pairs=displayHand({name:'兩對',labels:['3♠','3♥','4♣','5♠','4♦']});
+ assert.deepEqual(pairs.map(c=>c.rank),[3,3,4,4,5]);assert.equal(pairs.filter(c=>c.highlight).length,5);
+ for(const [name,labels,expected] of [
+  ['高牌',['A♥','2♠','3♦','8♣','J♠'],[14]],
+  ['一對',['A♥','3♥','3♣','8♦','J♠'],[3,3]],
+  ['三條',['3♠','3♥','3♦','8♣','J♠'],[3,3,3]],
+  ['鐵支',['3♠','3♥','3♦','3♣','J♠'],[3,3,3,3]],
+  ['順子',['A♣','2♥','3♠','4♦','5♥'],[2,3,4,5,14]],
+  ['葫蘆',['3♠','3♥','3♦','8♣','8♠'],[3,3,3,8,8]],
+  ['同花',['A♠','2♠','3♠','8♠','J♠'],[2,3,8,11,14]],
+  ['同花順',['3♠','4♠','5♠','6♠','7♠'],[3,4,5,6,7]]
+ ])assert.deepEqual(displayHand({name,labels}).filter(c=>c.highlight).map(c=>c.rank),expected);
+ assert.deepEqual(displayHand(null),[]);
+});

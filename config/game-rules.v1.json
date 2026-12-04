@@ -1,5 +1,5 @@
 {
-  "rulesVersion": "1.0.24",
+  "rulesVersion": "1.0.25",
   "status": "prototype_in_progress",
   "updatedAt": "2026-12-04",
   "common": {
@@ -100,7 +100,8 @@
         "width": 160,
         "height": 176
       }
-    }
+    },
+    "joinHoldSeconds": 2
   },
   "games": {
     "minesweeper": {
@@ -218,37 +219,37 @@
         {
           "direction": "left",
           "rect": {
-            "x": 448,
-            "y": 128,
-            "width": 96,
-            "height": 64
+            "x": 445,
+            "y": 199,
+            "width": 62,
+            "height": 72
           }
         },
         {
           "direction": "right",
           "rect": {
-            "x": 544,
-            "y": 128,
-            "width": 96,
-            "height": 64
+            "x": 577,
+            "y": 199,
+            "width": 62,
+            "height": 72
           }
         },
         {
           "direction": "up",
           "rect": {
-            "x": 448,
-            "y": 192,
-            "width": 96,
-            "height": 64
+            "x": 511,
+            "y": 135,
+            "width": 62,
+            "height": 60
           }
         },
         {
           "direction": "down",
           "rect": {
-            "x": 544,
-            "y": 192,
-            "width": 96,
-            "height": 64
+            "x": 511,
+            "y": 275,
+            "width": 62,
+            "height": 60
           }
         }
       ],
@@ -265,10 +266,10 @@
         "height": 200
       },
       "numericConfirmRect": {
-        "x": 448,
-        "y": 264,
-        "width": 192,
-        "height": 80
+        "x": 511,
+        "y": 199,
+        "width": 62,
+        "height": 72
       },
       "endCondition": "n_minus_one_correct_or_deadline_single_player_requires_completion",
       "ranking": "correct_completion_time",
@@ -299,7 +300,25 @@
           "heightMax": 6
         }
       ],
-      "answerRevealSeconds": 5
+      "answerRevealSeconds": 5,
+      "numericKeypadKeys": [
+        "1",
+        "2",
+        "3",
+        "backspace",
+        "4",
+        "5",
+        "6",
+        "clear",
+        "7",
+        "8",
+        "9",
+        "spacer",
+        "spacer",
+        "0",
+        "spacer",
+        "spacer"
+      ]
     },
     "solid_puzzle": {
       "questionMode": "rotatable_notch",
@@ -316,10 +335,10 @@
       "choiceGridColumns": 3,
       "choiceGridRows": 2,
       "confirmRect": {
-        "x": 448,
-        "y": 272,
-        "width": 192,
-        "height": 104
+        "x": 511,
+        "y": 199,
+        "width": 62,
+        "height": 72
       },
       "modelRect": {
         "x": 0,
@@ -331,37 +350,37 @@
         {
           "direction": "left",
           "rect": {
-            "x": 448,
-            "y": 128,
-            "width": 96,
-            "height": 64
+            "x": 445,
+            "y": 199,
+            "width": 62,
+            "height": 72
           }
         },
         {
           "direction": "right",
           "rect": {
-            "x": 544,
-            "y": 128,
-            "width": 96,
-            "height": 64
+            "x": 577,
+            "y": 199,
+            "width": 62,
+            "height": 72
           }
         },
         {
           "direction": "up",
           "rect": {
-            "x": 448,
-            "y": 192,
-            "width": 96,
-            "height": 64
+            "x": 511,
+            "y": 135,
+            "width": 62,
+            "height": 60
           }
         },
         {
           "direction": "down",
           "rect": {
-            "x": 544,
-            "y": 192,
-            "width": 96,
-            "height": 64
+            "x": 511,
+            "y": 275,
+            "width": 62,
+            "height": 60
           }
         }
       ],
@@ -431,21 +450,21 @@
       "uniqueCardsAcrossMemoryAndCommunity": true,
       "cardGridRect": {
         "x": 0,
-        "y": 304,
+        "y": 208,
         "width": 640,
         "height": 336
       },
       "selectionInfoRect": {
         "x": 0,
-        "y": 128,
+        "y": 552,
         "width": 640,
-        "height": 88
+        "height": 64
       },
       "confirmRect": {
         "x": 0,
-        "y": 224,
+        "y": 128,
         "width": 640,
-        "height": 72
+        "height": 68
       },
       "sameCardMayBeSelectedByDifferentPlayers": true,
       "samePositionTwiceForOnePlayer": false,
@@ -649,8 +668,18 @@
         "height": 336
       },
       "tapCycle": "selected_mark_toggle",
-      "modeRect": { "x": 0, "y": 128, "width": 640, "height": 64 },
-      "clearRect": { "x": 0, "y": 328, "width": 128, "height": 112 },
+      "modeRect": {
+        "x": 0,
+        "y": 128,
+        "width": 640,
+        "height": 64
+      },
+      "clearRect": {
+        "x": 0,
+        "y": 328,
+        "width": 128,
+        "height": 112
+      },
       "completion": "lines_match_unique_solution",
       "sameBoardForAllPlayers": true,
       "crossMarksAffectCompletion": false,

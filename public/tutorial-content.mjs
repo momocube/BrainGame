@@ -24,7 +24,7 @@ const tutorials = {
     steps: [
       "每位玩家的答題牆會顯示同一個可旋轉的 3D 方塊模型。",
       "用模型上下左右的按鈕觀察，每按一次旋轉 90 度；每根柱子都是實心。",
-      `在牆面數字鍵盤輸入小方塊總數並確認；答錯清空輸入並鎖答 ${number(config, "wrongAnswerLockSeconds", 5)} 秒。`
+      `輸入小方塊總數，再按十字中央的確定；答錯清空輸入並鎖答 ${number(config, "wrongAnswerLockSeconds", 5)} 秒。`
     ],
     schedule: `每輪 ${number(config, "playSeconds", 60)} 秒・共 ${number(config, "rounds", 10)} 輪`
   }),
@@ -33,7 +33,7 @@ const tutorials = {
     steps: [
       "用題目模型上下左右的按鈕旋轉，每按一次旋轉 90 度。",
       "題目呈現現有物件；從六個 3D 零件中找出能補滿外框的形狀，可旋轉、不能鏡像或拆開。",
-      `點選 A–F 再確認；確認前可改選。答錯清除選取、鎖答 ${number(config, "wrongAnswerLockSeconds", 5)} 秒，選項保留。`
+      `點選 A–F 再按十字中央確定；確認前可改選。答錯清除選取、鎖答 ${number(config, "wrongAnswerLockSeconds", 5)} 秒，選項保留。`
     ],
     schedule: `每輪 ${number(config, "playSeconds", 30)} 秒・共 ${number(config, "rounds", 20)} 輪`
   }),
@@ -95,7 +95,7 @@ const tutorials = {
   slitherlink: (config) => ({
     goal: "在點與點之間畫線，連成一條不交叉、不分岔的封閉迴圈；格子裡的數字代表這一格四邊有幾條線。",
     steps: [
-      "格內數字代表四邊的線數。先選「畫線」或「打叉」再點邊；同一記號再點一次可擦除。",
+      "格內數字代表四邊的線數。按同一鍵切換藍色「畫線」或黃色「打叉」再點邊；同一記號再點一次可擦除。",
       "「全清」會清空自己的棋盤；按「上一步」可以還原。叉叉只是記號。",
       "連成一條不交叉、不分岔的封閉圈即完成；答錯不鎖答，可隨時修改。"
     ],

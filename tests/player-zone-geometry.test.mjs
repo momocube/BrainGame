@@ -124,9 +124,9 @@ test('ignored floor and decorative faces cannot become player input sources', ()
 test('4–8 player counts resolve to the approved CAVE profiles and ordered player IDs', () => {
   const expected = {
     4: ['對面長牆玩家 B', '左側玩家 A', '右側玩家 A', '入口側外側玩家'],
-    5: ['對面長牆玩家 A', '對面長牆玩家 C', '左側玩家 A', '右側玩家 A', '入口側外側玩家'],
-    6: ['對面長牆玩家 A', '對面長牆玩家 C', '左側玩家 A', '左側玩家 B', '右側玩家 A', '右側玩家 B'],
-    7: ['對面長牆玩家 A', '對面長牆玩家 C', '左側玩家 A', '左側玩家 B', '右側玩家 A', '右側玩家 B', '入口側外側玩家'],
+    5: ['長牆左位', '長牆右位', '左側玩家 A', '右側玩家 A', '入口側外側玩家'],
+    6: ['長牆左位', '長牆右位', '左側玩家 A', '左側玩家 B', '右側玩家 A', '右側玩家 B'],
+    7: ['長牆左位', '長牆右位', '左側玩家 A', '左側玩家 B', '右側玩家 A', '右側玩家 B', '入口側外側玩家'],
     8: layout.players.map((player) => player.name)
   };
   for (const count of [4, 5, 6, 7, 8]) {
@@ -195,16 +195,16 @@ test('independent random menu has a full wall and cannot overlap the entrance or
 });
 
 
-test('two players on physical left wall use outer slots while eight-player layout retains all three', () => {
+test('two players on physical left wall use symmetric inset slots while eight-player layout retains all three', () => {
   const originalP2=layout.players.find(p=>p.id==='P2');
   const originalP3=layout.players.find(p=>p.id==='P3');
   for(const count of [5,6,7]) {
     const resolved=resolvePlayerLayout(layout,count);
     const [p1,p2]=resolved.players;
     assert.equal(p2.id,'P2');
-    assert.deepEqual(p2.rect,originalP3.rect);
-    assert.deepEqual(p2.sources,originalP3.sources,'display and hit regions move together');
-    assert.equal(p2.rect.x-(p1.rect.x+p1.rect.width),640,'one player-width gap');
+    assert.equal(p2.rect.x,originalP3.rect.x-256);assert.equal(p1.rect.x,layout.players[0].rect.x+256);
+    for(const p of [p1,p2])assert.deepEqual(p.sources,[{face:0,...p.rect}],'display and hit regions move together');
+    assert.equal(p2.rect.x-(p1.rect.x+p1.rect.width),128,'balanced central gap');
     assert.equal(resolved.players.filter(p=>p.sources.some(s=>s.face===0)).length,2);
   }
   assert.deepEqual(resolvePlayerLayout(layout,8).players[1].rect,originalP2.rect);
