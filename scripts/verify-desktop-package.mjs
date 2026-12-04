@@ -39,7 +39,7 @@ for (const required of [
   'src/poker-deal.mjs', 'src/server.mjs', 'src/game-engine.mjs', 'src/cube-visibility.mjs', 'src/player-layouts.mjs', 'src/player-zone-geometry.mjs',
   'src/touch-protocol.mjs', 'src/desktop/main.mjs', 'src/desktop/display-layout.mjs', 'src/desktop/instance-handoff.mjs',
   'src/desktop/operation-manual.mjs', 'src/desktop/touch-service-manager.mjs', 'src/desktop/preload.cjs', 'src/touch-service-status.mjs',
-  'public/stage.html', 'public/stage.js', 'public/stage.css', 'public/map-scene.mjs', 'public/tutorial-content.mjs', 'public/projection-layout.mjs', 'public/staff.js',
+  'public/stage.html', 'public/stage.js', 'public/voxel-guides.mjs', 'src/desktop/shutdown.mjs', 'public/stage.css', 'public/map-scene.mjs', 'public/tutorial-content.mjs', 'public/projection-layout.mjs', 'public/staff.js',
   'config/venue-704.json', 'config/player-zones.704.json', 'config/player-layouts.704.json',
   'config/game-rules.v1.json', 'node_modules/ws/package.json'
 ]) {
@@ -68,4 +68,16 @@ for (const heading of ['# 704 腦力競賽｜現場操作手冊 v1', '## 3. 開�
 const packagedManualSha256 = createHash('sha256').update(fs.readFileSync(operationManual)).digest('hex');
 const sourceManualSha256 = createHash('sha256').update(fs.readFileSync(sourceManual)).digest('hex');
 if (packagedManualSha256 !== sourceManualSha256) throw new Error('桌面 package 內手冊與專案來源版本不一致。');
+// Check the entire runtime tree, including data files that can change without a filename change.
+const root = path.resolve(path.dirname(sourceManual), '..');
+const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(entry => {
+  const file = path.join(dir, entry.name);
+  return entry.isDirectory() ? walk(file) : [file];
+});
+const files = ['config', 'src', 'public'].flatMap(dir => walk(path.join(root, dir)));
+for (const file of files) {
+  const name = path.relative(root, file);
+  if (!fs.readFileSync(file).equals(extractFile(archive, name))) throw new Error('封裝與原始檔不一致：' + name);
+}
+console.log('已逐檔比對封裝內的程式、素材與設定：' + files.length + ' 個檔案。');
 console.log(`package 驗證完成：${entries.length} 個 app.asar 項目；另含自包含 TouchService、704 profile、來源雜湊與現場操作手冊。`);

@@ -194,11 +194,17 @@ export async function ensureTouchService({
 }
 
 export async function stopManagedTouchService(child, timeoutMs = 2_000) {
-  if (!child || child.exitCode !== null) return;
-  const exited = new Promise((resolve) => child.once('exit', resolve));
-  try { child.kill(); } catch { return; }
-  await Promise.race([exited, sleep(timeoutMs)]);
-  if (child.exitCode === null) {
-    try { child.kill('SIGKILL'); } catch { /* process is already stopping */ }
+  const hasExited=()=>child.exitCode!=null || child.signalCode!=null;
+  if (!child || hasExited()) return;
+  const waitForExit=()=>new Promise(resolve=>{
+    if(hasExited()) return resolve(true);
+    const onExit=()=>{clearTimeout(timer);resolve(true);};
+    const timer=setTimeout(()=>{child.off('exit',onExit);resolve(hasExited());},timeoutMs);
+    child.once('exit',onExit);
+  });
+  for(const signal of ['SIGTERM','SIGKILL']){
+    try{ child.kill(signal); }catch(error){ if(!hasExited()) throw error; }
+    if(await waitForExit()) return;
   }
+  throw new Error('觸控子程序未在期限內結束');
 }

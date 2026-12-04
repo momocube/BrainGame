@@ -1,7 +1,7 @@
 {
-  "rulesVersion": "1.0.23",
+  "rulesVersion": "1.0.24",
   "status": "prototype_in_progress",
-  "updatedAt": "2026-12-03",
+  "updatedAt": "2026-12-04",
   "common": {
     "sessionDurationSeconds": 2700,
     "countdownSeconds": 3,
@@ -302,7 +302,7 @@
       "answerRevealSeconds": 5
     },
     "solid_puzzle": {
-      "questionMode": "remaining_solid_views",
+      "questionMode": "rotatable_notch",
       "displayName": "立體拼圖",
       "rounds": 20,
       "playSeconds": 30,
@@ -648,7 +648,9 @@
         "width": 336,
         "height": 336
       },
-      "tapCycle": "line_cross_blank",
+      "tapCycle": "selected_mark_toggle",
+      "modeRect": { "x": 0, "y": 128, "width": 640, "height": 64 },
+      "clearRect": { "x": 0, "y": 328, "width": 128, "height": 112 },
       "completion": "lines_match_unique_solution",
       "sameBoardForAllPlayers": true,
       "crossMarksAffectCompletion": false,

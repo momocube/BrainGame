@@ -2,6 +2,7 @@ import { app, BrowserWindow, dialog, ipcMain, Menu, screen, shell } from 'electr
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath, pathToFileURL } from 'node:url';
+import { quitOnUserClose, stopDesktopServices } from './shutdown.mjs';
 import { createDefaultDisplaySettings, createDisplaySettings, describeDisplayPlanReason, resolveDisplayPlan } from './display-layout.mjs';
 import { createInstanceHandoff, validateInstanceHandoff } from './instance-handoff.mjs';
 import { resolveOperationManualPath } from './operation-manual.mjs';
@@ -159,7 +160,12 @@ function openSetupWindow(reason = null) {
   });
   secureWebContents(setupWindow, 'file:');
   setupWindow.once('ready-to-show', () => setupWindow?.show());
-  setupWindow.on('closed', () => { setupWindow = null; });
+  const setup=setupWindow;
+  setup.once('closed',()=>{
+    if(setupWindow!==setup)return;
+    setupWindow=null;
+    if(!staffWindow && !stageWindow && !isQuitting)app.quit();
+  });
   setupWindow.loadFile(path.join(PUBLIC_DIR, 'display-setup.html'), { query: { reason: reason ?? '' } });
 }
 
@@ -208,7 +214,7 @@ function openOperationalWindows(plan) {
     if (plan.mode !== 'preview') staffWindow?.maximize();
     if (runtimeInfo.warning) notifyDisplayWarning(runtimeInfo.warning);
   });
-  staffWindow.on('closed', () => { staffWindow = null; });
+  quitOnUserClose(staffWindow,()=>staffWindow,()=>{ staffWindow=null; if(!isQuitting)app.quit(); });
   staffWindow.loadURL(`${baseUrl}/`);
 
   stageWindow = new BrowserWindow({
@@ -227,7 +233,7 @@ function openOperationalWindows(plan) {
     stageWindow?.show();
     if (plan.mode === 'venue') stageWindow?.setFullScreen(true);
   });
-  stageWindow.on('closed', () => { stageWindow = null; });
+  quitOnUserClose(stageWindow,()=>stageWindow,()=>{ stageWindow=null; if(!isQuitting)app.quit(); });
   stageWindow.loadURL(`${baseUrl}/stage`);
   isReconfiguring = false;
 }
@@ -250,6 +256,9 @@ function menuTemplate() {
   }];
 }
 
+ipcMain.handle('desktop:quit', event => {
+  if (staffWindow && event.sender === staffWindow.webContents) app.quit();
+});
 ipcMain.handle('desktop:get-runtime-info', () => ({ ...runtimeInfo }));
 ipcMain.handle('desktop:get-display-setup', () => ({
   displays: availableDisplays(), settings: storedSettings,
@@ -304,8 +313,9 @@ async function recheckDisplays() {
   const plan = currentPlan();
   if (displayPlan?.mode === 'venue' && plan.mode !== 'venue') {
     await pauseForDisplayChange();
-    stageWindow?.close();
+    const disconnectedStage=stageWindow;
     stageWindow = null;
+    disconnectedStage?.close();
     runtimeInfo = { ...runtimeInfo, warning: describeDisplayPlanReason(plan.reason) };
     notifyDisplayWarning(runtimeInfo.warning);
     openSetupWindow(plan.reason);
@@ -352,14 +362,13 @@ if (hasSingleInstance) {
   });
   app.on('window-all-closed', () => { if (!isReconfiguring && process.platform !== 'darwin') app.quit(); });
   app.on('before-quit', (event) => {
-    if (isQuitting) return;
     event.preventDefault();
+    if (isQuitting) return;
     isQuitting = true;
     clearTimeout(displayCheckTimer);
-    Promise.resolve().then(async () => {
-      await serverRuntime?.closeGameServer?.();
-      await stopManagedTouchService(managedTouchService);
-    }).finally(() => app.exit(0));
+    stopDesktopServices(runtimeStartupPromise,()=>serverRuntime?.closeGameServer?.(),()=>stopManagedTouchService(managedTouchService))
+      .catch(error=>{ runtimeStartupFailed=true; console.error('結束服務失敗',error); })
+      .finally(()=>app.exit(runtimeStartupFailed ? 1 : 0));
   });
   runtimeStartupPromise = app.whenReady().then(async () => {
     process.env.GAME_HOST = '127.0.0.1';
@@ -379,11 +388,13 @@ if (hasSingleInstance) {
       })
     });
     managedTouchService = touchService.process;
+    if(isQuitting) return;
     process.env.TOUCH_SERVICE_URL = touchService.url;
     console.info(`[TouchService 啟動器] ${touchService.status}：${touchService.url}`);
     const serverModule = await import(pathToFileURL(path.join(APP_ROOT, 'src', 'server.mjs')).href);
-    const address = await serverModule.serverReady;
     serverRuntime = serverModule;
+    const address = await serverModule.serverReady;
+    if(isQuitting)return;
     baseUrl = `http://127.0.0.1:${address.port}`;
     storedSettings = readSettings();
     if (!storedSettings || storedSettings.schemaVersion !== 1) {
@@ -404,6 +415,6 @@ if (hasSingleInstance) {
     runtimeStartupFailed = true;
     console.error('704 桌面程式啟動失敗：', error);
     dialog.showErrorBox('704 腦力競賽無法啟動', error.message);
-    app.exit(1);
+    app.quit();
   });
 }

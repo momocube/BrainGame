@@ -293,9 +293,9 @@ test('board SVG draws lines, crosses, clues and marks wrong lines against the so
   assert.equal((results.match(/slither-wrong/g) ?? []).length, 1, 'edge 1 is not in the solution');
 });
 
-test('the 數迴 tutorial explains the three-tap cycle and uses the configured timing', () => {
+test('the 數迴 tutorial explains the selected mark and erase gesture and uses the configured timing', () => {
   const guide = getGameTutorial('slitherlink', config);
-  assert.match(guide.steps[0], /第一下畫線.*第二下打叉.*第三下清除/);
+  assert.match(guide.steps[0], /畫線.*打叉.*再點一次可擦除/);
   assert.equal(guide.schedule, '每輪 180 秒・共 3 輪');
 });
 

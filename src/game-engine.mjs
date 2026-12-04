@@ -7,7 +7,7 @@ import { orthographicSignature, remainingSolidCells } from '../public/solid-view
 import crypto from 'node:crypto';
 import { pokerTiming } from '../public/poker-timing.mjs';
 import { resolvePlayerLayout } from './player-layouts.mjs';
-import { loadMazeBank, parseMazeCell, visibleMazePicture } from './maze-bank.mjs';
+import { loadMazeBank, parseMazeCell, readableMazeProfile, visibleMazePicture } from './maze-bank.mjs';
 import { allViews, carveMaze, cellLabel } from '../public/maze-locate/maze-map.mjs';
 import { cubeColumnsAreReadable } from './cube-visibility.mjs';
 import { validateGameRules } from './game-rules.mjs';
@@ -32,7 +32,7 @@ const CARD_RANKS = '23456789TJQKA';
 const CARD_SUITS = ['♣', '♦', '♥', '♠'];
 const RANDOM_GAME_ID = 'random';
 const RNG_ALGORITHM = 'mulberry32-v1';
-const QUESTION_GENERATOR_VERSION = '1.0.7';
+const QUESTION_GENERATOR_VERSION = '1.1.0';
 // TouchService 704 uses a 2688×3840 canvas. Rotate clockwise, then remove
 // the 512 px blank strip to match the 3328×2688 CAD player-zone profile.
 const TOUCH_CANVAS_HEIGHT = 3840;
@@ -203,19 +203,40 @@ function makeZeroGrid(round, config, randomInt) {
   throw new Error(`無法產生第 ${round} 輪有效數字方格題目`);
 }
 
-function makeCubeModel(round, config, randomInt) {
-  const band = difficultyBand(config, round);
-  const cols = band.baseColumns, rows = band.baseRows;
-  const size = cols;
-  const maxHeight = band.heightMax;
-  for (let attempt = 0; attempt < 80; attempt++) {
-    const heights = Array.from({ length: cols * rows }, () => randomInt(band.heightMin, maxHeight + 1));
-    const total = heights.reduce((a, b) => a + b, 0);
-    if (total > 0 && total <= config.numericInputMaximum && cubeColumnsAreReadable(
-      heights, cols, rows, config.cameraAzimuthDegrees, config.cameraElevationDegrees
-    )) return { size, cols, rows, maxHeight, heights, total };
+// Horizontal slices must be connected, with no gaps along any row or column.
+export function solidLayers(heights, cols, rows) {
+  for (let z = 1; z <= Math.max(...heights); z++) {
+    const layer = heights.flatMap((h,i) => h >= z ? [[i % cols, Math.floor(i / cols), 0]] : []);
+    if (!isConnectedShape(layer)) return false;
+    for (const axis of [0,1]) {
+      const runs = new Map();
+      for (const p of layer) { const key = p[axis]; if (!runs.has(key)) runs.set(key, []); runs.get(key).push(p[1-axis]); }
+      for (const run of runs.values()) if (Math.max(...run) - Math.min(...run) + 1 !== run.length) return false;
+    }
   }
-  throw new Error('無法產生有效方塊題目');
+  return true;
+}
+
+function makeCubeModel(round, config, randomInt) {
+  const band = difficultyBand(config, round), {baseColumns: cols, baseRows: rows, heightMax: maxHeight} = band;
+  for (let attempt = 0; attempt < 120; attempt++) {
+    const heights = Array(cols * rows).fill(Math.max(1, band.heightMin));
+    const peak = randomInt(Math.min(maxHeight,Math.max(2, band.heightMin)), maxHeight + 1);
+    for (let level = heights[0] + 1; level <= peak; level++) {
+      const pool = heights.flatMap((h,i) => h === level-1 ? [i] : []);
+      const count = randomInt(1, pool.length + 1);
+      for (const i of shuffle(pool, randomInt)) {
+        heights[i]++;
+        if (!solidLayers(heights,cols,rows)) heights[i]--;
+        if (heights.filter(h => h === level).length >= count) break;
+      }
+    }
+    const total = heights.reduce((a,b) => a+b,0);
+    if (total >= config.numericInputMinimum && total <= config.numericInputMaximum &&
+        cubeColumnsAreReadable(heights,cols,rows,config.cameraAzimuthDegrees,config.cameraElevationDegrees))
+      return {size:cols, cols,rows,maxHeight,heights,total};
+  }
+  throw new Error('無法產生實心方塊題目');
 }
 
 // A missing voxel is inferable only if at least one entire sight line is empty.
@@ -303,7 +324,43 @@ function makeVisibleSolidPuzzle(round, config, randomInt) {
   return { kind: 'remaining_solid_views', volume, target, missing, choices, correctId: choices.find(choice => choice.correct).id };
 }
 
+// A rotatable model allows a notch that is visible from the outside without
+// requiring a completely empty ray through both sides of the bounding box.
+function openNotch(target, missing) {
+  const keys = new Set(missing.map(p=>p.join(',')));
+  return missing.every(p => [0,1,2].some(axis => [-1,1].some(step => {
+    const ray = [...p];
+    while (ray[axis] >= 0 && ray[axis] < target[axis]) {
+      if (!keys.has(ray.join(','))) return false;
+      ray[axis] += step;
+    }
+    return true;
+  }))) && isConnectedShape(remainingSolidCells(target,missing));
+}
+
+function rotatableNotch(round,config,rng) {
+  const band = difficultyBand(config,round), target = band.targetDimensions;
+  const volume = rng(band.missingCubesMin,band.missingCubesMax+1);
+  for(let attempt=0;attempt<256;attempt++){
+    const shape=randomConnectedShape(volume,target,rng);
+    if(!shape) continue;
+    const offset=target.map((n,a)=>rng(n-Math.max(...shape.map(p=>p[a]))));
+    const missing=shape.map(p=>p.map((v,a)=>v+offset[a]));
+    if(!openNotch(target,missing)) continue;
+    const correct=normalizeShape(missing), key=canonicalShape(correct), pieces=new Map([[key,correct]]);
+    for(let i=0;i<4000 && pieces.size<config.optionCount;i++){
+      const sample=randomConnectedShape(volume,target,rng);
+      if(sample) pieces.set(canonicalShape(sample),normalizeShape(sample));
+    }
+    if(pieces.size!==config.optionCount) continue;
+    const choices=shuffle([...pieces],rng).map(([k,cells],i)=>({id:String.fromCharCode(65+i),cells,correct:k===key}));
+    return {kind:'rotatable_notch',target,volume,missing,choices,correctId:choices.find(c=>c.correct).id};
+  }
+  throw new Error('無法產生唯一可拼合的外側缺口');
+}
+
 function makeSolidPuzzle(round, config, randomInt) {
+  if (config.questionMode === 'rotatable_notch') return rotatableNotch(round, config, randomInt);
   if (config.questionMode === 'remaining_solid_views') return makeVisibleSolidPuzzle(round, config, randomInt);
   const band = difficultyBand(config, round);
   const target = band.targetDimensions;
@@ -373,13 +430,15 @@ function makeMazeQuestion(round, config, randomInt, { usedMazeIds = [] } = {}) {
         branchBias: difficulty === 'easy' ? 0.32 : 0.4,
         braid: difficulty === 'hard' ? 0.12 : 0.18
       });
-      const views = allViews(grid).filter((view) => view.view.ahead >= 2 && view.view.ahead <= 6);
-      const signatureCounts = new Map();
+      const views = allViews(grid);
+      const signatureCounts = new Map(), profileCounts=new Map();
       for (const view of views) {
         const signature = visibleMazePicture(grid, view.cell, view.heading);
+        view.profile=readableMazeProfile(grid,view.row,view.column,view.heading);
+        profileCounts.set(view.profile,(profileCounts.get(view.profile)??0)+1);
         signatureCounts.set(signature, (signatureCounts.get(signature) ?? 0) + 1);
       }
-      const unique = views.filter((view) => signatureCounts.get(visibleMazePicture(grid, view.cell, view.heading)) === 1);
+      const unique = views.filter((view) => view.view.ahead >= 2 && view.view.ahead <= 6 && profileCounts.get(view.profile)===1 && signatureCounts.get(visibleMazePicture(grid, view.cell, view.heading)) === 1);
       if (!unique.length) continue;
       const picked = unique[randomInt(unique.length)];
       const correctId = `${picked.cell}:${picked.heading}`;
@@ -522,7 +581,7 @@ function initialPlayerRound(gameId, question, rules, randomInt, sequenceVariantI
     return { values, hearts: rules.games.memory_sequence.heartsPerRound, progress: 0, bestProgress: 0, firstReached: {}, doneAtMs: null, eliminatedAtMs: null, presses: 0, wrongCount: 0 };
   }
   if (gameId === 'slitherlink') {
-    return { edges: Array(edgeCount(question.cols, question.rows)).fill(EDGE_BLANK), doneAtMs: null, moves: 0, history: [] };
+    return { mode: 'line', edges: Array(edgeCount(question.cols, question.rows)).fill(EDGE_BLANK), doneAtMs: null, moves: 0, history: [] };
   }
   return {};
 }
@@ -665,6 +724,26 @@ function generateQuestion(gameId, round, rules, randomInt, context = {}) {
   }
 }
 
+// Advance the seed on collisions so the stored seed always reproduces the question.
+function freshQuestion(gameId, round, rules, firstSeed, recent = [], context = {}) {
+  for (let i=0;i<512;i++) {
+    const seed=(firstSeed+Math.imul(i,0x9e3779b9))>>>0, randomInt=seededRandom(seed);
+    const question=generateQuestion(gameId,round,rules,randomInt,context);
+    let modelKey, pieceKey;
+    if(gameId==='solid_puzzle' && question.kind==='rotatable_notch'){
+      modelKey=canonicalShape(remainingSolidCells(question.target,question.missing));
+      pieceKey=canonicalShape(question.missing);
+    } else if(gameId==='cube_count'){
+      const cells=question.heights.flatMap((h,k)=>Array.from({length:h},(_,z)=>[k%question.cols,Math.floor(k/question.cols),z]));
+      modelKey=canonicalShape(cells);
+    }
+    if(modelKey && recent.some(a=>a?.modelKey===modelKey)) continue;
+    if(pieceKey && i<64 && recent.slice(0,4).some(a=>a?.pieceKey===pieceKey)) continue;
+    return {seed,randomInt,question,modelKey,pieceKey};
+  }
+  throw new Error('無法抽到未出過的模型');
+}
+
 function generatedQuestionError(message) {
   throw new Error(`題目驗證失敗：${message}`);
 }
@@ -748,7 +827,7 @@ function validateGeneratedQuestion(gameId, round, question, rules) {
     const expectedTotal = heights.reduce((sum, value) => sum + value, 0);
     if (cols !== band.baseColumns || rows !== band.baseRows || heights.length !== cols * rows ||
         heights.some((value) => !Number.isInteger(value) || value < band.heightMin || value > band.heightMax) ||
-        total !== expectedTotal || total < config.numericInputMinimum || total > config.numericInputMaximum) {
+        !solidLayers(heights, cols, rows) || total !== expectedTotal || total < config.numericInputMinimum || total > config.numericInputMaximum) {
       generatedQuestionError(`3D 數方塊第 ${round} 輪堆疊或總數錯誤`);
     }
     return;
@@ -768,6 +847,7 @@ function validateGeneratedQuestion(gameId, round, question, rules) {
         new Set(keys).size !== keys.length) {
       generatedQuestionError(`立體拼圖第 ${round} 輪缺口或選項不唯一／無法補合`);
     }
+    if (config.questionMode === 'rotatable_notch' && (question.kind !== 'rotatable_notch' || !openNotch(dimensions, question.missing))) generatedQuestionError('缺口無法從外部辨認');
     if (config.questionMode === 'remaining_solid_views' || question.kind === 'remaining_solid_views') {
       const band = difficultyBand(config, round);
       const matches = question.choices.filter(choice => solidChoiceMatchesViews(dimensions, question.missing, choice.cells));
@@ -801,8 +881,9 @@ function validateGeneratedQuestion(gameId, round, question, rules) {
         const { row, column } = parseMazeCell(question.correct?.cell ?? '');
         const answerInside = row >= 0 && row < grid.length && column >= 0 && column < (grid[0]?.length ?? 0) && grid[row]?.[column] === 0;
         const answerPicture = answerInside ? visibleMazePicture(grid, question.correct.cell, question.correct.heading) : null;
+        const targetProfile=answerInside ? readableMazeProfile(grid,row,column,question.correct.heading) : null;
         const matches = answerPicture == null ? [] : allViews(grid).filter((view) =>
-          view.view.ahead >= 2 && view.view.ahead <= 6 && visibleMazePicture(grid, view.cell, view.heading) === answerPicture);
+          visibleMazePicture(grid, view.cell, view.heading) === answerPicture || readableMazeProfile(grid,view.row,view.column,view.heading)===targetProfile);
         if (config.answerMode !== 'direct_map_cell' || question.kind !== 'maze_locate' ||
             question.difficulty !== band.mazeDifficulty || question.mapSize !== band.mapColumns ||
             grid.length !== band.mapRows || grid.some((line) => line.length !== band.mapColumns) ||
@@ -900,13 +981,14 @@ export function preflightGameQuestions(rules, {
     if (!GAME_ORDER.includes(gameId) || !config || !Number.isInteger(config.rounds) || config.rounds < 1) {
       throw new Error(`題目檢查收到無效遊戲：${String(gameId)}`);
     }
-    const failures = [];
+    const failures = [], recent = [];
     let checkedRounds = 0;
     for (let round = 1; round <= config.rounds; round++) {
       try {
         const seed = seedFactory();
         if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffff_ffff) throw new Error('題目種子不是 32 位元無號整數');
-        const question = generateQuestion(gameId, round, rules, seededRandom(seed));
+        const {question,modelKey,pieceKey} = freshQuestion(gameId,round,rules,seed,recent);
+        recent.unshift({modelKey,pieceKey});
         validateGeneratedQuestion(gameId, round, question, rules);
         checkedRounds++;
       } catch (error) {
@@ -1361,16 +1443,17 @@ export class GameEngine {
     if (!gameId) throw new Error('尚未選擇遊戲');
     if (!this.state.participantIds.length) throw new Error('沒有已加入玩家');
     const round = this.state.gameRoundIndex + 1;
-    const seed = this.seedFactory();
-    if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffff_ffff) throw new Error('題目種子必須是 32 位元無號整數');
-    const randomInt = seededRandom(seed);
-    const question = generateQuestion(gameId, round, this.rules, randomInt, { usedMazeIds: this.mazeIdsUsedThisRun(gameId, round) });
+    const firstSeed = this.seedFactory();
+    if (!Number.isSafeInteger(firstSeed) || firstSeed < 0 || firstSeed > 0xffff_ffff) throw new Error('題目種子必須是 32 位元無號整數');
+    const recent=this.state.results.filter(r=>r.gameId===gameId).slice(0,40);
+    const {question,seed,randomInt,modelKey,pieceKey}=freshQuestion(gameId,round,this.rules,firstSeed,recent,
+      {usedMazeIds:this.mazeIdsUsedThisRun(gameId,round)});
     const participantIds = [...this.state.participantIds];
     const sequenceVariantOrder = gameId === 'memory_sequence'
       ? shuffle(question.variantPositions.map((_, index) => index), randomInt) : null;
     const questionId = questionIdFor(gameId, round, seed, this.rules);
     this.state.currentRound = {
-      id: crypto.randomUUID(), questionId, seed, rngAlgorithm: RNG_ALGORITHM,
+      id: crypto.randomUUID(), questionId, seed, ...(modelKey && {modelKey}), ...(pieceKey && {pieceKey}), rngAlgorithm: RNG_ALGORITHM,
       generatorVersion: QUESTION_GENERATOR_VERSION, rulesVersion: this.rules.rulesVersion,
       gameId, round, participantIds,
       question, limitMs: currentRoundLimit(gameId, question, this.rules), elapsedMs: 0,
@@ -1621,16 +1704,28 @@ export class GameEngine {
   }
 
   slitherlinkAction(player, action, question, actionAtMs) {
-    if (action.type === 'undo') {
-      const previous = player.history?.pop();
-      if (previous) { player.edges[previous.index] = previous.state; player.moves++; }
+    if(action.type==='set_edge_mode'){
+      if(['line','cross'].includes(action.mode)) player.mode=action.mode;
       return;
     }
-    if (action.type !== 'cycle_edge') return;
+    if(action.type==='clear_edges'){
+      if(player.edges.some(v=>v!==EDGE_BLANK)){
+        (player.history??=[]).push({board:[...player.edges]});
+        player.edges.fill(EDGE_BLANK); player.moves++;
+      }
+      return;
+    }
+    if (action.type === 'undo') {
+      const previous = player.history?.pop();
+      if (previous) { if(previous.board) player.edges=previous.board; else player.edges[previous.index] = previous.state; player.moves++; }
+      return;
+    }
+    if (!['mark_edge','cycle_edge'].includes(action.type)) return;
     const index = Number(action.index);
     if (!Number.isInteger(index) || index < 0 || index >= player.edges.length) return;
     (player.history ??= []).push({ index, state: player.edges[index] });
-    player.edges[index] = nextEdgeState(player.edges[index]);
+    const mark = player.mode === 'cross' ? 2 : EDGE_LINE;
+    player.edges[index] = action.type === 'cycle_edge' ? nextEdgeState(player.edges[index]) : player.edges[index] === mark ? EDGE_BLANK : mark;
     player.moves++;
     if (linesMatchSolution(player.edges, question.solution)) player.doneAtMs = actionAtMs;
   }
@@ -1732,13 +1827,17 @@ export class GameEngine {
     }
     if (gameId === 'slitherlink') {
       const config = this.rules.games.slitherlink;
+      if(config.modeRect && inside(config.modeRect)){
+        this.act(zoneId,{type:'set_edge_mode',mode:x<config.modeRect.x+config.modeRect.width/2?'line':'cross'},eventElapsedMs); return;
+      }
+      if(config.clearRect && inside(config.clearRect)){this.act(zoneId,{type:'clear_edges'},eventElapsedMs);return;}
       const undo = config.undoRect;
       if (undo && ((x - undo.x - undo.width / 2) / (undo.width / 2)) ** 2 +
           ((y - undo.y - undo.height / 2) / (undo.height / 2)) ** 2 <= 1) {
         this.act(zoneId, { type: 'undo' }, eventElapsedMs); return;
       }
       const index = slitherlinkEdgeAt(x, y, config.boardRect, config.boardColumns, config.boardRows);
-      if (index != null) this.act(zoneId, { type: 'cycle_edge', index }, eventElapsedMs);
+      if (index != null) this.act(zoneId, { type: config.modeRect ? 'mark_edge' : 'cycle_edge', index }, eventElapsedMs);
       return;
     }
     if (gameId === 'memory_sequence') {
@@ -2255,7 +2354,7 @@ export class GameEngine {
       if (person) { person.totalHalfPoints += awards[id]; person.roundsPlayed++; }
     }
     const result = {
-      roundId: round.id, gameId, gameName: this.gameNames[gameId], round: round.round, reason,
+      roundId: round.id, ...(round.modelKey && {modelKey:round.modelKey}), ...(round.pieceKey && {pieceKey:round.pieceKey}), gameId, gameName: this.gameNames[gameId], round: round.round, reason,
       questionId: round.questionId, questionSeed: round.seed, rngAlgorithm: round.rngAlgorithm,
       generatorVersion: round.generatorVersion, rulesVersion: round.rulesVersion,
       elapsedMs: round.elapsedMs, participantCount: n,

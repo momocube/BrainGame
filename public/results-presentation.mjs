@@ -15,25 +15,23 @@ export function cumulativeStandings(data) {
 /** Physical left = 0°, top = 90°, bottom = 270°, right = 180° in the CAD scene. */
 export function finalResultWalls(rankings, walls) {
   const sorted = [...rankings].sort((a, b) => a.rank - b.rank || a.zoneId.localeCompare(b.zoneId));
-  const lastRank = Math.max(0, ...sorted.map(row => row.rank));
-  const groups = { left: [], top: [], bottom: [], right: [] };
-  let middleIndex = 0;
-  for (const row of sorted) {
-    if (row.rank <= 3) groups.left.push(row);
-    else if (row.rank === lastRank) groups.right.push(row);
-    else groups[middleIndex++ % 2 ? 'bottom' : 'top'].push(row);
-  }
-  const names = { 0: 'left', 90: 'top', 270: 'bottom', 180: 'right' };
-  return walls.map(wall => {
-    const name = names[wall.rotationDegrees];
-    const rows = groups[name] ?? [];
-    const width = wall.rotationDegrees % 180 ? wall.rect.height : wall.rect.width;
-    const height = wall.rotationDegrees % 180 ? wall.rect.width : wall.rect.height;
-    const columns = Math.max(1, Math.min(rows.length, Math.floor(width / 480)));
-    const gridRows = Math.max(1, Math.ceil(rows.length / columns));
-    return { ...wall, name, rows, width, height, columns, gridRows,
-      cardScale: Math.min(width / columns / 640, height / gridRows / 640, 1) };
-  }).filter(wall => wall.rows.length);
+  const groups = {left:[],top:[],bottom:[]};
+  let side=0;
+  for(const row of sorted) groups[row.rank===1?'left':side++%2?'bottom':'top'].push(row);
+  const layout=walls.flatMap(wall=>{
+    const name=({0:'left',90:'top',270:'bottom'})[wall.rotationDegrees], rows=groups[name];
+    if(!rows?.length) return [];
+    const width=wall.rotationDegrees%180?wall.rect.height:wall.rect.width;
+    const height=wall.rotationDegrees%180?wall.rect.width:wall.rect.height;
+    let best=0, columns=1;
+    for(let n=1;n<=rows.length;n++){
+      const size=Math.min(640,width/n,height/Math.ceil(rows.length/n));
+      if(size>best){best=size;columns=n;}
+    }
+    return [{...wall,name,rows,width,height,columns,gridRows:Math.ceil(rows.length/columns),cardScale:best/640}];
+  });
+  const scale=Math.min(...layout.map(w=>w.cardScale));
+  return layout.map(w=>({...w,cardScale:scale}));
 }
 
 /** Vector artwork inherits the gold, silver, bronze or participation color. */
