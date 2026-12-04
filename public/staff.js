@@ -585,6 +585,8 @@ $('#touch-diagnostics').addEventListener('close', () => {
 window.addEventListener('resize', () => {
   if ($('#touch-diagnostics').open) drawTouchMap(lastDiagnosticsData);
 });
+$('#close-app').hidden = !window.desktop?.isDesktop;
+$('#close-app').addEventListener('click', () => window.desktop?.quit());
 $('#screen-settings').hidden = !window.desktop?.isDesktop;
 $('#screen-settings').addEventListener('click', () => window.desktop?.openDisplaySetup());
 $('#operation-manual').hidden = !window.desktop?.isDesktop;

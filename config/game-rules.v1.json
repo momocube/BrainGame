@@ -1,5 +1,5 @@
 {
-  "rulesVersion": "1.0.22",
+  "rulesVersion": "1.0.23",
   "status": "prototype_in_progress",
   "updatedAt": "2026-12-02",
   "common": {
@@ -249,7 +249,7 @@
       ]
     },
     "solid_puzzle": {
-      "questionMode": "remaining_solid_views",
+      "questionMode": "rotatable_notch",
       "displayName": "立體拼圖",
       "rounds": 20,
       "playSeconds": 30,
@@ -505,7 +505,9 @@
         "width": 336,
         "height": 336
       },
-      "tapCycle": "line_cross_blank",
+      "tapCycle": "selected_mark_toggle",
+      "modeRect": { "x": 0, "y": 128, "width": 640, "height": 64 },
+      "clearRect": { "x": 0, "y": 328, "width": 128, "height": 112 },
       "completion": "lines_match_unique_solution",
       "sameBoardForAllPlayers": true,
       "crossMarksAffectCompletion": false,

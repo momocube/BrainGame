@@ -137,3 +137,11 @@
 .staff-result-player .scientist-avatar{width:32px;height:32px;border-width:1px}
 .staff-result-player .scientist-name{font-size:13px}
 @media(prefers-reduced-motion:reduce){.player-just-joined,.player-arrival-toast{animation:none}}
+
+.sequence-game-header>.zone-detail.sequence-error-detail{color:#ffdbad;white-space:normal;text-overflow:clip;text-align:center;line-height:32px}
+.slither-mode{position:absolute;display:grid;grid-template-columns:1fr 1fr;gap:4px}
+.slither-mode-option,.slither-clear{display:grid;place-items:center;border:3px solid #658296;border-radius:14px;font-weight:800;font-size:32px;color:#eefafa;background:#142737}
+.slither-mode-option[aria-pressed=true]{color:#07171d;background:#70dcca;border-color:#b8fff2}
+.slither-mode-option:last-child[aria-pressed=true]{background:#ffce66;border-color:#ffe3a3}
+.slither-clear{position:absolute;border-color:#e8ac71;color:#ffe2bc}
+.final-results-wall .final-player-award{font-size:72px}

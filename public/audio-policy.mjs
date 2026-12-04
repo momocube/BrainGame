@@ -59,7 +59,7 @@ export function actionSound(game, before, after, action) {
   if (game === 'memory_poker' && !before.locked && after.locked) return 'G05';
   const keys = ['entry', 'selection', 'selected', 'edges', 'camera'];
   if (!keys.some(key => JSON.stringify(before[key]) !== JSON.stringify(after[key]))) return null;
-  if (['clear', 'backspace', 'undo'].includes(action.key ?? action.type)) return 'S03';
+  if (['clear', 'backspace', 'undo', 'clear_edges'].includes(action.key ?? action.type)) return 'S03';
   return 'S01';
 }
 

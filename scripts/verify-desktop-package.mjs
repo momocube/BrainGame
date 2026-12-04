@@ -39,7 +39,7 @@ for (const required of [
   'src/poker-deal.mjs', 'src/server.mjs', 'src/game-engine.mjs', 'src/cube-visibility.mjs', 'src/player-layouts.mjs', 'src/player-zone-geometry.mjs',
   'src/touch-protocol.mjs', 'src/desktop/main.mjs', 'src/desktop/display-layout.mjs', 'src/desktop/instance-handoff.mjs',
   'src/desktop/operation-manual.mjs', 'src/desktop/touch-service-manager.mjs', 'src/desktop/preload.cjs', 'src/touch-service-status.mjs',
-  'public/stage.html', 'public/stage.js', 'public/stage.css', 'public/map-scene.mjs', 'public/tutorial-content.mjs', 'public/projection-layout.mjs', 'public/staff.js',
+  'public/stage.html', 'public/stage.js', 'public/voxel-guides.mjs', 'src/desktop/shutdown.mjs', 'public/stage.css', 'public/map-scene.mjs', 'public/tutorial-content.mjs', 'public/projection-layout.mjs', 'public/staff.js',
   'config/venue-704.json', 'config/player-zones.704.json', 'config/player-layouts.704.json',
   'config/game-rules.v1.json', 'node_modules/ws/package.json'
 ]) {

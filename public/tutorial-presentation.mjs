@@ -102,7 +102,7 @@ function slither(step) {
   if(step===2)content+=line(x,y+size*2,x+size*2,y+size*2)+line(x+size*2,y,x+size*2,y+size*2);
   if(step===1)content+=text(x+size,y+size/2,'×',32,'#e2aa88');
   for(let r=0;r<3;r++)for(let c=0;c<3;c++)content+=`<circle cx="${x+c*size}" cy="${y+r*size}" r="7" fill="#f5f8ff"/>`;
-  content+=text(320,345,step===0?'數字 2：周圍要有兩條線':step===1?'點邊：線 → 叉 → 清除':'連成一個封閉圈 ✓',28);
+  content+=text(320,345,step===0?'數字 2：周圍要有兩條線':step===1?'選模式，再點邊填寫':'連成一個封閉圈 ✓',28);
   return svg(content);
 }
 const stories={
@@ -113,7 +113,7 @@ const stories={
   memory_poker:{steps:['先記憶 16 張牌','公開三張，再選兩張','五張比牌型，多輪累積'],draw:poker},
   map_view:{steps:['記住前方景象','比對位置與朝向','點選答案，按確定'],draw:map},
   memory_sequence:{steps:['記住數字與位置','蓋牌後從 1 開始','依序點完全部數字'],draw:sequence},
-  slitherlink:{steps:['看數字決定邊數','點邊畫線或打叉','連成一個封閉圈'],draw:slither}
+  slitherlink:{steps:['看數字決定邊數','切換畫線或打叉','連成一個封閉圈'],draw:slither}
 };
 export function illustratedTutorial(gameId, config = {}) {
   const story = gameId === 'map_view' && config.questionMode === 'maze_locate'

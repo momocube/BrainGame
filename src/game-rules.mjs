@@ -42,7 +42,7 @@ const GAME_ENUM_FIELDS = {
     ranking: ['finished_time_then_best_prefix_desc_then_first_reached_time']
   },
   slitherlink: {
-    tapCycle: ['line_cross_blank'], completion: ['lines_match_unique_solution'],
+    tapCycle: ['line_cross_blank','selected_mark_toggle'], completion: ['lines_match_unique_solution'],
     endCondition: ['n_minus_one_correct_or_deadline_single_player_requires_completion'],
     ranking: ['correct_completion_time']
   }
@@ -335,7 +335,7 @@ function validateGameStructure(gameId, config) {
       throw new Error('3D 數方塊數字輸入範圍必須是 1 到 150 之內');
     }
   }
-  if (gameId === 'solid_puzzle' && config.questionMode !== undefined && config.questionMode !== 'remaining_solid_views') {
+  if (gameId === 'solid_puzzle' && config.questionMode !== undefined && !['remaining_solid_views', 'rotatable_notch'].includes(config.questionMode)) {
     throw new Error('solid_puzzle.questionMode 不支援此題目模式');
   }
   if (gameId === 'solid_puzzle') validateModelControls(config, gameId);
@@ -388,6 +388,12 @@ function validateGameStructure(gameId, config) {
       throw new Error('數迴棋盤格必須是正方形');
     }
     if (rect.y < 128) throw new Error('數迴棋盤不可進入第 9、10 排狀態區');
+    if(config.tapCycle==='selected_mark_toggle') {
+      const controls=[rect,config.undoRect,config.clearRect,config.modeRect];
+      controls.forEach((v,i)=>{ assertRect(v,'數迴操作區',640,640);
+        if(v.y<128 || controls.slice(0,i).some(b=>v.x<b.x+b.width && v.x+v.width>b.x && v.y<b.y+b.height && v.y+v.height>b.y)) throw new Error(`數迴${['棋盤','上一步按鈕','全清按鈕','模式切換'][i]}重疊或超出作答區`);
+      });
+    }
     if (config.undoRect) {
       const undo = config.undoRect;
       assertRect(undo, 'slitherlink.undoRect', 640, 640);

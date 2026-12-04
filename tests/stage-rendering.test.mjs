@@ -5,7 +5,7 @@ import { cumulativeStandings, finalResultWalls } from '../public/results-present
 import { RANDOM_SELECTION_MS, rouletteGameId } from '../public/random-selection.mjs';
 import { sharedTutorialWalls } from '../public/tutorial-presentation.mjs';
 
-test('final ranking walls place podium on physical left, middle ranks top/bottom and last rank right', () => {
+test('final ranking walls center all champions and share one card size across both side walls', () => {
   const walls = [
     { rotationDegrees: 0, rect: { x: 640, y: 0, width: 2048, height: 640 } },
     { rotationDegrees: 90, rect: { x: 2688, y: 640, width: 640, height: 1408 } },
@@ -16,8 +16,9 @@ test('final ranking walls place podium on physical left, middle ranks top/bottom
     const rows = Array.from({ length: count }, (_, i) => ({ zoneId: `P${count-i}`, rank: i+1 }));
     const result = finalResultWalls(rows, walls);
     assert.deepEqual(result.flatMap(w=>w.rows.map(r=>r.zoneId)).sort(), rows.map(r=>r.zoneId).sort());
-    assert.deepEqual(result.find(w=>w.name==='left').rows.map(r=>r.rank), rows.slice(0,3).map(r=>r.rank));
-    if (count>3) assert.deepEqual(result.find(w=>w.name==='right').rows.map(r=>r.rank), [count]);
+    assert.deepEqual(result.find(w=>w.name==='left').rows.map(r=>r.rank), [1]);
+    assert.equal(new Set(result.map(w=>w.cardScale)).size,1);
+    assert.deepEqual(result.filter(w=>w.name!=='left').flatMap(w=>w.rows.map(r=>r.rank)).sort((a,b)=>a-b),rows.slice(1).map(r=>r.rank));
     for(const wall of result) {
       assert.ok(wall.cardScale*640 <= wall.width/wall.columns);
       assert.ok(wall.cardScale*640 <= wall.height/wall.gridRows);
@@ -27,7 +28,7 @@ test('final ranking walls place podium on physical left, middle ranks top/bottom
   const tied = finalResultWalls(allTied,walls);
   assert.equal(tied.length,1);assert.equal(tied[0].name,'left');assert.equal(tied[0].rows.length,8);
   const lastTie = finalResultWalls([{zoneId:'P1',rank:1},{zoneId:'P2',rank:2},{zoneId:'P3',rank:3},{zoneId:'P4',rank:4},{zoneId:'P5',rank:4}],walls);
-  assert.equal(lastTie.find(w=>w.name==='right').rows.length,2);
+  assert.equal(lastTie.filter(w=>w.name!=='left').flatMap(w=>w.rows).filter(r=>r.rank===4).length,2);
 });
 
 test('preview dimmers span complete wall margins without covering the entrance or overlapping', () => {

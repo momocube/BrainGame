@@ -2,6 +2,7 @@ const { contextBridge, ipcRenderer } = require('electron');
 
 contextBridge.exposeInMainWorld('desktop', Object.freeze({
   isDesktop: true,
+  quit: () => ipcRenderer.invoke('desktop:quit'),
   getRuntimeInfo: () => ipcRenderer.invoke('desktop:get-runtime-info'),
   getDisplaySetup: () => ipcRenderer.invoke('desktop:get-display-setup'),
   identifyDisplay: (displayId) => ipcRenderer.invoke('desktop:identify-display', String(displayId)),

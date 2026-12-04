@@ -1,3 +1,4 @@
+import { guideRuns } from './voxel-guides.mjs';
 import { objectOrthographicSvg, objectPerspectiveSvg } from './object-views.mjs';
 import { createStageAudio } from './stage-audio.mjs';
 import { createPlayerIdentity, characterText, scientistForPlayer } from './scientists.mjs';
@@ -383,7 +384,7 @@ function renderZone(zone, view, data) {
   } else if (round.gameId === 'slitherlink') {
     const edges = panel.slither?.edges ?? [];
     header.append(el('div', 'zone-detail',
-      `線段 ${edges.filter((state) => state === 1).length}　叉 ${edges.filter((state) => state === 2).length}　點一下：線 → 叉 → 清除`));
+      `線段 ${edges.filter((state) => state === 1).length}　叉 ${edges.filter((state) => state === 2).length}　再點相同記號可擦除`));
   }
   const isDone = panel.done || panel.eliminated;
   if (isDone) {
@@ -411,7 +412,9 @@ function renderZone(zone, view, data) {
   else if (round.gameId === 'memory_poker') renderPokerZone(body, panel, q, round.elapsedMs, gameConfig);
   else if (round.gameId === 'memory_sequence') renderSequenceZone(body, panel.sequence, round, false, flashSequenceError);
   else if (round.gameId === 'slitherlink') renderSlitherlinkZone(body, panel.slither, q, gameConfig);
-  if (panel.error && (!panel.error.includes('鎖答') || panel.lockRemainingMs > 0)) header.append(el('div', 'zone-feedback', panel.error));
+  if (round.gameId === 'memory_sequence' && panel.error) {
+    const detail=header.querySelector('.zone-detail'); detail.textContent=panel.error; detail.classList.add('sequence-error-detail');
+  } else if (panel.error && (!panel.error.includes('鎖答') || panel.lockRemainingMs > 0)) header.append(el('div', 'zone-feedback', panel.error));
   updateAnswerErrorOverlay(content, panel);
   if (round.gameId === 'minesweeper') renderMineErrorFeedback(content, zone.id, panel.mine, round.id);
   return node;
@@ -466,6 +469,17 @@ function renderSlitherlinkZone(body, slither = {}, q = {}, config = {}, solution
   });
   body.classList.add('slither-body');
   body.append(board);
+  if(!solution && config.modeRect) {
+    const bar=el('div','slither-mode');
+    positionPlayerRect(bar,config.modeRect);
+    for(const [mode,label] of [['line','畫線'],['cross','打叉']]){
+      const btn=el('div','slither-mode-option',label);
+      btn.setAttribute('role','button');btn.setAttribute('aria-pressed',String((slither.mode??'line')===mode));
+      bar.append(btn);
+    }
+    const clear=el('div','slither-clear','全清');clear.setAttribute('role','button');
+    positionPlayerRect(clear,config.clearRect);body.append(bar,clear);
+  }
   if (!solution && config.undoRect) {
     const undo = el('div', 'slither-undo' + (slither.canUndo ? '' : ' disabled'));
     undo.append(el('span', 'slither-undo-icon', '↶'), el('span', '', '上一步'));
@@ -775,7 +789,7 @@ function renderZoneResult(header, body, panel, data) {
   const counter = resultScore(resultRow?.score ?? 0, null, true);
   counter.classList.add('player-total-score');
   body.append(el('div', 'player-total-label', '本輪獲得'), counter,
-    el('div', 'round-completion-label', resultRow?.completed ? '本輪完成' : '繼續加油！'));
+    el('div', 'round-completion-label', data.results?.[0]?.gameId === 'memory_poker' ? (resultRow?.pokerHand?.name ? `你的牌型：${resultRow.pokerHand.name}` : '未選滿牌，沒有牌型') : resultRow?.completed ? '本輪完成' : '繼續加油！'));
 }
 
 function pokerPhase(elapsedMs, config) {
@@ -1131,7 +1145,7 @@ function createIsometricSvg(cells, options = {}) {
   const palette = options.palette ?? { top: '#79ddd0', sideX: '#31869b', sideY: '#24677f', edge: '#153249' };
   const has = (x, y, z) => occupied.has(`${x},${y},${z}`);
   const addFace = (corners, center, fill) => faces.push({
-    points: corners.map(project), depth: center[0] * camera[0] + center[1] * camera[1] + center[2] * camera[2], fill
+    points: corners.map(project), depth: center.reduce((sum,v,k)=>sum+v*Math.sign(camera[k]),0), fill
   });
 
   for (const [x, y, z] of cells) {
@@ -1192,13 +1206,16 @@ function createIsometricSvg(cells, options = {}) {
   const edges = [[0,1],[0,2],[1,3],[2,3],[4,5],[4,6],[5,7],[6,7],[0,4],[1,5],[2,6],[3,7]];
   const drawEdges = (corners, stroke, widthValue, dash, opacity) => {
     for (const [a, b] of edges) {
+      const point=t=>corners[a].map((v,k)=>v+t*(corners[b][k]-v));
+      for(const [start,end,hidden] of guideRuns(corners[a],corners[b],camera,cells)){
       const line = document.createElementNS(ns, 'line');
-      const [x1, y1] = place(corners[a]), [x2, y2] = place(corners[b]);
+      const [x1, y1] = place(point(start)), [x2, y2] = place(point(end));
       line.setAttribute('x1', x1); line.setAttribute('y1', y1); line.setAttribute('x2', x2); line.setAttribute('y2', y2);
       line.setAttribute('stroke', stroke); line.setAttribute('stroke-width', widthValue);
-      if (dash) line.setAttribute('stroke-dasharray', dash);
-      if (opacity != null) line.setAttribute('opacity', opacity);
+      if (hidden || dash) line.setAttribute('stroke-dasharray', hidden ? '4 4' : dash);
+      line.setAttribute('opacity',hidden ? '0.45' : opacity ?? '1');
       svg.append(line);
+      }
     }
   };
   for (const cell of ghost) drawEdges(cornersOf(cell), '#ffcf32', '3.5', null);
@@ -1220,7 +1237,7 @@ function renderPuzzleFloor(q = {}, answer = null) {
   wrap.append(el('div', 'floor-title', '選出能補滿缺口的零件'), el('div', 'floor-subtitle', `目標外框 ${q.target?.join(' × ') ?? ''}　缺口 ${q.missing?.length ?? 0} 個方塊`));
   const views = el('div', 'puzzle-orthographic');
   const target = q.target ?? [3,3,2];
-  const remaining = q.kind === 'remaining_solid_views';
+  const remaining = ['remaining_solid_views', 'rotatable_notch'].includes(q.kind);
   views.innerHTML = orthographicSvg(remaining ? remainingSolidCells(target, q.missing ?? []) : q.missing ?? [], { bounds: target, target: !remaining });
   wrap.append(views);
   wrap.append(el('div', 'puzzle-legend', remaining ? '綠色：現有物件・補回完整外框・零件可旋轉' : '黃色：缺口投影・舊場次題目・零件可旋轉'));
@@ -1551,9 +1568,11 @@ function renderFinalWall(wall, rankings) {
   surface.style.cssText = rectStyle(wall.rect);
   const content = el('div', 'final-wall-content');
   content.style.cssText = `width:${wall.width}px;height:${wall.height}px;grid-template-columns:repeat(${wall.columns},minmax(0,1fr));grid-template-rows:repeat(${wall.gridRows},minmax(0,1fr));transform:translate(-50%,-50%) rotate(${wall.rotationDegrees}deg)`;
-  for (const row of wall.rows) {
+  const size=640*wall.cardScale;
+  for (const [i,row] of wall.rows.entries()) {
     const card = renderFinalPlayerWall({ id: row.zoneId, rotationDegrees: 0, rect: { x: 0, y: 0, width: 640, height: 640 } }, row, rankings);
-    card.style.cssText = 'position:relative;left:auto;top:auto;width:100%;height:100%';
+    const line=Math.floor(i/wall.columns), count=Math.min(wall.columns,wall.rows.length-line*wall.columns);
+    card.style.cssText=`position:absolute;width:${size}px;height:${size}px;left:${(wall.width-count*size)/2+(i%wall.columns)*size}px;top:${(wall.height-wall.gridRows*size)/2+line*size}px`;
     card.dataset.rotation = String(wall.rotationDegrees);
     const body = card.querySelector('.final-player-content');
     body.style.left = '50%'; body.style.top = '50%';

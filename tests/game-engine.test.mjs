@@ -190,7 +190,7 @@ test('a round seed reproduces every game question and per-player variant', () =>
 
     assert.equal(first.seed, seed, `${gameId} records its seed`);
     assert.equal(first.rngAlgorithm, 'mulberry32-v1');
-    assert.equal(first.generatorVersion, '1.0.7');
+    assert.equal(first.generatorVersion, '1.1.0');
     assert.equal(first.rulesVersion, rules.rulesVersion);
     assert.equal(first.questionId, replay.questionId);
     assert.deepEqual(first.question, replay.question, `${gameId} question regenerates from its seed`);

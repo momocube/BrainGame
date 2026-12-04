@@ -96,7 +96,7 @@ export function createStageSnapshot(engine, rules, zones) {
           : player.values.map((value) => value > 0 && value <= player.progress ? value : 0)
       };
     } else if (gameId === 'slitherlink') {
-      view.slither = { edges: [...player.edges], moves: player.moves,
+      view.slither = { mode: player.mode ?? 'line', edges: [...player.edges], moves: player.moves,
         canUndo: snapshot.phase === 'playing' && player.doneAtMs === null && Boolean(player.history?.length) };
     }
     playerViews[zoneId] = view;
@@ -113,7 +113,7 @@ export function createStageSnapshot(engine, rules, zones) {
   } else if (gameId === 'zero_sum_grid') {
     publicQuestion = { cells: [...question.cells], cols: question.cols, rows: question.rows };
   } else if (gameId === 'cube_count') {
-    publicQuestion = { size: question.size, maxHeight: question.maxHeight, heights: [...question.heights] };
+    publicQuestion = { size: question.size, cols:question.cols, rows:question.rows, maxHeight: question.maxHeight, heights: [...question.heights] };
   } else if (gameId === 'solid_puzzle') {
     publicQuestion = {
       kind: question.kind, volume: question.volume, target: [...question.target], missing: question.missing,
