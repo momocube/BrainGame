@@ -22,6 +22,12 @@ fieldPoker.tick(timing.revealCountdownSeconds*1000);
 stages.push(snap(fieldPoker));
 const field={stages,results:{},memory:snap(start('memory_poker',8)),maze8:snap(start('map_view',8)),grid8:snap(start('zero_sum_grid',8))};
 field.beforeReveal=beforeReveal;
+const scoreEngine=start('slitherlink',8),scorePlayers=Object.values(scoreEngine.state.participants);
+field.scoreStates=[snap(scoreEngine)];
+for(const totals of [[2469,42,37,30,23,18,8,0],[12,42,37,37,23,18,8,2470]]){
+  scorePlayers.forEach((player,i)=>{player.totalHalfPoints=totals[i];player.roundsPlayed++;});
+  field.scoreStates.push(snap(scoreEngine));
+}
 const tickPoker=start('memory_poker',8);field.timerProbe=[snap(tickPoker)];tickPoker.tick(1000);field.timerProbe.push(snap(tickPoker));
 const maze9=start('map_view',8);
 while(maze9.state.currentRound.round<7){maze9.finishRound('deadline');maze9.tick(5000);maze9.tick(3000);}
@@ -198,6 +204,32 @@ const probe=async function(){
     const [gold,ice,copper]=podium.map(p=>rgb(p.color));
     check(gold[1]-gold[2]>100 && ice[2]-ice[0]>100 && copper[0]-copper[1]>100 && luminance(gold)>luminance(ice) && luminance(ice)>luminance(copper) &&
       podium.every(p=>p.backgroundColor==='rgba(0, 0, 0, 0)' && p.backgroundImage==='none'),'gold, ice silver and copper keep distinct hues and ordered luminance with no background on rank text');
+    const fixed=id=>document.querySelector('.station-score[data-player="'+id+'"]');
+    const paint=c=>[getComputedStyle(c).backgroundColor,getComputedStyle(c).borderTopColor,getComputedStyle(c.querySelector('strong')).color];
+    const [unranked,ordered,changed]=field.scoreStates;
+    renderNow(unranked);
+    const seats=unranked.participantIds.map(fixed),neutral=paint(seats[0]);
+    const noRanks=()=>seats.every(c=>c.dataset.rank==='0' && c.querySelector('.station-total-label').textContent==='總分' && paint(c).join()===neutral.join());
+    check(noRanks(),'before the first settlement every fixed total is neutral');
+    renderNow(ordered);
+    const colors=new Map(seats.map(c=>[Number(c.dataset.rank),paint(c)]));
+    const textBounds=n=>{const range=document.createRange();range.selectNodeContents(n);return range.getBoundingClientRect();};
+    check(seats.every(c=>{
+      const a=textBounds(c.querySelector('.station-total-label')),b=textBounds(c.querySelector('strong'));
+      return contained(b,c.getBoundingClientRect()) && (a.right<=b.left || b.right<=a.left || a.bottom<=b.top || b.bottom<=a.top);
+    }),'rank labels and half-point totals fit without overlapping, including a four-digit score');
+    check(colors.size===8 && new Set([...colors.values()].map(p=>p[0])).size===8 && new Set([...colors.values()].map(p=>p[2])).size===8 &&
+      [...colors.values()].every(([bg,border,ink])=>border===ink && (luminance(rgb(ink))+.05)/(luminance(rgb(bg))+.05)>=4.5),'all eight ranks have distinct readable score and panel colors');
+    renderNow(changed);
+    check(changed.finalRankings.every(r=>{
+      const c=fixed(r.zoneId);
+      return seats.includes(c) && c.dataset.rank===String(r.rank) && c.querySelector('.station-total-label').textContent==='總分 · 第'+r.rank+'名' &&
+        c.querySelector('strong').textContent===r.score+' 分' && paint(c).join()===colors.get(r.rank).join();
+    }) && fixed('P3').dataset.rank===fixed('P4').dataset.rank && fixed('P8').dataset.rank==='1','winner change and tied third recolor the existing fixed boards by total rank');
+    renderNow(unranked);check(noRanks(),'a fresh game clears all previous rank colors');
+    renderNow(data[4]);
+    check([...document.querySelectorAll('.final-player-zone')].every(c=>getComputedStyle(c.querySelector('.final-player-points .result-score-value')).color===colors.get(Number(c.dataset.rank))[2]),
+      'full-wall final totals match the fixed board colors for all eight ranks');
     for(const phase of ['round_results','paused','resume_countdown']){
       const f=field.rankedPoker;renderNow(phase==='round_results'?f:{...f,phase,resumeTarget:'playing',currentRound:null});
       check(document.querySelector('.floor-game-logo')?.dataset.game==='memory_poker' && f.finalRankings.every(r=>

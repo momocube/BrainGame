@@ -542,7 +542,7 @@
 .maze-choice-tile small{font-size:30px;font-weight:800;color:#e1edfa}
 
 /* Final standings occupy the participant's wall in every head-count layout. */
-.zone.final-player-zone{--final-accent:#b6d2e9;--final-glow:#203b51;border:0;box-shadow:none;background:#0a111d}
+.zone.final-player-zone{--final-accent:var(--rank-ink,#b6d2e9);--final-glow:var(--rank-surface,#203b51);border:0;box-shadow:none;background:#0a111d}
 .final-player-content{padding:28px;grid-template-rows:40px 64px minmax(0,1fr)112px 44px;gap:8px;border:4px solid var(--final-accent);background:radial-gradient(ellipse at 50% 42%,var(--final-glow),#0a111d 80%);color:var(--final-accent)}
 .final-player-heading{font-size:28px;line-height:40px;letter-spacing:.12em;color:#dbe7f0}
 .final-player-id{font-size:44px;line-height:64px;font-weight:800;color:#fff}
@@ -553,9 +553,6 @@
 .final-player-points>span{font-size:28px;white-space:nowrap;color:#e4edf5}
 .final-player-points .result-score-value{font-size:clamp(28px,calc(340px / var(--score-width)),64px);line-height:1.5;color:var(--final-accent);min-width:0;margin:0}
 .final-player-rounds{font-size:26px;line-height:44px;color:#c1d0dd}
-.zone.final-gold{--final-accent:#ffda75;--final-glow:#594216}
-.zone.final-silver{--final-accent:#e2edff;--final-glow:#34475e}
-.zone.final-bronze{--final-accent:#ffb88a;--final-glow:#583625}
 .final-gold .final-player-award{font-size:112px;font-weight:900;text-shadow:0 0 32px #ffcd5550}
 .final-silver .final-player-award{font-size:104px;font-weight:900;text-shadow:0 0 24px #d7e7ff30}
 .final-bronze .final-player-award{font-size:96px;font-weight:900;text-shadow:0 0 20px #ffad7528}

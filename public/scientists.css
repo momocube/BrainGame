@@ -213,17 +213,26 @@
 .roster-spoke,.roster-marker{transition:transform .5s ease}
 .orbit-rank{font-size:var(--rank-size,28px);font-weight:var(--rank-weight,600);line-height:1.15;white-space:nowrap;color:var(--medal,#defaf2);font-variant-numeric:tabular-nums}
 .orbit-rank:empty{display:none}
-.roster-spoke[data-rank="1"]{--medal:#ffe13c;--metal:#382900;--rank-size:42px;--rank-weight:900;--halo:0 0 13px 6px #ffe337,0 0 38px 16px #ffbd00ed,0 0 65px 20px #ffb00055}
-.roster-spoke[data-rank="2"]{--medal:#81d9ff;--metal:#0b2940;--rank-size:36px;--rank-weight:800;--halo:0 0 10px 4px #69d0ffe6,0 0 30px 12px #249bffc4}
-.roster-spoke[data-rank="3"]{--medal:#ff895c;--metal:#391e17;--rank-size:32px;--rank-weight:700;--halo:0 0 8px 2px #ff8a50bd,0 0 22px 7px #ed542a82}
+/* The floor and final scoreboards use the same settled competition rank, including ties. */
+:is(.rank-scoreboard,.roster-spoke)[data-rank="1"]{--rank-ink:#ffe13c;--rank-surface:#513e10}
+:is(.rank-scoreboard,.roster-spoke)[data-rank="2"]{--rank-ink:#81d9ff;--rank-surface:#193d57}
+:is(.rank-scoreboard,.roster-spoke)[data-rank="3"]{--rank-ink:#ff895c;--rank-surface:#4f2b1d}
+.rank-scoreboard[data-rank="4"]{--rank-ink:#abe99b;--rank-surface:#26432a}
+.rank-scoreboard[data-rank="5"]{--rank-ink:#c5b1ff;--rank-surface:#362c50}
+.rank-scoreboard[data-rank="6"]{--rank-ink:#f5a4cf;--rank-surface:#4d293e}
+.rank-scoreboard[data-rank="7"]{--rank-ink:#83d9ce;--rank-surface:#1d413f}
+.rank-scoreboard[data-rank="8"]{--rank-ink:#c0c8d3;--rank-surface:#313945}
+.roster-spoke[data-rank="1"]{--medal:var(--rank-ink);--metal:#382900;--rank-size:42px;--rank-weight:900;--halo:0 0 13px 6px #ffe337,0 0 38px 16px #ffbd00ed,0 0 65px 20px #ffb00055}
+.roster-spoke[data-rank="2"]{--medal:var(--rank-ink);--metal:#0b2940;--rank-size:36px;--rank-weight:800;--halo:0 0 10px 4px #69d0ffe6,0 0 30px 12px #249bffc4}
+.roster-spoke[data-rank="3"]{--medal:var(--rank-ink);--metal:#391e17;--rank-size:32px;--rank-weight:700;--halo:0 0 8px 2px #ff8a50bd,0 0 22px 7px #ed542a82}
 .roster-marker .scientist-avatar{border:5px solid var(--medal,#80e3d8);background:var(--metal,#102735);border-radius:22%;box-shadow:var(--halo,none)}
 .floor-game-layer,.station-scores{position:absolute;inset:0;pointer-events:none}
 .floor-game-layer~.roster-orbit{--orbit-offset:-400px}
 .floor-game-logo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:300px;height:300px;object-fit:contain}
-.station-score{position:absolute;display:grid;grid-template-columns:minmax(0,1fr) auto;grid-template-rows:auto auto;align-content:center;align-items:center;gap:0 16px;padding:8px 20px;border:2px solid #5d999d;border-radius:18px;background:#102a38;color:#f4fbff;font-variant-numeric:tabular-nums}
+.station-score{position:absolute;display:grid;grid-template-columns:118px minmax(0,1fr);grid-template-rows:auto auto;align-content:center;align-items:center;gap:0 6px;padding:8px 20px;border:2px solid var(--rank-ink,#5d999d);border-radius:18px;background:var(--rank-surface,#102a38);color:#f4fbff;font-variant-numeric:tabular-nums}
 .station-player{font-size:27px;font-weight:700;white-space:nowrap}
-.station-total-label{grid-column:1;font-size:23px;color:#a8ded7}
-.station-score strong{grid-column:2;grid-row:1/3;font-size:44px;line-height:1;white-space:nowrap}
+.station-total-label{grid-column:1;font-size:20px;white-space:nowrap;color:var(--rank-ink,#a8ded7)}
+.station-score strong{color:var(--rank-ink,#f4fbff);grid-column:2;grid-row:1/3;justify-self:end;font-size:min(44px,calc(146px / (1.25 + .6 * var(--total-length,4))));line-height:1;white-space:nowrap}
 @media(prefers-reduced-motion:reduce){.roster-orbit,.orbit-identity{animation:none}.roster-spoke,.roster-marker{transition:none}}
 .poker-body .poker-grid{gap:0;display:grid}
 .poker-grid.poker-memorizing::after{display:none}

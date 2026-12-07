@@ -900,7 +900,7 @@ function sequencePhase(round, config) {
   return `作答 ${secondsLeft(config.answerSeconds * 1000 - (round.elapsedMs - memoryMs))}`;
 }
 
-function renderGameFloor(data, scene, ranks) {
+function renderGameFloor(data, scene, ranks, ranked) {
   const phase = ['paused', 'resume_countdown'].includes(data.phase) ? data.resumeTarget : data.phase;
   const game = ['countdown', 'playing', 'round_results'].includes(phase) && (data.currentRound?.gameId ?? data.selectedGame);
   let layer = scene.querySelector('.floor-game-layer');
@@ -922,13 +922,20 @@ function renderGameFloor(data, scene, ranks) {
     const id = seat.zoneId;
     let card = scores.querySelector('[data-player="' + id + '"]');
     if (!card) {
-      card = el('div', 'station-score');
+      card = el('div', 'station-score rank-scoreboard');
       card.dataset.player = id;
       card.append(el('span', 'station-player', scientistForPlayer(id)?.name ?? id), el('span', 'station-total-label', '總分'), el('strong'));
       scores.append(card);
     }
     card.style.cssText = `left:${seat.x}px;top:${seat.y}px;width:${seat.width}px;height:${seat.height}px;transform:translate(-50%,-50%) rotate(${seat.rotation}deg)`;
-    setTextIfChanged(card.lastElementChild, (ranks.get(id)?.score ?? data.playerViews?.[id]?.score ?? 0) + ' 分');
+    const standing = ranks.get(id);
+    const rank = ranked ? standing?.rank : null;
+    card.dataset.rank = String(rank ?? 0);
+    setTextIfChanged(card.querySelector('.station-total-label'), rank ? `總分 · 第${rank}名` : '總分');
+    const total = String(standing?.score ?? data.playerViews?.[id]?.score ?? 0);
+    const value = card.lastElementChild;
+    value.style.setProperty('--total-length', String(total.length));
+    setTextIfChanged(value, total + ' 分');
   }
 }
 
@@ -947,7 +954,7 @@ function renderFloor(data) {
   }
   const ids=data.participantIds??[],ranks=new Map((data.finalRankings??[]).map(r=>[r.zoneId,r]));
   const ranked=[...ranks.values()].some(r=>r.roundsPlayed>0 || r.score>0);
-  renderGameFloor(data, rotor.parentElement, ranks);
+  renderGameFloor(data, rotor.parentElement, ranks, ranked);
   for(const spoke of [...rotor.children])if(!ids.includes(spoke.dataset.id))spoke.remove();
   ids.forEach((id,i)=>{
     let spoke=rotor.querySelector('[data-id="'+id+'"]');
@@ -1466,7 +1473,7 @@ function renderFinalPlayerWall(row, rankings, rotationDegrees) {
   const awards = { 1: ['gold', '冠軍'], 2: ['silver', '亞軍'], 3: ['bronze', '季軍'] };
   const award = awards[row.rank];
   const rankLabel = `${tied ? '並列' : ''}第 ${row.rank} 名`;
-  const node = el('section', `zone final-player-zone final-${award?.[0] ?? 'standard'}`);
+  const node = el('section', `zone final-player-zone rank-scoreboard final-${award?.[0] ?? 'standard'}`);
   node.dataset.playerId = row.zoneId;
   node.dataset.rank = String(row.rank);
   node.dataset.rotation = String(rotationDegrees);
