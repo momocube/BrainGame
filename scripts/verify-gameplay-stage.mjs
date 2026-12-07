@@ -12,6 +12,7 @@ const extreme=structuredClone(ranked);extreme.finalRankings.forEach((r,i)=>{r.ra
 const data=[snap(seq),snap(poker),snap(solid),snap(start('slitherlink')),ranked,snap(final),extreme];
 // Four-player integration fixtures use the venue build's timing and wall geometry.
 const fieldPoker=start('memory_poker',4), timing=rules.games.memory_poker;
+const beforeReveal=snap(fieldPoker);
 fieldPoker.tick(timing.memorySeconds*1000);
 const stages=[snap(fieldPoker)];
 fieldPoker.tick(timing.selectionSeconds*1000);
@@ -19,6 +20,12 @@ stages.push(snap(fieldPoker));
 fieldPoker.tick(timing.revealCountdownSeconds*1000);
 stages.push(snap(fieldPoker));
 const field={stages,results:{},memory:snap(start('memory_poker',8)),maze8:snap(start('map_view',8)),grid8:snap(start('zero_sum_grid',8))};
+field.beforeReveal=beforeReveal;
+field.floorGames=Object.keys(rules.games).map((game,i)=>{
+  const engine=start(game,i+1);
+  Object.values(engine.state.participants).forEach((p,j)=>{p.totalHalfPoints=[25,22,17,17,8,4,3,0][j];p.roundsPlayed=3;});
+  return snap(engine);
+});
 for(const game of ['cube_count','solid_puzzle','map_view']){
   const engine=start(game,4);
   field[game]=snap(engine);
@@ -113,10 +120,37 @@ const probe=async function(){
     }
     renderNow(field.memory);
     const slots=[...byZone('P1','.poker-grid').children];
-    check(slots.length===16 && new Set(slots.map(n=>n.offsetTop)).size===2 && new Set(slots.map(n=>n.offsetLeft)).size===8 && slots.every(n=>n.querySelector('svg')) && !document.querySelector('.personal-community'),'sixteen face cards in two rows of eight; no community during memory');
+    check(slots.length===16 && new Set(slots.map(n=>n.offsetTop)).size===2 && new Set(slots.map(n=>n.offsetLeft)).size===8 && slots.every(n=>n.querySelector('svg')),'sixteen face cards in two rows of eight');
+    check(!field.memory.currentRound.question.community && document.querySelectorAll('.personal-community[data-state="pending"]').length===8 &&
+      [...document.querySelectorAll('.personal-community')].every(r=>r.textContent==='【即將揭曉公共牌】' && r.querySelectorAll('.community-slot:empty').length===3 && !r.querySelector('svg,[aria-label]')),'eight walls show three neutral placeholders without disclosing a card');
+    renderNow(field.beforeReveal);
+    const hiddenSlots=[...document.querySelectorAll('.community-slot')],boxes=hiddenSlots.map(s=>s.getBoundingClientRect());
     for(const stage of field.stages.slice(0,2)){
       renderNow(stage);const hands=[...document.querySelectorAll('.personal-community')];
-      check(hands.length===4 && hands.every(h=>h.querySelectorAll('.public-card').length===3 && [...h.querySelectorAll('.public-card')].every(c=>Math.abs(c.offsetWidth/c.offsetHeight-2/3)<.02)) && !document.querySelector('#floor .public-card'),'three proportional community cards per player after memory');
+      check(hands.length===4 && hands.every(h=>h.dataset.state==='open' && h.querySelectorAll('.public-card').length===3 &&
+        [...h.querySelectorAll('.community-slot')].every((c,i)=>Math.abs(c.offsetWidth/c.offsetHeight-2/3)<.02 && c.dataset.card===stage.currentRound.question.community[i])) && !document.querySelector('#floor .public-card'),'three proportional community cards per player after memory');
+      check([...document.querySelectorAll('.community-slot')].every((s,i)=>s===hiddenSlots[i] && contained(s.getBoundingClientRect(),boxes[i]) && contained(boxes[i],s.getBoundingClientRect())),'same twelve card slots and bounds through reveal and countdown');
+    }
+    for(const f of field.floorGames){
+      renderNow(f);const logo=document.querySelector('.floor-game-logo');await logo.decode();
+      const game=f.currentRound.gameId, floor=document.getElementById('floor').getBoundingClientRect(),center=logo.getBoundingClientRect();
+      check(logo.dataset.game===game && logo.src.endsWith('/'+GAME_ICONS[game]+'.png') && logo.naturalWidth>0 &&
+        Math.abs(center.left+center.right-floor.left-floor.right)<1 && Math.abs(center.top+center.bottom-floor.top-floor.bottom)<1,'matching centered logo: '+game);
+      const cards=[...document.querySelectorAll('.station-score')];
+      check(cards.length===f.participantIds.length && cards.every(c=>{
+        const id=c.dataset.player,zone=f.zones.find(z=>z.id===id),r=f.finalRankings.find(r=>r.zoneId===id);
+        return contained(c.getBoundingClientRect(),floor) && c.style.transform.includes('rotate('+zone.rotationDegrees+'deg)') &&
+          c.querySelector('strong').textContent===r.score+' 分' && c.querySelector('.station-player').textContent===zone.name;
+      }),'fixed scores match total, position orientation and active roster: '+game+' / '+cards.length);
+    }
+    const medalStyle=id=>{const spoke=document.querySelector('.roster-spoke[data-id="'+id+'"]');return [getComputedStyle(spoke.querySelector('.orbit-score')).fontSize,getComputedStyle(spoke.querySelector('img')).boxShadow];};
+    const medals=['P1','P2','P3','P4','P5'].map(medalStyle);
+    check(medals.slice(0,3).every(([font,glow],i)=>glow!=='none' && parseFloat(font)>parseFloat(medals[[1,2,4][i]][0])) &&
+      new Set(medals.slice(0,3).map(m=>m[1])).size===3 && medals[2].join()===medals[3].join() && medals[4][1]==='none','podium glows and type distinguish all three ranks and preserve ties');
+    for(const phase of ['round_results','paused','resume_countdown']){
+      const f=field.rankedPoker;renderNow(phase==='round_results'?f:{...f,phase,resumeTarget:'playing',currentRound:null});
+      check(document.querySelector('.floor-game-logo')?.dataset.game==='memory_poker' && f.finalRankings.every(r=>
+        document.querySelector('.station-score[data-player="'+r.zoneId+'"] strong')?.textContent===r.score+' 分'),'fixed cumulative totals survive '+phase);
     }
     for(const d of [field.grid8,field.maze8]){
       renderNow(d);check(document.querySelector('.question-panel .question-body svg,.question-panel .floor-board,.question-panel .zero-board,.question-panel .maze-question') && !document.querySelector('#floor .question-body'),'eight-player shared question displayed on free wall: '+d.currentRound.gameId);
@@ -158,10 +192,12 @@ const probe=async function(){
     const rotor=document.querySelector('.roster-orbit'),marker=rotor.firstElementChild,spin=rotor.getAnimations()[0];
     check(!document.querySelector('.lobby-heading-roster') && document.querySelector('.lobby-menu-title'),'wall heading without duplicate avatars');
     renderNow(field.preview);
+    check(!document.querySelector('.floor-game-layer'),'floor clears game logo and fixed station scores on return to selection');
     check(rotor===document.querySelector('.roster-orbit') && marker===rotor.firstElementChild && spin===rotor.getAnimations()[0] && !document.querySelector('.orbit-caption,.orbit-confirm'),'selection retains live orbit animation and empty center');
     check((await point('menu',rotor)).phase===field.preview.phase,'floor center does not confirm');
     check((await point('menuCancel',document.querySelector('.shared-preview-wall-cancel'))).phase==='lobby','original wall cancel returns to lobby');
     const tutorial=await point('menu',document.querySelector('.shared-preview-wall-confirm'));renderNow(tutorial);
+    check(!document.querySelector('.floor-game-layer'),'tutorial hold has the center to itself');
     check(tutorial.phase==='tutorial' && document.querySelector('#floor .shared-tutorial-complete') && rotor===document.querySelector('.roster-orbit'),'wall confirm opens tutorial with centered hold inside same live ring');
     for(const f of [field.countdown,...field.countdowns]){
       renderNow(f);const all=[...document.querySelectorAll('.game-countdown')];

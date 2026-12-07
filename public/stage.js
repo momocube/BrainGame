@@ -20,7 +20,7 @@ import { renderMapSvg } from './maze-locate/render.mjs';
 import { slitherlinkBoardSvg } from './slitherlink-board.mjs';
 import { sharedTutorialWalls, illustratedTutorial } from './tutorial-presentation.mjs';
 import { getGameTutorial } from './tutorial-content.mjs';
-import { compareStageStateFreshness, scoreboardColumnCount, stageStructureKey } from './stage-rendering.mjs';
+import { compareStageStateFreshness, floorPlayerScoreLayout, scoreboardColumnCount, stageStructureKey } from './stage-rendering.mjs';
 
 const $ = (selector) => document.querySelector(selector);
 const audioUnlock = document.createElement('button');
@@ -298,7 +298,7 @@ function renderPreviewMask(data, target) {
   content.append(confirm, cancel); controls.append(content); target.append(controls);
 }
 
-function renderZone(zone, view, data) {
+function renderZone(zone, view, data, communityRow) {
   const node = el('section', 'zone'); node.dataset.zoneId = zone.id; node.style.cssText = rectStyle(zone.rect);
   const inner = el('div', 'zone-inner');
   const content = el('div', 'zone-content');
@@ -410,7 +410,7 @@ function renderZone(zone, view, data) {
     else renderChoices(body, q.choices ?? [], panel.selection, 'piece', panel.choiceOrder, gameConfig);
   }
   else if (round.gameId === 'map_view') renderMapPlayer(body, q, panel.selection, gameConfig);
-  else if (round.gameId === 'memory_poker') renderPokerZone(body, panel, q, round.elapsedMs, gameConfig);
+  else if (round.gameId === 'memory_poker') renderPokerZone(body, panel, q, round.elapsedMs, gameConfig, communityRow);
   else if (round.gameId === 'memory_sequence') renderSequenceZone(body, panel.sequence, round, false, flashSequenceError);
   else if (round.gameId === 'slitherlink') renderSlitherlinkZone(body, panel.slither, q, gameConfig);
   if (round.gameId === 'memory_sequence' && panel.error) {
@@ -709,14 +709,37 @@ function renderShapeCells(cells) {
   return shapeSvgCache.get(key).cloneNode(true);
 }
 
-function renderPokerZone(body, panel, q, elapsedMs, config) {
+function renderCommunityRow(row, labels, config) {
+  if (!row) {
+    row = el('div', 'personal-community');
+    positionPlayerRect(row, config.selectionInfoRect);
+    row.append(el('strong'), el('div', 'community-slots'));
+  }
+  const strip = row.lastElementChild;
+  const count = labels?.length || config.communityCards;
+  const reveal = row.dataset.state === 'pending' && Boolean(labels?.length);
+  row.dataset.state = labels?.length ? 'open' : 'pending';
+  setTextIfChanged(row.firstElementChild, labels?.length ? '公共牌' : '【即將揭曉公共牌】');
+  strip.style.setProperty('--cards', count);
+  while (strip.children.length > count) strip.lastElementChild.remove();
+  for (let i = 0; i < count; i++) {
+    const slot = strip.children[i] ?? strip.appendChild(el('div', 'community-slot'));
+    const label = labels?.[i] ?? '';
+    if (slot.dataset.card === label) continue;
+    slot.dataset.card = label;
+    slot.replaceChildren(...(label ? [pokerCardImage(label)] : []));
+    if (reveal && !matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      slot.animate([{ filter: 'brightness(.45)' }, { filter: 'brightness(1)' }], { duration: 450, easing: 'ease-out' });
+    }
+  }
+  return row;
+}
+
+function renderPokerZone(body, panel, q, elapsedMs, config, communityRow) {
   body.classList.add('poker-body');
   const { communityEnd, memoryEnd, selectionEnd } = pokerTiming(config);
   const stage = pokerStage(elapsedMs, config);
-  if (q.community?.length && stage!=='memory') {
-    const row=el('div','personal-community');positionPlayerRect(row,config.selectionInfoRect);
-    row.append(el('strong','','公共牌'),...q.community.map(pokerCardImage));body.append(row);
-  }
+  body.append(renderCommunityRow(communityRow, stage === 'memory' ? null : q.community, config));
   if (stage === 'community') {
     body.append(el('div', 'poker-preview-message', '先看公共牌'), el('div', 'compact-info', '接著記憶 16 張牌的位置'));
     return;
@@ -844,6 +867,38 @@ function sequencePhase(round, config) {
   return `作答 ${secondsLeft(config.answerSeconds * 1000 - (round.elapsedMs - memoryMs))}`;
 }
 
+function renderGameFloor(data, scene, ranks) {
+  const phase = ['paused', 'resume_countdown'].includes(data.phase) ? data.resumeTarget : data.phase;
+  const game = ['countdown', 'playing', 'round_results'].includes(phase) && (data.currentRound?.gameId ?? data.selectedGame);
+  let layer = scene.querySelector('.floor-game-layer');
+  if (!GAME_ICONS[game]) { layer?.remove(); return; }
+  if (!layer) {
+    layer = el('div', 'floor-game-layer');
+    layer.append(el('img', 'floor-game-logo'), el('div', 'station-scores'));
+    scene.prepend(layer);
+  }
+  const [logo, scores] = layer.children;
+  if (logo.dataset.game !== game) {
+    logo.dataset.game = game;
+    logo.src = '/icons/' + GAME_ICONS[game] + '.png';
+    logo.alt = gameNames[game];
+  }
+  const ids = data.participantIds ?? [];
+  for (const card of [...scores.children]) if (!ids.includes(card.dataset.player)) card.remove();
+  for (const seat of floorPlayerScoreLayout(data.zones ?? [], data.layout?.floorRect, ids)) {
+    const id = seat.zoneId;
+    let card = scores.querySelector('[data-player="' + id + '"]');
+    if (!card) {
+      card = el('div', 'station-score');
+      card.dataset.player = id;
+      card.append(el('span', 'station-player', scientistForPlayer(id)?.name ?? id), el('span', 'station-total-label', '總分'), el('strong'));
+      scores.append(card);
+    }
+    card.style.cssText = `left:${seat.x}px;top:${seat.y}px;width:${seat.width}px;height:${seat.height}px;transform:translate(-50%,-50%) rotate(${seat.rotation}deg)`;
+    setTextIfChanged(card.lastElementChild, (ranks.get(id)?.score ?? data.playerViews?.[id]?.score ?? 0) + ' 分');
+  }
+}
+
 function renderFloor(data) {
   // Keep the rotating nodes mounted across selection, clocks, answers and results.
   // Rebuilding them resets CSS animation time and makes the ring jump.
@@ -859,6 +914,7 @@ function renderFloor(data) {
   }
   const ids=data.participantIds??[],ranks=new Map((data.finalRankings??[]).map(r=>[r.zoneId,r]));
   const ranked=[...ranks.values()].some(r=>r.roundsPlayed>0 || r.score>0);
+  renderGameFloor(data, rotor.parentElement, ranks);
   for(const spoke of [...rotor.children])if(!ids.includes(spoke.dataset.id))spoke.remove();
   ids.forEach((id,i)=>{
     let spoke=rotor.querySelector('[data-id="'+id+'"]');
@@ -1515,6 +1571,8 @@ function renderNow(data) {
   for (const game of data.availableGames ?? []) gameNames[game.id] = game.name;
   const structureKey = stageStructureKey(data);
   if (data.phase === 'game_preview' && (state?.phase !== 'game_preview' || state?.selectedGame !== data.selectedGame)) selectionPaintElapsed = 0;
+  const samePokerRound = data.phase === 'playing' && data.currentRound?.gameId === 'memory_poker' &&
+    state?.phase === 'playing' && state.sessionId === data.sessionId && state.currentRound?.id === data.currentRound.id;
   state = data;
   selectionReceivedAt = performance.now();
   if (!['paused', 'resume_countdown'].includes(data.phase)) feedbackTimeline.setScope((data.sessionId ?? '') + ':' + (data.currentRound?.id ?? data.results?.[0]?.roundId ?? ''));
@@ -1530,7 +1588,11 @@ function renderNow(data) {
     return;
   }
   const views = data.playerViews ?? {};
-  const zones = $('#zones'); zones.replaceChildren();
+  const zones = $('#zones');
+  // Keep the actual three slots when the walls redraw for a new selection or the public reveal.
+  const communityRows = new Map(samePokerRound ? [...zones.querySelectorAll('.personal-community')].map(row =>
+    [row.closest('[data-zone-id]').dataset.zoneId, row]) : []);
+  zones.replaceChildren();
   if (data.phase === 'lobby' || data.phase === 'game_preview') {
     const options = [...(data.availableGames ?? []), { id: 'random', name: '隨機遊戲', rounds: null }];
     const optionById = new Map(options.map((option) => [option.id, option]));
@@ -1569,7 +1631,7 @@ function renderNow(data) {
         renderPokerStandings(data,face);wall.append(face);zones.append(wall);
       }else zones.append(renderQuestionPanel(panel,data));
     }
-    for (const zone of data.zones ?? []) zones.append(renderZone(zone, views, data));
+    for (const zone of data.zones ?? []) zones.append(renderZone(zone, views, data, communityRows.get(zone.id)));
   }
   if (!idle) {
     for (const area of data.reservedRects ?? []) zones.append(renderReservedArea(area));

@@ -25,7 +25,7 @@ export function scoreboardColumnCount(itemCount) {
 /** Floor scores stay beside the owning wall, oriented for that player's view. */
 export function floorPlayerScoreLayout(zones, floorRect, participantIds) {
   if (!floorRect) return [];
-  const width = 336, height = 184, inset = 24 + height / 2;
+  const width = 320, height = 102, inset = 24 + height / 2;
   const active = new Set(participantIds);
   return zones.filter(zone => active.has(zone.id)).map(zone => {
     const rotation = ((zone.rotationDegrees ?? 0) % 360 + 360) % 360;
