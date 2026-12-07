@@ -1378,9 +1378,9 @@ test('stage snapshot exposes the active player template and output-only 4-player
   const five = createEngine('zero_sum_grid', { participants: ['P1', 'P2', 'P3', 'P4', 'P5'] });
   const fiveView = createStageSnapshot(five, rules, zones);
   assert.equal(fiveView.layout.profileCount, 5);
-  assert.equal(fiveView.layout.questionDisplayMode, 'floor');
+  assert.equal(fiveView.layout.questionDisplayMode, 'player-panels');
   assert.equal(fiveView.zones.length, 5);
-  assert.equal(fiveView.questionPanels.length, 0);
+  assert.equal(fiveView.questionPanels.length, 1);
 });
 
 test('touch hit regions match the board, keypad, card and choice layouts', () => {
@@ -2152,7 +2152,7 @@ test('minesweeper and slitherlink use only player boards across all player count
       const view = createStageSnapshot(engine, rules, zones);
       assert.deepEqual(view.questionPanels, [], `${gameId}/${count}/${view.phase}`);
       assert.equal(view.layout.questionDisplayMode, 'player-only');
-      assert.equal(view.layout.floorRole, 'standings');
+      assert.equal(view.layout.floorRole, 'roster');
       assert.equal(view.zones.length, Math.max(4, count));
       assert.equal(engine.layout.questionPanels.length, count <= 4 ? 4 : 0, 'base geometry is not mutated');
     };
@@ -2226,8 +2226,8 @@ test('games needing a shared question retain their normal wall or floor display'
     const participants = Array.from({ length: count }, (_, i) => `P${i+1}`);
     const engine = createEngine('zero_sum_grid', { participants });
     const view = createStageSnapshot(engine, rules, zones);
-    assert.equal(view.layout.questionDisplayMode, count === 4 ? 'player-panels' : 'floor');
-    assert.equal(view.questionPanels.length, count === 4 ? 4 : 0);
+    assert.equal(view.layout.questionDisplayMode, 'player-panels');
+    assert.equal(view.questionPanels.length, count === 4 ? 4 : 1);
   }
 });
 

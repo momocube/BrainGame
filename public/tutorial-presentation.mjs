@@ -57,7 +57,7 @@ function poker(step, config = {}) {
     content+=hand.map((v,i)=>rect(75+i*100,145,90,100,'#fff7e9')+text(120+i*100,195,v,29,'#b12c49')).join('');
     content+=text(320,290,'3 張公共牌 ＋ 2 張自選牌',28)+text(320,355,'同花順・依牌型與點數比較',27,'#ffdf70');
   } else {
-    content+=grid(step===0?cards:cards.map((_,i)=>String.fromCharCode(65+i)),4,{x:200,y:90,size:60,highlight:step===1?[0,1]:[]});
+    content+=grid(step===0?cards:cards.map((_,i)=>String.fromCharCode(65+i)),8,{x:64,y:125,size:64,highlight:step===1?[0,1]:[]});
     content+=step===0?text(320,370,'公共牌稍後才公開',26):confirm('選 '+count+' 張 → 確定');
   }
   return svg(content);

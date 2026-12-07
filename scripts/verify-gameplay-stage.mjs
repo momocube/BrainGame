@@ -18,7 +18,7 @@ fieldPoker.tick(timing.selectionSeconds*1000);
 stages.push(snap(fieldPoker));
 fieldPoker.tick(timing.revealCountdownSeconds*1000);
 stages.push(snap(fieldPoker));
-const field={stages,results:{}};
+const field={stages,results:{},memory:snap(start('memory_poker',8)),maze8:snap(start('map_view',8)),grid8:snap(start('zero_sum_grid',8))};
 for(const game of ['cube_count','solid_puzzle','map_view']){
   const engine=start(game,4);
   field[game]=snap(engine);
@@ -111,12 +111,15 @@ const probe=async function(){
         return cell?.getAttribute('aria-label').startsWith(answer.correct.cell+'，') && cell.textContent===({north:'↑',south:'↓',east:'→',west:'←'})[answer.correct.heading] && !byZone(id,'.maze-heading-button');
       }),'all four '+game+' walls reveal their score and correct answer');
     }
-    let previous;
-    for(const [i,stage] of field.stages.entries()){
-      renderNow(stage);
-      const sizes=[...document.querySelectorAll('.poker-public-display .public-card')].map(c=>[c.offsetWidth,c.offsetHeight]);
-      check(sizes.length>=3 && sizes.every(([w,h])=>w>0 && Math.abs(w/h-2/3)<.01) && (!previous||JSON.stringify(sizes)===JSON.stringify(previous)),'public cards retain size and 2:3 ratio in '+['selection','reveal','result'][i]);
-      previous=sizes;
+    renderNow(field.memory);
+    const slots=[...byZone('P1','.poker-grid').children];
+    check(slots.length===16 && new Set(slots.map(n=>n.offsetTop)).size===2 && new Set(slots.map(n=>n.offsetLeft)).size===8 && slots.every(n=>n.querySelector('svg')) && !document.querySelector('.personal-community'),'sixteen face cards in two rows of eight; no community during memory');
+    for(const stage of field.stages.slice(0,2)){
+      renderNow(stage);const hands=[...document.querySelectorAll('.personal-community')];
+      check(hands.length===4 && hands.every(h=>h.querySelectorAll('.public-card').length===3 && [...h.querySelectorAll('.public-card')].every(c=>Math.abs(c.offsetWidth/c.offsetHeight-2/3)<.02)) && !document.querySelector('#floor .public-card'),'three proportional community cards per player after memory');
+    }
+    for(const d of [field.grid8,field.maze8]){
+      renderNow(d);check(document.querySelector('.question-panel .question-body svg,.question-panel .floor-board,.question-panel .zero-board,.question-panel .maze-question') && !document.querySelector('#floor .question-body'),'eight-player shared question displayed on free wall: '+d.currentRound.gameId);
     }
     // Read the center of the button after the actual rotated wall and viewport transforms.
     const point=async(game,node)=>{
@@ -126,6 +129,7 @@ const probe=async function(){
       if(!res.ok)throw Error(await res.text());return res.json();
     };
     renderNow(field.cube_count);
+    const entry=byZone('P1','.numeric-entry-display');check(entry.offsetWidth===180 && entry.offsetTop>byZone('P1','.cube-player-model').offsetHeight,'double-width cube answer clears the full model');
     const before=field.cube_count.playerViews;
     const rotated=await point('cube_count',byZone('P1','.rotate-left'));
     check(rotated.playerViews.P1.camera.azimuthDegrees===(before.P1.camera.azimuthDegrees+270)%360 && rotated.playerViews.P2.camera.azimuthDegrees===before.P2.camera.azimuthDegrees,'rendered left control rotates only the intended player');
@@ -146,17 +150,30 @@ const probe=async function(){
     check(answered.playerViews.P1.done===true && !answered.playerViews.P2.done,'rendered maze cell, heading and confirm reach the engine for player one');
     renderNow(field.lobby);
     check(document.querySelectorAll('.roster-marker').length===8 && getComputedStyle(document.querySelector('.roster-orbit')).animationName!=='none' && !document.querySelector('.lobby-join-hint,.lobby-player-circles'),'eight avatars orbit without the old two lines');
+    const tiles=[...document.querySelectorAll('.shared-game-tile')];
+    check(tiles.length===9 && ['.shared-game-icon-glow','strong','small','.shared-game-prompt'].every(sel=>new Set(tiles.map(t=>t.querySelector(sel).offsetTop)).size===1),'icons, names and instructions align on all nine choices');
+    const joinState=structuredClone(field.lobby);joinState.participantIds.pop();renderNow(joinState);
+    const join=document.querySelector('.shared-join-button'),labels=[...join.children];check(labels.map(n=>n.textContent).join('/')==='按2秒/新增玩家' && labels.every(n=>contained(n.getBoundingClientRect(),join.getBoundingClientRect())),'two lines fit join button');
+    renderNow(field.lobby);
+    const rotor=document.querySelector('.roster-orbit'),marker=rotor.firstElementChild,spin=rotor.getAnimations()[0];
+    check(!document.querySelector('.lobby-heading-roster') && document.querySelector('.lobby-menu-title'),'wall heading without duplicate avatars');
     renderNow(field.preview);
-    const caption=document.querySelector('.orbit-caption');
-    check(caption.querySelector('strong').textContent==='8' && caption.querySelector('span').textContent==='位玩家' && !document.querySelector('.orbit-confirm'),'ring center shows only the two-line player count');
-    check((await point('menu',caption)).phase===field.preview.phase,'floor center does not confirm');
+    check(rotor===document.querySelector('.roster-orbit') && marker===rotor.firstElementChild && spin===rotor.getAnimations()[0] && !document.querySelector('.orbit-caption,.orbit-confirm'),'selection retains live orbit animation and empty center');
+    check((await point('menu',rotor)).phase===field.preview.phase,'floor center does not confirm');
     check((await point('menuCancel',document.querySelector('.shared-preview-wall-cancel'))).phase==='lobby','original wall cancel returns to lobby');
-    check((await point('menu',document.querySelector('.shared-preview-wall-confirm'))).phase==='tutorial','original wall confirm starts tutorial');
+    const tutorial=await point('menu',document.querySelector('.shared-preview-wall-confirm'));renderNow(tutorial);
+    check(tutorial.phase==='tutorial' && document.querySelector('#floor .shared-tutorial-complete') && rotor===document.querySelector('.roster-orbit'),'wall confirm opens tutorial with centered hold inside same live ring');
     for(const f of [field.countdown,...field.countdowns]){
       renderNow(f);const all=[...document.querySelectorAll('.game-countdown')];
-      check(all.length>f.participantIds.length && all.every(n=>getComputedStyle(n).fontSize==='320px' && n.offsetHeight<=n.parentElement.clientHeight),'all rendered countdown digits match 320px and fit '+f.currentRound.gameId+' / '+f.participantIds.length);
+      check(all.length>=f.participantIds.length && !document.querySelector("#floor .game-countdown") && all.every(n=>getComputedStyle(n).fontSize==='320px' && n.offsetHeight<=n.parentElement.clientHeight),'all rendered countdown digits match 320px and fit '+f.currentRound.gameId+' / '+f.participantIds.length);
     }
     renderNow(field.stages[0]);
+    const sixteen=[...document.querySelectorAll('[data-zone-id="P1"] .poker-slot')];
+    for(let i=0;i<sixteen.length;i++){
+      const hit=await point('selection',sixteen[i]);if(hit.playerViews.P1.selected.join(',')!==String(i))throw Error('Incorrect poker index: '+i);
+      await point('selection',sixteen[i]);
+    }
+    check(sixteen.length===16,'all 16 actual hit centers select and deselect the correct index across both rows');
     for(const step of [0,1,2]){
       const btn=byZone('P1','.poker-confirm');
       check(btn.textContent.endsWith(step+'/2') && btn.dataset.ready===String(step===2) && !byZone('P1','.selection-count'),'count and enabled state match '+step+' selected cards');
@@ -164,11 +181,18 @@ const probe=async function(){
     }
     check((await point('selection',byZone('P1','.poker-confirm'))).playerViews.P1.locked,'raised ready button locks the chosen two cards');
     renderNow(field.rankedPoker);
+    check(document.querySelector(".door-poker-wall .poker-standings") && !document.querySelector("#floor .poker-standings") && [...document.querySelectorAll(".poker-standing")].every(n=>contained(n.getBoundingClientRect(),n.closest(".door-poker-wall").getBoundingClientRect())),"eight hands fit the free doorway wall");
     const avatars=[...document.querySelectorAll('.poker-standing .scientist-avatar')].map(a=>a.getBoundingClientRect());
     check(avatars.length===8 && Math.max(...avatars.map(r=>r.top))-Math.min(...avatars.map(r=>r.top))<1,'eight avatar centers line up independent of name width');
+    for(const row of field.rankedPoker.finalRankings){
+      const spoke=rotor.querySelector('[data-id="'+row.zoneId+'"]');
+      check(spoke.dataset.rank===String(row.rank) && spoke.textContent.includes(row.score+' 分'),'orbit score and competition rank: '+row.zoneId);
+    }
     const rows=field.rankedPoker.results[0].rows.slice().sort((a,b)=>(a.rank??99)-(b.rank??99));
-    check([...document.querySelectorAll('.poker-standing')].every((r,i)=>r.dataset.player===rows[i].zoneId && r.querySelector('.poker-type').textContent===(rows[i].pokerHand?.name??'未選滿')) && document.querySelectorAll('.poker-standing').length===8,'eight floor hands in settled rank order, incomplete last');
-    check(rows.filter(r=>r.pokerHand).every(r=>byZone(r.zoneId,'.poker-hand-strip').querySelectorAll('svg').length===5 && byZone(r.zoneId,'.poker-hand-strip').innerHTML===document.querySelector('[data-player="'+r.zoneId+'"] .poker-hand-strip').innerHTML),'every completed player sees the same five card pictures and outlines on wall and floor');
+    check([...document.querySelectorAll('.poker-standing')].every((r,i)=>r.dataset.player===rows[i].zoneId && r.querySelector('.poker-type').textContent===(rows[i].pokerHand?.name??'未選滿')) && document.querySelectorAll('.poker-standing').length===8,'eight door-wall hands in settled rank order, incomplete last');
+    check(rows.filter(r=>r.pokerHand).every(r=>byZone(r.zoneId,'.poker-hand-strip').querySelectorAll('svg').length===5 && byZone(r.zoneId,'.poker-hand-strip').innerHTML===document.querySelector('[data-player="'+r.zoneId+'"] .poker-hand-strip').innerHTML),'every completed player sees the same five card pictures and outlines on personal and comparison walls');
+    renderNow({...field.map_view,phase:'paused'});const pause=document.querySelector('#overlay').getBoundingClientRect(),ring=document.querySelector('#floor').getBoundingClientRect();
+    check(rotor===document.querySelector('.roster-orbit') && (pause.right<=ring.left+1 || pause.left>=ring.right-1 || pause.bottom<=ring.top+1 || pause.top>=ring.bottom-1),'pause notice stays on wall and does not cover score ring');
     renderNow(data[4]);const first=document.querySelector('.final-results-wall [data-rank="1"].final-player-zone'),wall=first.closest('.final-results-wall');
     const c=first.getBoundingClientRect(),w=wall.getBoundingClientRect();
     check(wall.querySelectorAll('.final-player-zone').length===3 && Math.abs((c.top+c.bottom)-(w.top+w.bottom))<1 && Math.abs((c.left+c.right)-(w.left+w.right))<1,'actual champion card centered between runner-up and third');

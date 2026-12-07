@@ -20,7 +20,7 @@ import { renderMapSvg } from './maze-locate/render.mjs';
 import { slitherlinkBoardSvg } from './slitherlink-board.mjs';
 import { sharedTutorialWalls, illustratedTutorial } from './tutorial-presentation.mjs';
 import { getGameTutorial } from './tutorial-content.mjs';
-import { compareStageStateFreshness, scoreboardColumnCount, stageStructureKey, floorPlayerScoreLayout } from './stage-rendering.mjs';
+import { compareStageStateFreshness, scoreboardColumnCount, stageStructureKey } from './stage-rendering.mjs';
 
 const $ = (selector) => document.querySelector(selector);
 const audioUnlock = document.createElement('button');
@@ -713,6 +713,10 @@ function renderPokerZone(body, panel, q, elapsedMs, config) {
   body.classList.add('poker-body');
   const { communityEnd, memoryEnd, selectionEnd } = pokerTiming(config);
   const stage = pokerStage(elapsedMs, config);
+  if (q.community?.length && stage!=='memory') {
+    const row=el('div','personal-community');positionPlayerRect(row,config.selectionInfoRect);
+    row.append(el('strong','','公共牌'),...q.community.map(pokerCardImage));body.append(row);
+  }
   if (stage === 'community') {
     body.append(el('div', 'poker-preview-message', '先看公共牌'), el('div', 'compact-info', '接著記憶 16 張牌的位置'));
     return;
@@ -722,12 +726,15 @@ function renderPokerZone(body, panel, q, elapsedMs, config) {
   grid.classList.toggle('poker-memorizing', memory);
   grid.setAttribute('aria-disabled', String(memory));
   grid.style.cssText = `position:absolute;left:${config.cardGridRect.x}px;top:${config.cardGridRect.y - 128}px;width:${config.cardGridRect.width}px;height:${config.cardGridRect.height}px`;
+  grid.style.gridTemplateColumns='repeat('+config.memoryGridColumns+',minmax(0,1fr))';
+  grid.style.gridTemplateRows='repeat('+config.memoryGridRows+',minmax(0,1fr))';
   const cards = q.cards;
   for (let i = 0; i < 16; i++) {
     const selected = panel.selected?.includes(i);
     const label = memory ? cards?.[i] : String.fromCharCode(65 + i);
-    const card = el('div', `${memory ? 'card-face' : 'card-back'}${selected ? ' selected' : ''}`, label ?? String.fromCharCode(65 + i));
-    if (memory && /[♦♥]/.test(label ?? '')) card.classList.add('red');
+    const card=el('div','poker-slot');
+    const face=memory && label ? pokerCardImage(label) : el('div','playing-card-back',String.fromCharCode(65+i));
+    face.classList.toggle('selected',Boolean(selected));card.append(face);
     grid.append(card);
   }
   body.append(grid);
@@ -838,79 +845,45 @@ function sequencePhase(round, config) {
 }
 
 function renderFloor(data) {
-  floor.replaceChildren();
-  floor.classList.toggle('shared-floor-controls-active', ['tutorial','lobby','game_preview'].includes(data.phase));
-  if (data.phase === 'idle') {
-    const logo = el('img', 'idle-logo');
-    logo.src = '/icons/logo-704.png';
-    logo.alt = '腦力競賽・光域704';
-    logo.draggable = false;
-    floor.append(logo);
-    return;
-  }
-  if (data.phase === 'lobby' || data.phase === 'game_preview') {
-    const ids=data.participantIds ?? [];
-    const scene=el('div','roster-orbit-scene');
-    const rotor=el('div','roster-orbit');
-    ids.forEach((id,i)=>{
-      const spoke=el('div','roster-spoke');spoke.style.setProperty('--angle',(i*360/ids.length)+'deg');
-      const marker=el('div','roster-marker');marker.append(playerIdentity(id,'portrait','orbit-identity'));spoke.append(marker);rotor.append(spoke);
-    });
-    scene.append(rotor);
-    const count=el('div','orbit-caption');
-    count.append(el('strong','roster-count',String(ids.length)),el('span','','位玩家'));
-    scene.append(count);
-    floor.append(scene);return;
-  }
-  if (data.phase === 'tutorial' && data.selectedGame) {
-    const box = el('div', 'shared-floor-screen shared-tutorial-floor');
-    box.append(el('div', 'floor-title', '教學完成・全體共用'));
-    box.append(el('div', 'shared-floor-description', '看完牆面示範後，任一玩家長按中央開始'));
-    const controls = el('div', 'shared-floor-controls shared-tutorial-controls');
-    controls.style.width = `${TUTORIAL_BUTTON_DIAMETER}px`;
-    controls.style.height = `${TUTORIAL_BUTTON_DIAMETER}px`;
-    const button = el('div', 'shared-floor-action shared-tutorial-complete');
-    button.setAttribute('role', 'progressbar');
-    button.setAttribute('aria-label', '長按完成教學，全體開始遊戲');
-    button.setAttribute('aria-valuemin', '0'); button.setAttribute('aria-valuemax', '100');
-    const label = el('div', 'tutorial-hold-content');
-    label.append(el('strong', 'tutorial-hold-label', '長按開始'), el('span', 'tutorial-hold-time'),
-      el('small', '', '持續按住・滿圈即開始'));
-    button.append(label); controls.append(button);
-    box.append(controls);
-    floor.append(box);
-    return;
-  }
-  if (data.phase === 'countdown') return renderCountdown(data, floor);
-  if (data.phase === 'final_results') return renderFinalThanks(data);
-  if(data.phase==='round_results' && data.results?.[0]?.gameId==='memory_poker')return renderPokerStandings(data);
-  if (['playing', 'round_results'].includes(data.phase)) return renderFloorPlayerScores(data);
-  if (!['player-panels', 'player-only'].includes(data.layout?.questionDisplayMode)) {
-    renderQuestionDisplay(data, floor);
-    return;
-  }
-  if (data.phase === 'idle') return showTitle('704 腦力競賽', '等待工作人員開始場次', floor);
-  if (['lobby', 'game_preview', 'tutorial', 'countdown'].includes(data.phase)) {
-    const count = data.layout.participantCount ?? 0;
-    const title = count < 4 ? `${count} 位玩家・使用 4 人場域版型` : `${count} 人場域版型已套用`;
-    const subtitle = count
-      ? '請依自己的角色頭像與名字，移至牆面對應的答題區。新增玩家由工作人員操作。'
-      : '等待工作人員加入玩家；加入後依角色頭像前往對應區域。';
-    showTitle(title, subtitle, floor);
-    if (data.phase === 'game_preview' && data.selectedGame) {
-      floor.append(el('div', 'floor-subtitle', data.notice ?? `請確認「${gameNames[data.selectedGame] ?? '小遊戲'}」或返回選單。`));
-    } else if (data.phase === 'tutorial' && data.selectedGame) {
-      floor.append(el('div', 'floor-subtitle', `${gameNames[data.selectedGame] ?? '小遊戲'}：${tutorial[data.selectedGame] ?? ''}`));
-    } else if (data.phase === 'countdown') {
-      floor.append(el('div', 'floor-title', String(Math.max(1, Math.ceil((data.currentRound?.countdownMs ?? 0) / 1000)))));
+  // Keep the rotating nodes mounted across selection, clocks, answers and results.
+  // Rebuilding them resets CSS animation time and makes the ring jump.
+  if(data.phase==='idle'){
+    if(!floor.querySelector('.idle-logo')){
+      const logo=el('img','idle-logo');logo.src='/icons/logo-704.png';logo.alt='腦力競賽・光域704';floor.replaceChildren(logo);
     }
     return;
   }
-  if (data.phase === 'paused' || data.phase === 'resume_countdown') return showTitle(data.phase === 'paused' ? '遊戲暫停' : '即將繼續', data.notice ?? '', floor);
-  if (data.phase === 'round_results') return renderRoundStandings(data, floor);
-  if (data.phase === 'final_results') return renderFinalResult(data, floor);
-  if (data.phase === 'playing') return renderPlayerProgress(data, floor);
-  showTitle('704 腦力競賽', data.notice ?? '', floor);
+  let rotor=floor.querySelector('.roster-orbit');
+  if(!rotor){
+    const scene=el('div','roster-orbit-scene');rotor=el('div','roster-orbit');scene.append(rotor);floor.replaceChildren(scene);
+  }
+  const ids=data.participantIds??[],ranks=new Map((data.finalRankings??[]).map(r=>[r.zoneId,r]));
+  const ranked=[...ranks.values()].some(r=>r.roundsPlayed>0 || r.score>0);
+  for(const spoke of [...rotor.children])if(!ids.includes(spoke.dataset.id))spoke.remove();
+  ids.forEach((id,i)=>{
+    let spoke=rotor.querySelector('[data-id="'+id+'"]');
+    if(!spoke){
+      spoke=el('div','roster-spoke');spoke.dataset.id=id;const marker=el('div','roster-marker');
+      const identity=playerIdentity(id,'portrait','orbit-identity');identity.prepend(el('strong','orbit-score'));
+      marker.append(identity);spoke.append(marker);rotor.append(spoke);
+      const t=rotor.getAnimations()[0]?.currentTime,spin=identity.getAnimations()[0];if(spin && t!=null)spin.currentTime=t;
+    }
+    spoke.style.setProperty('--angle',(i*360/ids.length)+'deg');
+    const row=ranks.get(id),rank=ranked?row?.rank:null;
+    spoke.dataset.rank=String(rank??0);setTextIfChanged(spoke.querySelector('.orbit-score'),(rank?'第 '+rank+' 名 ・ ':'')+(row?.score??0)+' 分');
+  });
+  let controls=floor.querySelector('.shared-tutorial-controls');
+  if(data.phase!=='tutorial'){controls?.remove();return;}
+  if(!controls){
+    controls=el('div','shared-floor-controls shared-tutorial-controls');
+    controls.style.width=controls.style.height=TUTORIAL_BUTTON_DIAMETER+'px';
+    const button=el('div','shared-floor-action shared-tutorial-complete');
+    button.setAttribute('role','progressbar');button.setAttribute('aria-label','按住 1 秒開始遊戲');
+    button.setAttribute('aria-valuemin','0');button.setAttribute('aria-valuemax','100');
+    const label=el('div','tutorial-hold-content');label.append(el('strong','tutorial-hold-label','長按開始'),el('span','tutorial-hold-time'),el('small','','按住 1 秒開始遊戲'));
+    button.append(label);controls.append(button);floor.append(controls);
+  }
+  paintTutorialProgress();
 }
 
 function renderQuestionDisplay(data, target) {
@@ -1004,72 +977,6 @@ function renderQuestionPanel(panel, data) {
   return node;
 }
 
-function renderFloorPlayerScores(data) {
-  const center = el('div', 'floor-score-center');
-  const hasFloorQuestion = !['player-panels', 'player-only'].includes(data.layout?.questionDisplayMode);
-  const result = data.results?.[0];
-  if (data.phase === 'playing' && hasFloorQuestion) renderQuestionDisplay(data, center);
-  else if (data.phase === 'round_results' && hasFloorQuestion) renderQuestionDisplay(data, center);
-  else showTitle(data.phase === 'final_results' ? '本場總成績'
-    : data.phase === 'round_results' ? `${result?.gameName ?? ''}・本輪結算` : '本輪玩家進度',
-    data.phase === 'playing' ? `${gameNames[data.currentRound?.gameId] ?? ''}・第 ${data.currentRound?.round ?? ''} 輪`
-      : data.phase === 'final_results' ? '請查看自己牆面上的最終名次' : '請查看各自站位的地板成績', center);
-  floor.append(center);
-  const totals = new Map(cumulativeStandings(data).map(row => [row.zoneId, row]));
-  const positions = floorPlayerScoreLayout(data.zones ?? [], data.layout?.floorRect, data.participantIds ?? []);
-  for (const position of positions) {
-    const id = position.zoneId;
-    const player = data.playerViews?.[id] ?? {};
-    const total = totals.get(id);
-    const card = el('section', 'floor-player-score');
-    card.dataset.playerId = id;
-    card.dataset.rotation = String(position.rotation);
-    card.style.cssText = `left:${position.x}px;top:${position.y}px;width:${position.width}px;height:${position.height}px;transform:translate(-50%,-50%) rotate(${position.rotation}deg)`;
-    card.append(playerIdentity(id, data.phase === 'playing' ? 'icon' : 'portrait'));
-    if (data.phase === 'round_results') {
-      card.classList.toggle('score-leader', Boolean(total?.leading));
-      card.append(el('strong', '', total?.label ?? '累積總分'),
-        resultScore(total?.score ?? player.score ?? 0, total?.leading ? 1 : null), el('small', '', '累積總分'));
-    } else {
-      const status = player.eliminated ? '本輪淘汰' : player.done ? '答對了!' : '進行中';
-      card.append(el('strong', '', status), resultScore(total?.score ?? player.score ?? 0, null), el('small', '', '累積分數'));
-    }
-    floor.append(card);
-  }
-}
-
-function renderPlayerProgress(data, target) {
-  const wrap = el('div', 'floor-stack scoreboard-screen');
-  wrap.append(el('div', 'floor-title', '本輪玩家進度'));
-  wrap.append(el('div', 'floor-subtitle', `${gameNames[data.currentRound?.gameId] ?? ''}・第 ${data.currentRound?.round ?? ''} 輪`));
-  const grid = el('div', 'result-grid scoreboard');
-  const participantIds = data.currentRound?.participantIds ?? [];
-  grid.style.gridTemplateColumns = `repeat(${scoreboardColumnCount(participantIds.length)}, minmax(0, 1fr))`;
-  for (const zoneId of participantIds) {
-    const player = data.playerViews?.[zoneId] ?? {};
-    const status = player.eliminated ? '本輪淘汰' : player.done ? '答對了!' : '進行中';
-    const item = el('div', 'result-person');
-    item.append(playerIdentity(zoneId, 'icon'), el('strong', '', status));
-    item.append(el('small', '', `累積 ${(player.score ?? 0).toFixed(1)} 分${player.error ? `・${player.error}` : ''}`));
-    grid.append(item);
-  }
-  wrap.append(grid);
-  target.append(wrap);
-}
-
-function renderRoundStandings(data, target) {
-  const wrap = el('div', 'floor-stack scoreboard-screen');
-  wrap.append(el('div', 'floor-title', '目前累積成績'));
-  wrap.append(el('div', 'floor-subtitle', '金色標示目前領先的角色'));
-  const grid = el('div', 'result-grid scoreboard result-scoreboard');
-  const rows = cumulativeStandings(data);
-  grid.style.gridTemplateColumns = `repeat(${target === floor && rows.length > 4 ? 4 : scoreboardColumnCount(rows.length)}, minmax(0, 1fr))`;
-  for (const row of rows) {
-    grid.append(roundScoreCard(row));
-  }
-  wrap.append(grid);
-  target.append(wrap);
-}
 function renderZeroGrid(q = {}, answer = null) {
   const cols = q.cols ?? 5, rows = q.rows ?? 5;
   const wrap = el('div', 'floor-stack zero-grid');
@@ -1277,7 +1184,7 @@ function pokerHandStrip(hand) {
   }
   return strip;
 }
-function renderPokerStandings(data) {
+function renderPokerStandings(data,target) {
   const board=el('div','poker-standings');board.append(el('h2','','本輪牌型排名'));
   const rows=[...(data.results[0].rows)].sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity));
   for(const row of rows) {
@@ -1285,7 +1192,7 @@ function renderPokerStandings(data) {
     item.append(el('strong','poker-place',row.rank?'第 '+row.rank+' 名':'—'),playerIdentity(row.zoneId,'icon'),pokerHandStrip(row.pokerHand),el('strong','poker-type',row.pokerHand?.name??'未選滿'));
     board.append(item);
   }
-  floor.append(board);
+  target.append(board);
 }
 function renderPokerFloor(round) {
   const gameConfig = state?.gameRules?.games?.memory_poker ?? { communityCards: 3, selectedCardsRequired: 2 };
@@ -1449,20 +1356,6 @@ function appendFinalConfetti(target, count = 20, fallDistance = 680) {
   target.append(layer);
 }
 
-function renderFinalThanks(data) {
-  const wrap = el('div', 'final-thanks');
-  appendFinalConfetti(wrap, 48, (data.layout?.floorRect?.height ?? 1408) + 80);
-  const content = el('div', 'final-thanks-content');
-  const logo = el('img', 'final-thanks-logo');
-  logo.src = '/icons/logo-704.png';
-  logo.alt = '腦力競賽・光域704';
-  logo.draggable = false;
-  content.append(logo, el('div', 'final-thanks-title', '感謝遊玩'),
-    el('div', 'final-thanks-message', '每一次思考，都是精彩的挑戰。'),
-    el('div', 'final-thanks-invitation', '期待下次，再一起動動腦！'));
-  wrap.append(content);
-  floor.append(wrap);
-}
 function renderFinalResult(data, target = floor) {
   const wrap = el('div', 'floor-stack scoreboard-screen'); wrap.append(el('div', 'floor-title', '本場總成績'));
   const grid = el('div', 'result-grid scoreboard result-scoreboard');
@@ -1535,7 +1428,8 @@ function renderExitControl(data) {
     const button = el('div', 'shared-exit-button shared-join-button');
     button.setAttribute('role', 'button');
     button.setAttribute('aria-disabled', String(full));
-    button.append(el('span', 'join-plus', full ? '✓' : '＋'), el('span', '', full ? '玩家已滿' : '長按 2 秒新增玩家'));
+    if(full) button.append(el('span','','玩家已滿'));
+    else button.append(el('span','join-duration','按2秒'),el('strong','','新增玩家'));
     const rect = EXIT_BUTTONS.request;
     button.style.cssText = `left:${rect.x * 100}%;top:${rect.y * 100}%;width:${rect.width * 100}%;height:${rect.height * 100}%`;
     node.append(button, el('div', 'join-player-count', `${count} / ${maximum} 位玩家`));
@@ -1651,25 +1545,12 @@ function renderNow(data) {
     }
     if (data.phase === 'game_preview' && !data.randomSelection?.spinning) renderPreviewMask(data, zones);
     if (data.phase === 'lobby') {
-      // Lower the title and roster within the physical left wall; input stays in the original menu zones.
+      // Keep the title above all menu options; touch regions stay fixed.
       const leftWall = sharedTutorialWalls((data.menuZones ?? []).filter(zone => zone.rotationDegrees === 0 && zone.rect.y === 0))[0];
       if (leftWall) {
         const heading = el('div', 'shared-lobby-heading');
         heading.append(el('strong', 'lobby-menu-title', '請選擇遊戲'));
-        const roster = el('div', 'lobby-heading-roster');
-        roster.setAttribute('aria-label', `目前已加入 ${data.participantIds?.length ?? 0} 位玩家`);
-        for (const id of data.participantIds ?? []) {
-          const scientist = scientistForPlayer(id);
-          if (!scientist) continue;
-          const avatar = el('img', 'lobby-heading-avatar');
-          avatar.src = scientist.avatar;
-          avatar.alt = scientist.name;
-          avatar.title = scientist.name;
-          avatar.draggable = false;
-          roster.append(avatar);
-        }
-        heading.append(roster);
-        heading.style.cssText = rectStyle({ ...leftWall.rect, y: leftWall.rect.y + 64, height: 128 });
+        heading.style.cssText = rectStyle({ ...leftWall.rect, y: leftWall.rect.y + 34, height: 76 });
         heading.dataset.face = '0';
         zones.append(heading);
       }
@@ -1681,7 +1562,13 @@ function renderNow(data) {
     const walls = sharedTutorialWalls(data.menuZones ?? [], data.layout?.floorRect);
     for (const wall of finalResultWalls(rankings, walls)) zones.append(renderFinalWall(wall, rankings));
   } else if (!idle) {
-    for (const panel of data.questionPanels ?? []) zones.append(renderQuestionPanel(panel, data));
+    for (const panel of data.questionPanels ?? []) {
+      if(panel.role==='poker-standings'){
+        const wall=el('section','door-poker-wall');wall.style.cssText=rectStyle(panel.rect);
+        const face=el('div','door-poker-face');face.style.transform='rotate('+panel.rotationDegrees+'deg)';
+        renderPokerStandings(data,face);wall.append(face);zones.append(wall);
+      }else zones.append(renderQuestionPanel(panel,data));
+    }
     for (const zone of data.zones ?? []) zones.append(renderZone(zone, views, data));
   }
   if (!idle) {
@@ -1689,7 +1576,7 @@ function renderNow(data) {
     const exitControl = renderExitControl(data);
     if (exitControl) zones.append(exitControl);
   }
-  renderFloor(opening ? { ...data, phase: 'idle' } : data);
+  renderFloor(data);
   const overlay = $('#overlay');
   if (data.phase === 'paused' || data.phase === 'resume_countdown') {
     overlay.hidden = false; const card = el('div', 'overlay-card', data.phase === 'paused' ? '暫停中' : '準備繼續');

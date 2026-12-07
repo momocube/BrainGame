@@ -1,5 +1,5 @@
 {
-  "rulesVersion": "1.0.26",
+  "rulesVersion": "1.0.27",
   "status": "prototype_in_progress",
   "updatedAt": "2026-12-04",
   "common": {
@@ -254,22 +254,22 @@
         }
       ],
       "numericEntryRect": {
-        "x": 444,
-        "y": 348,
-        "width": 90,
-        "height": 84
+        "x": 352,
+        "y": 422,
+        "width": 180,
+        "height": 54
       },
       "numericKeypadRect": {
         "x": 0,
-        "y": 440,
+        "y": 484,
         "width": 640,
-        "height": 200
+        "height": 156
       },
       "numericConfirmRect": {
         "x": 540,
-        "y": 348,
+        "y": 422,
         "width": 96,
-        "height": 84
+        "height": 54
       },
       "endCondition": "n_minus_one_correct_or_deadline_single_player_requires_completion",
       "ranking": "correct_completion_time",
@@ -439,8 +439,8 @@
       "deckSize": 52,
       "jokers": 0,
       "memoryCards": 16,
-      "memoryGridColumns": 4,
-      "memoryGridRows": 4,
+      "memoryGridColumns": 8,
+      "memoryGridRows": 2,
       "memorySeconds": 20,
       "selectionSeconds": 10,
       "revealCountdownSeconds": 3,
@@ -449,16 +449,16 @@
       "selectedCardsRequired": 2,
       "uniqueCardsAcrossMemoryAndCommunity": true,
       "cardGridRect": {
-        "x": 0,
+        "x": 8,
         "y": 208,
-        "width": 640,
-        "height": 336
+        "width": 624,
+        "height": 224
       },
       "selectionInfoRect": {
-        "x": 0,
-        "y": 552,
-        "width": 640,
-        "height": 64
+        "x": 12,
+        "y": 442,
+        "width": 616,
+        "height": 184
       },
       "confirmRect": {
         "x": 0,

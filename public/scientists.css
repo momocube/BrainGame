@@ -186,3 +186,51 @@
 .poker-standing>.player-identity{justify-self:stretch;display:grid;grid-template-columns:80px minmax(0,1fr);align-items:center;justify-items:start;gap:24px;padding-left:32px;text-align:left}
 .poker-standing>.player-identity .scientist-name{white-space:nowrap;text-align:left}
 .cube-player-body>.numeric-confirm,.solid-player-body>.puzzle-confirm{background:#206e60;border:3px solid #84e2c7;font-size:30px}
+
+/* v34: retain the full selection touch areas while raising the artwork as one group. */
+.lobby-menu-title{font-size:48px;line-height:1.15}
+.shared-menu-body .shared-game-tile{padding:0 16px 92px;align-content:center;grid-template-rows:220px 48px 36px 36px;align-items:center}
+.shared-menu-body .shared-game-tile strong{line-height:1.15}
+.shared-join-button{white-space:normal;text-align:center;font-size:28px;line-height:1.18;letter-spacing:0;gap:6px;padding:6px}
+.shared-join-button .join-duration{font-size:24px}
+.cube-player-body>.numeric-entry-display{display:flex;flex-direction:row;align-items:center;justify-content:center;gap:8px}
+.cube-player-body .numeric-entry-label{font-size:18px;white-space:nowrap;flex:none}.cube-player-body .numeric-entry-value{width:auto;min-width:54px}
+.cube-player-body .number-pad .key{font-size:27px}
+#floor:has(.roster-orbit){padding:0;border:0}
+.roster-orbit,.orbit-identity{will-change:transform;animation-name:orbit-spin}
+@keyframes orbit-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
+.roster-spoke,.roster-marker{transition:transform .5s ease}
+.orbit-score{font-size:30px;line-height:1.15;white-space:nowrap;color:#e1fff7;font-variant-numeric:tabular-nums}
+.roster-spoke[data-rank="1"]{--medal:#ffcf56;--metal:#614714}
+.roster-spoke[data-rank="2"]{--medal:#dce6ee;--metal:#394859}
+.roster-spoke[data-rank="3"]{--medal:#e7a77a;--metal:#623e2c}
+.roster-marker .scientist-avatar{border:5px solid var(--medal,#80e3d8);background:var(--metal,#102735);border-radius:22%}
+.orbit-score{color:var(--medal,#defaf2)}
+@media(prefers-reduced-motion:reduce){.roster-orbit,.orbit-identity{animation:none}.roster-spoke,.roster-marker{transition:none}}
+.poker-body .poker-grid{gap:0;display:grid}
+.poker-grid.poker-memorizing::after{display:none}
+.poker-slot{display:grid;place-items:center;min-width:0;min-height:0;container-type:size}
+.poker-slot>.public-card,.poker-slot>.playing-card-back{width:min(90cqw,62cqh);aspect-ratio:2/3;border:2px solid #bdc9d3;border-radius:7px;overflow:hidden}
+.poker-slot>.public-card,.personal-community .public-card{background:#fffaf1;color:#17212a}
+.poker-slot>.public-card.red,.personal-community .public-card.red{color:#b62b46}
+.poker-slot svg,.personal-community svg,.door-poker-wall .hand-card svg{width:100%;height:100%;display:block}
+.playing-card-back{display:grid;place-items:center;background:repeating-linear-gradient(45deg,#173c53 0 6px,#20475e 6px 8px);color:#fff;font:bold 32px/1 sans-serif}
+.playing-card-back.selected{background:#165d53;border:4px solid #81ffdd}
+.personal-community{display:flex;align-items:center;justify-content:center;gap:14px;border-top:2px solid #42606e}
+.personal-community>strong{font-size:27px;color:#d9f8ee}
+.personal-community .public-card{height:90%;width:auto;aspect-ratio:2/3;flex:none;border:3px solid #b9c5cf;border-radius:9px}
+.door-poker-wall{position:absolute;overflow:hidden;background:#101f30;border:2px solid #526d7e}
+.door-poker-face{width:100%;height:100%;display:grid;place-items:center}
+.door-poker-wall .poker-standings{width:100%;height:100%;padding:9px 5px;gap:4px}
+.door-poker-wall h2{font-size:30px;margin:0 0 5px}
+.door-poker-wall .poker-standing{grid-template-columns:51px 112px minmax(0,1fr) 70px;flex:0 1 66px;border-radius:8px}
+.door-poker-wall .poker-place,.door-poker-wall .poker-type,.door-poker-wall .scientist-name{font-size:16px;line-height:1.2}
+.door-poker-wall .player-identity{grid-template-columns:33px minmax(0,1fr);justify-content:start;padding:0;gap:4px}
+.door-poker-wall .scientist-avatar{width:32px;height:32px}
+.door-poker-wall .poker-hand-strip{gap:2px}
+.door-poker-wall .hand-card{width:36px;height:54px;border-width:2px;border-radius:4px}
+
+.opening-mode #floor:has(.roster-orbit),.lobby-arrival #floor:has(.roster-orbit){opacity:1}
+
+/* Pause notices belong on the main wall; keep the score ring visible. */
+#venue:has(.roster-orbit) #overlay:not([hidden]){inset:0 auto auto 640px;width:2048px;height:640px;background:#081426f5;font-size:42px}

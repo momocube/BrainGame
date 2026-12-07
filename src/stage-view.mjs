@@ -38,8 +38,15 @@ export function createStageSnapshot(engine, rules, zones) {
   if (['slitherlink', 'minesweeper'].includes(sourceGameId) || individual3dQuestion) {
     snapshot.questionPanels = [];
     snapshot.layout.questionDisplayMode = 'player-only';
-    snapshot.layout.floorRole = 'standings';
   }
+  const door=zones.profilePlan?.questionPanelSlots?.['entrance-question'];
+  if(sourceGameId==='memory_poker'){
+    snapshot.questionPanels=engine.state.phase==='round_results' && door ? [{...door,id:'poker-wall',role:'poker-standings'}] : [];
+    snapshot.layout.questionDisplayMode='player-only';
+  }else if(door && !snapshot.questionPanels?.length && snapshot.layout.questionDisplayMode==='floor' && ['zero_sum_grid','map_view','cube_count','solid_puzzle'].includes(sourceGameId)){
+    snapshot.questionPanels=[{...door,id:'door-question'}];snapshot.layout.questionDisplayMode='player-panels';
+  }
+  snapshot.layout.floorRole='roster';
   const playerViews = Object.fromEntries(engine.zones.map((zone) => {
     const participant = engine.state.participants[zone.id];
     return [zone.id, {

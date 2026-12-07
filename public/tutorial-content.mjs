@@ -43,15 +43,15 @@ const tutorials = {
       number(config, 'communityRevealSeconds', 0) > 0
         ? `先看公共牌，再記憶 ${number(config, 'memoryCards', 16)} 張牌 ${number(config, 'memorySeconds', 20)} 秒。`
         : `先記憶 ${number(config, 'memoryCards', 16)} 張牌 ${number(config, 'memorySeconds', 20)} 秒；此時不顯示公共牌，不能選牌。`,
-      `蓋牌後公開 ${number(config, 'communityCards', 3)} 張公共牌；選 ${number(config, 'selectedCardsRequired', 2)} 個位置並確認鎖定，組成 ${number(config, 'communityCards', 3) + number(config, 'selectedCardsRequired', 2)} 張牌。不同玩家可選同張。`,
+      `蓋牌後在自己的牆上公開 ${number(config, 'communityCards', 3)} 張公共牌；選 ${number(config, 'selectedCardsRequired', 2)} 個位置並確認鎖定，組成 ${number(config, 'communityCards', 3) + number(config, 'selectedCardsRequired', 2)} 張牌。不同玩家可選同張。`,
       "選滿者到時自動提交；少選者得 0 分。依德州牌型、點數比大小；同分平手，不比花色或選牌速度。"
     ],
     schedule: `記憶 ${number(config, "memorySeconds", 20)} 秒・選牌 ${number(config, "selectionSeconds", 10)} 秒・揭曉 ${number(config, "revealCountdownSeconds", 3)} 秒・共 ${number(config, "rounds", 5)} 輪累積`
   }),
   map_view: (config) => config.questionMode === 'maze_locate' ? ({
     goal: config.answerMode === 'direct_map_cell'
-      ? '看地板上的走廊畫面，在答題牆地圖上找出拍攝者的位置與面向。'
-      : '看地板上的走廊畫面，在迷宮俯視地圖上找出拍攝者站在哪一格、面向哪個方向。',
+      ? '看題目牆上的走廊畫面，在答題牆地圖上找出拍攝者的位置與面向。'
+      : '看題目牆上的走廊畫面，在迷宮俯視地圖上找出拍攝者站在哪一格、面向哪個方向。',
     steps: [
       '畫面中深色是牆、淺色是走道；牆上缺口是岔路，地板橫線一條代表一格，用來數距離。',
       config.answerMode === 'direct_map_cell'
@@ -71,7 +71,7 @@ const tutorials = {
     ],
     schedule: `每輪 ${number(config, 'playSeconds', 30)} 秒・共 ${number(config, 'rounds', 20)} 輪`
   }) : ({
-    goal: "對照地板第一人稱景象與牆面平面圖，找出拍攝者的位置和面向。",
+    goal: "對照題目牆的第一人稱景象與牆面平面圖，找出拍攝者的位置和面向。",
     steps: [
       `選擇 ${number(config, "optionCount", 6)} 個候選之一；答案包含位置與方向，兩者都要正確。`,
       "先點選 A–F，再按牆面底部的確認鍵。",
