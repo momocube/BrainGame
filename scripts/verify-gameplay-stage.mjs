@@ -81,7 +81,9 @@ const probe=async function(){
       }
       check(samples>150,'cube faces match ray tracing at '+az+' / '+el+' degrees');
     }
-    renderNow(data[2]);check(document.querySelector('.solid-player-model [stroke-dasharray]') && document.querySelector('.solid-player-model line:not([stroke-dasharray])'),'partially hidden bounding frame has two line styles');
+    renderNow(data[2]);const png=document.querySelector('.solid-player-model img');await png.decode();
+    check(png.naturalWidth===660 && png.src.endsWith('/v0-0.png'),'puzzle wall decodes the baked initial frame');
+    const pieces=[...document.querySelectorAll('[data-zone-id="P1"] .choice-tile img')];await Promise.all(pieces.map(im=>im.decode()));check(pieces.length===6&&pieces.every(im=>im.naturalWidth===290),'six baked answer pieces decode');
     renderNow(data[3]);check(document.querySelectorAll('.slither-mode').length===8 && document.querySelectorAll('.slither-clear').length===8,'all eight boards show mode and clear controls');
     for(const d of data.slice(4)){
       renderNow(d);
@@ -112,7 +114,7 @@ const probe=async function(){
       check(result.results[0].rows.length===4 && result.results[0].rows.every(row=>{
         const id=row.zoneId;
         if(!byZone(id,'.zone-result-detail')?.textContent.includes('本輪獲得 '+row.score+' 分'))return false;
-        if(game==='cube_count')return byZone(id,'.personal-answer-title').textContent.includes(answer.total+' 個小方塊') && byZone(id,'.player-answer-panel svg');
+        if(game==='cube_count')return byZone(id,'.personal-answer-title').textContent.includes(answer.total+' 個小方塊') && byZone(id,'.player-answer-panel img.spatial-bank-image');
         if(game==='solid_puzzle')return byZone(id,'.puzzle-answer-svg').dataset.choiceId===answer.correctId;
         const cell=byZone(id,'.maze-select-cell.solution');
         return cell?.getAttribute('aria-label').startsWith(answer.correct.cell+'，') && cell.textContent===({north:'↑',south:'↓',east:'→',west:'←'})[answer.correct.heading] && !byZone(id,'.maze-heading-button');
@@ -183,6 +185,8 @@ const probe=async function(){
     const entry=byZone('P1','.numeric-entry-display');check(entry.offsetWidth===180 && entry.offsetTop>byZone('P1','.cube-player-model').offsetHeight,'double-width cube answer clears the full model');
     const before=field.cube_count.playerViews;
     const rotated=await point('cube_count',byZone('P1','.rotate-left'));
+    renderNow(rotated);const turnedImage=byZone('P1','.cube-player-model img'),steadyImage=byZone('P2','.cube-player-model img');await Promise.all([turnedImage.decode(),steadyImage.decode()]);
+    check(turnedImage.src.endsWith('v3-0.png') && steadyImage.src.endsWith('v0-0.png') && turnedImage.naturalWidth===660,'rotating player 1 swaps the baked PNG only on that wall');
     check(rotated.playerViews.P1.camera.azimuthDegrees===(before.P1.camera.azimuthDegrees+270)%360 && rotated.playerViews.P2.camera.azimuthDegrees===before.P2.camera.azimuthDegrees,'rendered left control rotates only the intended player');
     renderNow(field.solid_puzzle);
     for(const tile of document.querySelectorAll('[data-zone-id="P1"] .choice-tile')){

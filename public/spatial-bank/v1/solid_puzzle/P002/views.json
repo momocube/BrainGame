@@ -1,0 +1,129 @@
+{
+  "id": "P002",
+  "difficulty": "easy",
+  "initial": "v0-0.png",
+  "frames": [
+    {
+      "azimuthDegrees": 45,
+      "elevationDegrees": 35,
+      "image": "v0-0.png",
+      "assembled": "fit-v0-0.png"
+    },
+    {
+      "azimuthDegrees": 45,
+      "elevationDegrees": 125,
+      "image": "v0-1.png",
+      "assembled": "fit-v0-1.png"
+    },
+    {
+      "azimuthDegrees": 45,
+      "elevationDegrees": 215,
+      "image": "v0-2.png",
+      "assembled": "fit-v0-2.png"
+    },
+    {
+      "azimuthDegrees": 45,
+      "elevationDegrees": 305,
+      "image": "v0-3.png",
+      "assembled": "fit-v0-3.png"
+    },
+    {
+      "azimuthDegrees": 135,
+      "elevationDegrees": 35,
+      "image": "v1-0.png",
+      "assembled": "fit-v1-0.png"
+    },
+    {
+      "azimuthDegrees": 135,
+      "elevationDegrees": 125,
+      "image": "v1-1.png",
+      "assembled": "fit-v1-1.png"
+    },
+    {
+      "azimuthDegrees": 135,
+      "elevationDegrees": 215,
+      "image": "v1-2.png",
+      "assembled": "fit-v1-2.png"
+    },
+    {
+      "azimuthDegrees": 135,
+      "elevationDegrees": 305,
+      "image": "v1-3.png",
+      "assembled": "fit-v1-3.png"
+    },
+    {
+      "azimuthDegrees": 225,
+      "elevationDegrees": 35,
+      "image": "v2-0.png",
+      "assembled": "fit-v2-0.png"
+    },
+    {
+      "azimuthDegrees": 225,
+      "elevationDegrees": 125,
+      "image": "v2-1.png",
+      "assembled": "fit-v2-1.png"
+    },
+    {
+      "azimuthDegrees": 225,
+      "elevationDegrees": 215,
+      "image": "v2-2.png",
+      "assembled": "fit-v2-2.png"
+    },
+    {
+      "azimuthDegrees": 225,
+      "elevationDegrees": 305,
+      "image": "v2-3.png",
+      "assembled": "fit-v2-3.png"
+    },
+    {
+      "azimuthDegrees": 315,
+      "elevationDegrees": 35,
+      "image": "v3-0.png",
+      "assembled": "fit-v3-0.png"
+    },
+    {
+      "azimuthDegrees": 315,
+      "elevationDegrees": 125,
+      "image": "v3-1.png",
+      "assembled": "fit-v3-1.png"
+    },
+    {
+      "azimuthDegrees": 315,
+      "elevationDegrees": 215,
+      "image": "v3-2.png",
+      "assembled": "fit-v3-2.png"
+    },
+    {
+      "azimuthDegrees": 315,
+      "elevationDegrees": 305,
+      "image": "v3-3.png",
+      "assembled": "fit-v3-3.png"
+    }
+  ],
+  "pieces": [
+    {
+      "id": "A",
+      "image": "piece-A.png"
+    },
+    {
+      "id": "B",
+      "image": "piece-B.png"
+    },
+    {
+      "id": "C",
+      "image": "piece-C.png"
+    },
+    {
+      "id": "D",
+      "image": "piece-D.png"
+    },
+    {
+      "id": "E",
+      "image": "piece-E.png"
+    },
+    {
+      "id": "F",
+      "image": "piece-F.png"
+    }
+  ]
+}

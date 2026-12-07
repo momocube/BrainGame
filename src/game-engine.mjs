@@ -10,6 +10,7 @@ import { resolvePlayerLayout } from './player-layouts.mjs';
 import { loadMazeBank, parseMazeCell, readableMazeProfile, visibleMazePicture } from './maze-bank.mjs';
 import { allViews, carveMaze, cellLabel } from '../public/maze-locate/maze-map.mjs';
 import { cubeColumnsAreReadable } from './cube-visibility.mjs';
+import { pickSpatialImageQuestion } from './spatial-image-bank.mjs';
 import { validateGameRules } from './game-rules.mjs';
 import { EXIT_CONTROL_ZONE, EXIT_BUTTONS, canPlayerExit, exitActionAt } from '../public/exit-control.mjs';
 import { tutorialHoldTarget } from '../public/tutorial-control.mjs';
@@ -564,11 +565,11 @@ function initialPlayerRound(gameId, question, rules, randomInt, sequenceVariantI
   if (gameId === 'minesweeper') return { revealed: [], flags: [], hits: [], safeProgress: 0, doneAtMs: null, penaltyMs: 0, mode: 'reveal' };
   if (gameId === 'zero_sum_grid') return { entry: '', wrongUntilMs: 0, doneAtMs: null, submissions: 0 };
   if (gameId === 'cube_count') return {
-    entry: '', camera: { azimuthDegrees: 45, elevationDegrees: rules.games.cube_count.cameraElevationDegrees ?? 35 },
+    entry: '', camera: { azimuthDegrees: 45, elevationDegrees: question.imageSet ? 35 : rules.games.cube_count.cameraElevationDegrees ?? 35 },
     wrongUntilMs: 0, doneAtMs: null, submissions: 0
   };
   if (gameId === 'solid_puzzle') return {
-    selection: null, camera: { azimuthDegrees: 45, elevationDegrees: 30 },
+    selection: null, camera: { azimuthDegrees: 45, elevationDegrees: question.imageSet ? 35 : 30 },
     choiceOrder: shuffle(question.choices.map(({ id }) => id), randomInt),
     wrongUntilMs: 0, doneAtMs: null, submissions: 0
   };
@@ -714,8 +715,9 @@ function generateQuestion(gameId, round, rules, randomInt, context = {}) {
   switch (gameId) {
     case 'minesweeper': return makeMineBoard(round, config, randomInt);
     case 'zero_sum_grid': return makeZeroGrid(round, config, randomInt);
-    case 'cube_count': return makeCubeModel(round, config, randomInt);
-    case 'solid_puzzle': return makeSolidPuzzle(round, config, randomInt);
+    case 'cube_count': case 'solid_puzzle':
+      if(config.imageBank==='v1') return pickSpatialImageQuestion(gameId,difficultyBand(config,round),randomInt);
+      return gameId==='cube_count'?makeCubeModel(round,config,randomInt):makeSolidPuzzle(round,config,randomInt);
     case 'memory_poker': return makePoker(round, config, randomInt);
     case 'map_view': return makeMapQuestion(round, config, randomInt, context);
     case 'memory_sequence': return makeMemorySequence(round, config, randomInt);
@@ -2417,8 +2419,8 @@ function answerForRound(round) {
   const q = round.question, id = round.gameId;
   if (id === 'minesweeper') return { mineCount: q.mines.length, anchor: q.anchor };
   if (id === 'zero_sum_grid') return { count: q.answers.length, blocks: q.answers };
-  if (id === 'cube_count') return { total: q.total, heights: q.heights, size: q.size };
-  if (id === 'solid_puzzle') return { correctId: q.correctId, missing: q.missing };
+  if (id === 'cube_count') return { total: q.total, heights: q.heights, size: q.size, ...(q.bankId && {bankId:q.bankId}) };
+  if (id === 'solid_puzzle') return { correctId: q.correctId, missing: q.missing, ...(q.bankId && {bankId:q.bankId}) };
   if (id === 'memory_poker') return { community: q.community.map((c) => c.label) };
   if (id === 'map_view') return q.kind === 'maze_locate'
     ? { correctId: q.correctId, correct: q.correct, mazeId: q.mazeId }

@@ -24,12 +24,19 @@ const run = (args, cwd = staging) => {
   if (result.error) throw result.error;
   if (result.status !== 0) throw new Error(`建置失敗 (${result.status}): ${args.join(' ')}`);
 };
+// Copy each file individually: native recursive cp can terminate the Windows process
+// while traversing the image-bank tree, before Forge has a chance to report an error.
+function copyPackageInput(from,to) {
+  if(!fs.statSync(from).isDirectory()){fs.copyFileSync(from,to);return;}
+  fs.mkdirSync(to,{recursive:true});
+  for(const item of fs.readdirSync(from))copyPackageInput(path.join(from,item),path.join(to,item));
+}
 const hash = file => createHash('sha256').update(fs.readFileSync(file)).digest('hex');
 const walk = dir => fs.readdirSync(dir, { withFileTypes: true }).flatMap(e => e.isDirectory() ? walk(path.join(dir, e.name)) : [path.join(dir, e.name)]);
 try {
   for (const name of ['config', 'public', 'src', 'assets', 'resources', 'runtime', 'scripts', 'package.json', 'package-lock.json', 'forge.config.js', 'LICENSE']) {
     const source = path.join(root, name);
-    if (fs.existsSync(source)) fs.cpSync(source, path.join(staging, name), { recursive: true });
+    if (fs.existsSync(source)) copyPackageInput(source, path.join(staging, name));
   }
   const manual = path.join(root, 'docs/704現場操作手冊_v1.md');
   fs.mkdirSync(path.join(staging, 'docs'));

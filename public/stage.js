@@ -1,5 +1,6 @@
 import { displayHand } from './field-controls.mjs';
 import { guideRuns } from './voxel-guides.mjs';
+import { spatialImage } from './spatial-images.mjs';
 import { objectOrthographicSvg, objectPerspectiveSvg } from './object-views.mjs';
 import { createStageAudio } from './stage-audio.mjs';
 import { createPlayerIdentity, characterText, scientistForPlayer } from './scientists.mjs';
@@ -238,7 +239,8 @@ function renderTutorialSolid(gameId, step, config = {}) {
   } else {
     const missing = [[0,0,1],[0,1,1],[0,0,2],[0,1,2]];
     const views = el('div', 'tutorial-orthographic');
-    if (step === 0) views.append(createIsometricSvg(remainingSolidCells([2,2,3], missing), { bounds:[2,2,3], viewWidth:640, viewHeight:310, margin:30, outlineBounds:true, label:'現有物件與完整外框的 3D 示範' }));
+    if(config.imageBank==='v1') views.append(step===0?spatialImage('P001',45,35):spatialImage('P001',45,35,'piece-A','piece-svg'));
+    else if (step === 0) views.append(createIsometricSvg(remainingSolidCells([2,2,3], missing), { bounds:[2,2,3], viewWidth:640, viewHeight:310, margin:30, outlineBounds:true, label:'現有物件與完整外框的 3D 示範' }));
     else views.append(renderShapeCells(missing));
     box.append(views);
     box.append(el('div', step === 2 ? 'tutorial-demo-confirm' : 'tutorial-demo-caption',
@@ -584,7 +586,8 @@ function renderSolidPuzzlePlayer(body, q = {}, panel = {}, config = {}) {
   body.classList.add('puzzle-choice-body', 'solid-player-body');
   const model = el('div', 'solid-player-model');
   positionPlayerRect(model, config.modelRect);
-  model.append(createIsometricSvg(remainingSolidCells(q.target ?? [3, 3, 2], q.missing ?? []), {
+  if(q.bankId) model.append(spatialImage(q.bankId,panel.camera?.azimuthDegrees,panel.camera?.elevationDegrees));
+  else model.append(createIsometricSvg(remainingSolidCells(q.target ?? [3, 3, 2], q.missing ?? []), {
     bounds: q.target ?? [3, 3, 2], azimuthDegrees: panel.camera?.azimuthDegrees ?? 45,
     elevationDegrees: panel.camera?.elevationDegrees ?? 30,
     viewWidth: config.modelRect.width, viewHeight: config.modelRect.height, margin: 8, outlineBounds: true,
@@ -607,6 +610,7 @@ function renderChoices(body, choices, selection, kind, choiceOrder = null, confi
       const model = el('div', 'piece-svg object-piece'); model.innerHTML = objectSvg(item.object, true); tile.append(model);
     } else if (kind === 'map') tile.append(el('small', '', `${item.heading}・${item.x + 1},${item.y + 1}`));
     else if (kind === 'maze') tile.classList.add('maze-choice-tile');
+    else if(item.bankId) tile.append(spatialImage(item.bankId,45,35,'piece-'+item.id,'piece-svg'));
     else tile.append(renderShapeCells(item.cells ?? []));
     grid.append(tile);
   }
@@ -1068,7 +1072,7 @@ function renderCubeViews(q = {}, answer = null, config = {}) {
   const wrap = el('div', 'floor-stack');
   wrap.append(el('div', 'floor-title', answer ? `答案：${answer.total} 個小方塊` : '數出立體堆疊的小方塊總數'));
   const views = el('div', 'matrix-list cube-view-list');
-  const azimuths = config.cameraAzimuthDegrees ?? [45, 165, 285];
+  const azimuths = q.bankId ? [45,135,225] : config.cameraAzimuthDegrees ?? [45, 165, 285];
   for (let index = 0; index < azimuths.length; index++) {
     const item = el('div', 'cube-view');
     item.append(el('div', 'cube-view-label', `視角 ${index + 1}・${azimuths[index]}°`));
@@ -1079,6 +1083,7 @@ function renderCubeViews(q = {}, answer = null, config = {}) {
 }
 
 function createCubeViewSvg(q, azimuthDegrees, elevationDegrees, view = {}) {
+  if(q.bankId) return spatialImage(q.bankId,azimuthDegrees,elevationDegrees);
   const sizeX = q.cols ?? q.size ?? 3, sizeY = q.rows ?? q.size ?? 3;
   const heights = q.heights ?? [];
   const cells = [];
@@ -1188,7 +1193,7 @@ function createIsometricSvg(cells, options = {}) {
       }
     }
   };
-  for (const cell of ghost) drawEdges(cornersOf(cell), '#ffcf32', '3.5', null);
+  for (const cell of ghost) drawEdges(cornersOf(cell), '#ffcf32', '3.5', '6 4');
   if (options.outlineBounds) {
     drawEdges([[0,0,0],[bounds[0],0,0],[0,bounds[1],0],[bounds[0],bounds[1],0],
       [0,0,bounds[2]],[bounds[0],0,bounds[2]],[0,bounds[1],bounds[2]],[bounds[0],bounds[1],bounds[2]]], '#ffffff', '1.5', null, '0.9');
@@ -1197,11 +1202,12 @@ function createIsometricSvg(cells, options = {}) {
 }
 function renderPuzzleFloor(q = {}, answer = null) {
   const wrap = el('div', 'floor-stack');
+  if(q.bankId && !answer){wrap.append(el('div','floor-title','選出能補滿缺口的零件'),spatialImage(q.bankId));return wrap;}
   if (answer) {
     const choice = q.choices?.find((item) => item.id === answer.correctId);
     wrap.classList.add('puzzle-answer-piece');
     wrap.append(el('div', 'floor-title', `正確零件：${answer.correctId}`));
-    if (choice) { const shape = renderShapeCells(choice.cells); shape.classList.add('puzzle-answer-svg'); shape.dataset.choiceId = choice.id; wrap.append(shape); }
+    if (choice) { const shape = q.bankId ? spatialImage(q.bankId,45,35,'piece-'+choice.id,'piece-svg') : renderShapeCells(choice.cells); shape.classList.add('puzzle-answer-svg'); shape.dataset.choiceId = choice.id; wrap.append(shape); }
     return wrap;
   }
   wrap.append(el('div', 'floor-title', '選出能補滿缺口的零件'), el('div', 'floor-subtitle', `目標外框 ${q.target?.join(' × ') ?? ''}　缺口 ${q.missing?.length ?? 0} 個方塊`));

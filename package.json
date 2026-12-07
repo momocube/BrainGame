@@ -13,7 +13,7 @@
     "package:desktop": "electron-forge package",
     "make:desktop": "node scripts/make-desktop.mjs",
     "make:field-test": "node scripts/make-field-test.mjs",
-    "test": "node --test --test-concurrency=1 tests/game-engine.test.mjs tests/map-scene.test.mjs tests/object-views.test.mjs tests/maze-locate.test.mjs tests/game-rules.test.mjs tests/server.test.mjs tests/touch-protocol.test.mjs tests/touch-service-status.test.mjs tests/desktop.test.mjs tests/session-archive.test.mjs tests/touch-service-manager.test.mjs tests/player-zone-geometry.test.mjs tests/tutorial-content.test.mjs tests/stage-rendering.test.mjs tests/player-feedback.test.mjs tests/idle-scene.test.mjs tests/slitherlink.test.mjs tests/audio.test.mjs tests/revision26.test.mjs tests/december-adjustments.test.mjs"
+    "test": "node --test --test-concurrency=1 tests/game-engine.test.mjs tests/map-scene.test.mjs tests/object-views.test.mjs tests/maze-locate.test.mjs tests/game-rules.test.mjs tests/server.test.mjs tests/touch-protocol.test.mjs tests/touch-service-status.test.mjs tests/desktop.test.mjs tests/session-archive.test.mjs tests/touch-service-manager.test.mjs tests/player-zone-geometry.test.mjs tests/tutorial-content.test.mjs tests/stage-rendering.test.mjs tests/player-feedback.test.mjs tests/idle-scene.test.mjs tests/slitherlink.test.mjs tests/audio.test.mjs tests/revision26.test.mjs tests/december-adjustments.test.mjs tests/spatial-image-bank.test.mjs"
   },
   "engines": {
     "node": ">=22.13.0"

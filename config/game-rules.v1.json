@@ -193,6 +193,7 @@
       ]
     },
     "cube_count": {
+      "imageBank": "v1",
       "displayName": "3D 數方塊",
       "rounds": 10,
       "playSeconds": 60,
@@ -321,6 +322,7 @@
       ]
     },
     "solid_puzzle": {
+      "imageBank": "v1",
       "questionMode": "rotatable_notch",
       "displayName": "立體拼圖",
       "rounds": 20,
