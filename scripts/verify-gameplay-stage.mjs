@@ -9,7 +9,8 @@ poker.tick(20000);poker.act('P1',{type:'toggle_card',index:0});poker.act('P1',{t
 const final=start('slitherlink');final.endSession();
 const ranked=snap(final);ranked.finalRankings.forEach((p,i)=>{p.rank=i+1;p.score=8-i});
 const extreme=structuredClone(ranked);extreme.finalRankings.forEach((r,i)=>{r.rank=i?2:1;r.score=i?5:8;});
-const data=[snap(seq),snap(poker),snap(solid),snap(start('slitherlink')),ranked,snap(final),extreme];
+const finalCount=n=>{const e=start('slitherlink',n);e.endSession();const d=snap(e);d.finalRankings.forEach((r,i)=>{r.rank=i+1;r.score=17-i;});return d;};
+const data=[snap(seq),snap(poker),snap(solid),snap(start('slitherlink')),ranked,snap(final),extreme,finalCount(4),finalCount(2),finalCount(1)];
 // Four-player integration fixtures use the venue build's timing and wall geometry.
 const fieldPoker=start('memory_poker',4), timing=rules.games.memory_poker;
 const beforeReveal=snap(fieldPoker);
@@ -21,6 +22,14 @@ fieldPoker.tick(timing.revealCountdownSeconds*1000);
 stages.push(snap(fieldPoker));
 const field={stages,results:{},memory:snap(start('memory_poker',8)),maze8:snap(start('map_view',8)),grid8:snap(start('zero_sum_grid',8))};
 field.beforeReveal=beforeReveal;
+const tickPoker=start('memory_poker',8);field.timerProbe=[snap(tickPoker)];tickPoker.tick(1000);field.timerProbe.push(snap(tickPoker));
+const maze9=start('map_view',8);
+while(maze9.state.currentRound.round<7){maze9.finishRound('deadline');maze9.tick(5000);maze9.tick(3000);}
+const lockedMaze=start('map_view',4),target=lockedMaze.state.currentRound.question.correct;
+lockedMaze.act('P1',{type:'select_position',cell:target.cell});
+lockedMaze.act('P1',{type:'select_heading',heading:target.heading==='north'?'south':'north'});
+lockedMaze.act('P1',{type:'confirm'});field.lockedMaze=snap(lockedMaze);
+field.maze9=snap(maze9);field.maze9Answer=maze9.state.currentRound.question.correct;field.maze1=snap(start('map_view',1));
 field.floorGames=Object.keys(rules.games).map((game,i)=>{
   const engine=start(game,i+1);
   Object.values(engine.state.participants).forEach((p,j)=>{p.totalHalfPoints=[25,22,17,17,8,4,3,0][j];p.roundsPlayed=3;});
@@ -33,6 +42,7 @@ for(const game of ['cube_count','solid_puzzle','map_view']){
   field.results[game]=snap(engine);
 }
 const interactive=Object.fromEntries(['cube_count','solid_puzzle','map_view'].map(game=>[game,start(game,4)]));
+interactive.maze9=maze9;
 const menu=new GameEngine({rules,zones,seedFactory:()=>704});
 menu.startSession({initialPlayerCount:8});field.lobby=snap(menu);menu.selectGame('cube_count');field.preview=snap(menu);
 const cancelMenu=new GameEngine({rules,zones});cancelMenu.startSession({initialPlayerCount:8});cancelMenu.selectGame('cube_count');interactive.menuCancel=cancelMenu;interactive.menu=menu;interactive.slither=start('slitherlink',8);interactive.selection=start('memory_poker',4);interactive.selection.tick(20000);
@@ -88,9 +98,20 @@ const probe=async function(){
     for(const d of data.slice(4)){
       renderNow(d);
       const cards=[...document.querySelectorAll('.final-player-zone')];
-      check(cards.length===8 && new Set(cards.map(x=>x.style.width)).size===1,'all eight cards equal size');
+      check(cards.length===d.finalRankings.length && [...document.querySelectorAll('.final-results-wall')].every(w=>{
+        const box=w.getBoundingClientRect(),areas=[...w.querySelectorAll('.final-player-content')].map(n=>n.getBoundingClientRect());
+        return areas.every(r=>contained(r,box)) && Math.abs(areas.reduce((s,r)=>s+r.width*r.height,0)/(box.width*box.height)-1)<.005;
+      }),'rank cards fill every occupied wall edge to edge for '+cards.length+' players');
+      check(cards.every(c=>[...c.querySelectorAll('.scientist-name,.final-player-award,.result-score-value')].every(n=>{
+        const range=document.createRange();range.selectNodeContents(n);return contained(range.getBoundingClientRect(),c.getBoundingClientRect());
+      })),'names, ranks and scores fit in every full-height card');
       check(cards.every(c=>contained(c.getBoundingClientRect(),c.closest('.final-results-wall').getBoundingClientRect())),'all cards inside assigned walls');
       const center=document.querySelector('[data-wall="left"]'),rect=center.getBoundingClientRect(),rr=[...center.querySelectorAll('.final-player-zone')].map(c=>c.getBoundingClientRect());
+      if(d.finalRankings.filter(r=>r.rank===1).length===1){
+        const medal=center.querySelector('[data-rank="1"] .final-trophy').getBoundingClientRect();
+        const delta=rect.width>rect.height?medal.left+medal.right-rect.left-rect.right:medal.top+medal.bottom-rect.top-rect.bottom;
+        check(Math.abs(delta)<1,'sole champion trophy centered along the main wall');
+      }
       check(rr.length<=3 && (d!==data[6] || (rr.length===1 && cards.filter(c=>c.dataset.rank==='2').length===7)),'central wall caps the podium; overflow retains rank');
       check(Math.abs((Math.min(...rr.map(r=>r.left))+Math.max(...rr.map(r=>r.right)))-(rect.left+rect.right))<1,'champion group centered');
     }
@@ -104,6 +125,7 @@ const probe=async function(){
       for(const row of result.results[0].rows){
         const id=row.zoneId;
         if(game==='map_view'){
+          check(matchesRect(byZone(id,'.maze-personal-view'),cfg.mazeViewRect) && matchesRect(byZone(id,'.maze-select-map'),cfg.mazeMapRect),id+' upper corridor and smaller map fit configured rectangles');
           check([...byZone(id,'.maze-heading-button').parentElement.querySelectorAll('.maze-heading-button')].every((b,i)=>matchesRect(b,cfg.mazeHeadingButtons[i].rect)) && matchesRect(byZone(id,'.maze-locate-confirm'),cfg.mazeConfirmRect),id+' maze side controls match touch rectangles');
         }else{
           check(matchesRect(byZone(id,game==='cube_count'?'.cube-player-model':'.solid-player-model'),cfg.modelRect) && cfg.modelRect.width===440 && cfg.modelRect.height===288 && cfg.modelRotateButtons.every(b=>matchesRect(byZone(id,'.rotate-'+b.direction),b.rect)),id+' '+game+' model and rotations fit venue geometry');
@@ -111,6 +133,11 @@ const probe=async function(){
       }
       renderNow(result);
       const answer=result.results[0].answer;
+      if(game==='map_view')check(result.participantIds.every(id=>{
+        const h=byZone(id,'.zone-header'),v=byZone(id,'.maze-personal-view'),caption=byZone(id,'.maze-answer-caption');
+        return h.offsetHeight===128 && v.offsetTop>=0 && [...h.children].every(c=>contained(c.getBoundingClientRect(),h.getBoundingClientRect())) &&
+          caption.offsetLeft>=byZone(id,'.maze-select-map').offsetLeft+byZone(id,'.maze-select-map').offsetWidth;
+      }),'result header and score fit above the corridor; correct cell and heading fit beside the map');
       check(result.results[0].rows.length===4 && result.results[0].rows.every(row=>{
         const id=row.zoneId;
         if(!byZone(id,'.zone-result-detail')?.textContent.includes('本輪獲得 '+row.score+' 分'))return false;
@@ -120,6 +147,11 @@ const probe=async function(){
         return cell?.getAttribute('aria-label').startsWith(answer.correct.cell+'，') && cell.textContent===({north:'↑',south:'↓',east:'→',west:'←'})[answer.correct.heading] && !byZone(id,'.maze-heading-button');
       }),'all four '+game+' walls reveal their score and correct answer');
     }
+    renderNow(field.timerProbe[0]);
+    const liveWall=byZone('P1','.zone-content'), liveClock=byZone('P1','.player-time-value'), firstTime=Number(liveClock.textContent);
+    const liveSpin=document.querySelector('.roster-orbit').getAnimations()[0];
+    renderNow(field.timerProbe[1]);
+    check(liveWall===byZone('P1','.zone-content') && Number(liveClock.textContent)===firstTime-1 && liveSpin===document.querySelector('.roster-orbit').getAnimations()[0],'timer advances without replacing player walls or restarting the floor rotation');
     renderNow(field.memory);
     const slots=[...byZone('P1','.poker-grid').children];
     const communityCentered=row=>{
@@ -165,15 +197,31 @@ const probe=async function(){
     const podium=['P1','P2','P3'].map(id=>getComputedStyle(document.querySelector('.roster-spoke[data-id="'+id+'"] .orbit-rank')));
     const [gold,ice,copper]=podium.map(p=>rgb(p.color));
     check(gold[1]-gold[2]>100 && ice[2]-ice[0]>100 && copper[0]-copper[1]>100 && luminance(gold)>luminance(ice) && luminance(ice)>luminance(copper) &&
-      podium.every(p=>(luminance(rgb(p.color))+.05)/(luminance(rgb(p.backgroundColor))+.05)>4.5),'gold, ice silver and copper have distinct hues, ordered luminance and readable score plaques');
+      podium.every(p=>p.backgroundColor==='rgba(0, 0, 0, 0)' && p.backgroundImage==='none'),'gold, ice silver and copper keep distinct hues and ordered luminance with no background on rank text');
     for(const phase of ['round_results','paused','resume_countdown']){
       const f=field.rankedPoker;renderNow(phase==='round_results'?f:{...f,phase,resumeTarget:'playing',currentRound:null});
       check(document.querySelector('.floor-game-logo')?.dataset.game==='memory_poker' && f.finalRankings.every(r=>
         document.querySelector('.station-score[data-player="'+r.zoneId+'"] strong')?.textContent===r.score+' 分'),'fixed cumulative totals survive '+phase);
     }
-    for(const d of [field.grid8,field.maze8]){
-      renderNow(d);check(document.querySelector('.question-panel .question-body svg,.question-panel .floor-board,.question-panel .zero-board,.question-panel .maze-question') && !document.querySelector('#floor .question-body'),'eight-player shared question displayed on free wall: '+d.currentRound.gameId);
+    renderNow(field.grid8);
+    check(document.querySelector('.question-panel .floor-board,.question-panel .zero-board') && !document.querySelector('#floor .question-body'),'eight-player number grid still uses the free wall');
+    const apart=(a,b)=>a.right<=b.left+.5 || b.right<=a.left+.5 || a.bottom<=b.top+.5 || b.bottom<=a.top+.5;
+    for(const d of [field.maze1,field.map_view,field.maze8,field.maze9,field.lockedMaze,field.results.map_view]){
+      renderNow(d);
+      const pics=document.querySelectorAll('.maze-personal-view>svg');
+      check(!document.querySelector('.question-panel,#floor .maze-question') && pics.length===d.participantIds.length &&
+        d.participantIds.every(id=>{const v=byZone(id,'.maze-personal-view'),m=byZone(id,'.maze-select-map');
+          const h=byZone(id,'.zone-header'),vr=v.getBoundingClientRect();
+          return v.offsetTop>=24 && apart(h.getBoundingClientRect(),vr) &&
+            [...h.querySelectorAll('.scientist-name,.player-game-title,.player-game-clock,.zone-result-heading,.zone-result-detail')].every(n=>{
+              const range=document.createRange();range.selectNodeContents(n);
+              return [...range.getClientRects()].every(r=>apart(r,vr) && contained(r,h.getBoundingClientRect()));
+            }) && v.querySelector('svg') && m.children.length===d.currentRound.question.layout.length**2 && v.offsetTop+v.offsetHeight<=m.offsetTop;}),
+        d.participantIds.length+' individual maze views above maps without extra walls: '+d.currentRound.question.layout.length+'×'+d.currentRound.question.layout.length+' '+d.phase);
     }
+    renderNow(field.lockedMaze);
+    const lockedOverlay=byZone('P1','.answer-error-overlay');
+    check(lockedOverlay && apart(lockedOverlay.getBoundingClientRect(),byZone('P1','.maze-personal-view').getBoundingClientRect()) && !byZone('P2','.answer-error-overlay'),'wrong-answer countdown covers only the answering area of the affected player');
     // Read the center of the button after the actual rotated wall and viewport transforms.
     const point=async(game,node)=>{
       const [b,v]=[node,document.querySelector('#venue')].map(n=>n.getBoundingClientRect());
@@ -203,6 +251,16 @@ const probe=async function(){
     await point('map_view',document.querySelectorAll('[data-zone-id="P1"] .maze-heading-button')[headingIndex]);
     const answered=await point('map_view',byZone('P1','.maze-locate-confirm'));
     check(answered.playerViews.P1.done===true && !answered.playerViews.P2.done,'rendered maze cell, heading and confirm reach the engine for player one');
+    renderNow(answered);
+    check(byZone('P1','.maze-complete-note') && byZone('P1','.maze-personal-view') && byZone('P2','.maze-select-map'),'finished player keeps their picture while others can keep answering');
+    renderNow(field.maze9);
+    const id='P8',q9=field.maze9Answer;
+    const untouched=await point('maze9',byZone(id,'.maze-personal-view'));
+    check(JSON.stringify(untouched.playerViews[id].selection)===JSON.stringify(field.maze9.playerViews[id].selection),'touching the upper corridor does not select a cell');
+    await point('maze9',byZone(id,'.maze-select-cell[aria-label^="'+q9.cell+'，"]'));
+    await point('maze9',byZone(id,'.maze-heading-button[aria-label="選擇朝'+({north:'北',east:'東',south:'南',west:'西'}[q9.heading])+'"]'));
+    const answer9=await point('maze9',byZone(id,'.maze-locate-confirm'));
+    check(field.maze9.currentRound.question.layout.length===9 && answer9.playerViews[id].done && !answer9.playerViews.P1.done,'9×9 cell, direction and confirm submit independently for the eighth player');
     renderNow(field.lobby);
     check(document.querySelectorAll('.roster-marker').length===8 && getComputedStyle(document.querySelector('.roster-orbit')).animationName!=='none' && !document.querySelector('.lobby-join-hint,.lobby-player-circles'),'eight avatars orbit without the old two lines');
     check([...document.querySelectorAll('.roster-marker')].every(n=>n.querySelector('.orbit-rank')?.getClientRects().length===0 && !n.textContent.includes('分')),'unranked avatars have no rank badge or total');
@@ -301,4 +359,4 @@ const server=http.createServer((req,res)=>{
   res.setHeader('content-type',mt[path.extname(file)]??'application/octet-stream');if(req.url==='/stage.js')res.end(fs.readFileSync(file,'utf8')+'\n;('+probe.toString()+')();');else fs.createReadStream(file).pipe(res);
 });await new Promise(r=>server.listen(0,'127.0.0.1',r));
 fs.mkdirSync('tmp',{recursive:true});const profile=fs.mkdtempSync(path.resolve('tmp','chrome-stage-'));const browser=spawn(process.env.CHROME_PATH ?? 'C:/Program Files/Google/Chrome/Application/chrome.exe',['--headless','--no-first-run','--disable-gpu','--disable-extensions','--user-data-dir='+profile,'http://127.0.0.1:'+server.address().port+'/'],{windowsHide:true,stdio:'ignore'});
-browser.once('error',err=>report({error:err.message}));const timeout=setTimeout(()=>report({error:'browser timeout'}),30000);try{const result=await done;console.log(result);if(result.error)process.exitCode=1;}finally{clearTimeout(timeout);browser.kill();server.closeAllConnections();server.close();}
+browser.once('error',err=>report({error:err.message}));const timeout=setTimeout(()=>report({error:'browser timeout'}),30000);try{const result=await done;console.log(result.error ?? `Chrome: ${result.length} checks passed`);if(result.error)process.exitCode=1;}finally{clearTimeout(timeout);browser.kill();server.closeAllConnections();server.close();}

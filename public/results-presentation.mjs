@@ -23,16 +23,15 @@ export function finalResultWalls(rankings, walls) {
   const main=alone ? [wings[0],champions[0],wings[1]].filter(Boolean) : champions.slice(0,3);
   const remaining=sorted.filter(r=>!main.includes(r));
   const groups={left:main,top:remaining.filter((_,i)=>i%2===0),bottom:remaining.filter((_,i)=>i%2===1)};
-  const size=336; // Four fixed-size cards and three 12px gaps fit a 1408px side wall.
   return walls.flatMap(wall=>{
     const name=({0:'left',90:'top',270:'bottom'})[wall.rotationDegrees],rows=groups[name];
     if(!rows?.length)return [];
     const sideways=wall.rotationDegrees%180!==0;
     const width=sideways?wall.rect.height:wall.rect.width,height=sideways?wall.rect.width:wall.rect.height;
-    const offsets=rows.map((row,i)=>name==='left' && alone
-      ? (row===champions[0]?0:row===wings[0]?-1:1)*480
-      : (i-(rows.length-1)/2)*(size+(name==='left'?96:12)));
-    return [{...wall,name,width,height,rows,offsets,columns:rows.length,gridRows:1,cardScale:size/640}];
+    // With one runner-up, extend the champion's backdrop into the unused flank;
+    // keep their name, trophy and score in the physical middle third.
+    const extendChampion = name === 'left' && alone && rows.length === 2;
+    return [{...wall, name, width, height, rows, columns: extendChampion ? 3 : rows.length, extendChampion}];
   });
 }
 

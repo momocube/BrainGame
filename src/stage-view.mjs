@@ -35,7 +35,11 @@ export function createStageSnapshot(engine, rules, zones) {
   const sourceGameId = sourceRound?.gameId ?? snapshot.selectedGame;
   const individual3dQuestion = sourceGameId === 'cube_count' && rules.games.cube_count.modelRect ||
     sourceGameId === 'solid_puzzle' && rules.games.solid_puzzle.modelRect;
-  if (['slitherlink', 'minesweeper'].includes(sourceGameId) || individual3dQuestion) {
+  const maze = rules.games.map_view;
+  const personalMaze = sourceGameId === 'map_view' && maze.mazeViewRect &&
+    (sourceRound ? sourceRound.question?.kind === 'maze_locate' && sourceRound.question.layout
+      : maze.questionMode === 'maze_locate' && maze.answerMode === 'direct_map_cell');
+  if (['slitherlink', 'minesweeper'].includes(sourceGameId) || individual3dQuestion || personalMaze) {
     snapshot.questionPanels = [];
     snapshot.layout.questionDisplayMode = 'player-only';
   }

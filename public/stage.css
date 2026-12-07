@@ -417,7 +417,7 @@
 .shared-game-icon-glow{position:relative;width:220px;height:220px;isolation:isolate}
 .shared-game-icon-glow::before{content:"";position:absolute;inset:-44px;z-index:-1;border-radius:50%;background:radial-gradient(circle,rgba(255,255,255,.58) 0%,rgba(255,255,255,.3) 32%,rgba(255,255,255,.1) 53%,rgba(255,255,255,0) 72%);pointer-events:none}
 
-.answer-error-overlay{position:absolute;inset:0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:32px;background:rgba(119,76,84,.9);color:#fff;text-align:center;pointer-events:none}
+.answer-error-overlay{position:absolute;inset:var(--maze-answer-top,0) 0 0;z-index:3;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:32px;background:rgba(119,76,84,.9);color:#fff;text-align:center;pointer-events:none}
 .answer-error-overlay strong{font-size:160px;font-weight:900;line-height:1.2}
 .answer-error-countdown{font-size:36px;font-weight:700;line-height:1.4}
 
@@ -587,6 +587,13 @@
 .solid-player-body .choice-selection-count{font-size:30px}
 
 /* The selected walkable cell and heading are individual touch controls. */
+.maze-personal-view{overflow:hidden;pointer-events:none}
+.maze-personal-view>svg{display:block;width:100%;height:100%}
+.maze-complete-note,.maze-personal-caption{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
+.maze-complete-note{gap:10px;font-size:26px}
+.maze-complete-note .floor-title{color:#8df2d7;font-size:44px}
+.maze-answer-caption.maze-personal-caption{right:auto;font-size:22px;line-height:1.25}
+.maze-personal-caption small{font-size:18px}
 .maze-select-map{display:grid;overflow:hidden;background:#1a2938;box-shadow:inset 0 0 0 5px #547086}
 .maze-select-cell{position:relative;display:grid;place-items:center;min-width:0;min-height:0;border:1px solid #32465b;background:#1d2c3b}
 .maze-select-cell.open{background:#dce7ed;border-color:#91a6b4}
@@ -628,11 +635,12 @@
 .maze-locate-confirm{flex-direction:column;gap:8px;padding:6px;font-size:28px}
 .maze-confirm-detail{font-size:18px;line-height:1.2;white-space:pre-line;text-align:center}
 .player-results-content.player-answer-content{grid-template-rows:128px 512px}
-.player-answer-content>.zone-header{height:128px;display:grid;grid-template-columns:100px 1fr;grid-template-rows:1fr 1fr;gap:0 12px;padding:8px 16px}
+.player-results-content.player-answer-content>.zone-header{height:128px;display:grid;grid-template-columns:164px 1fr;grid-template-rows:1fr 1fr;gap:0 12px;padding:8px 16px}
 .player-answer-content .zone-result-identity{grid-row:1 / 3;width:100px;height:100px}
 .player-answer-content .zone-result-identity img{width:72px;height:72px;max-height:72px}
-.player-answer-content .zone-result-heading{font-size:32px;line-height:1.2;align-self:end}
-.player-answer-content .zone-result-detail{font-size:24px;line-height:1.4;align-self:start}
+.player-answer-content .zone-result-identity .scientist-name{font-size:24px}
+.player-results-content.player-answer-content .zone-result-heading{font-size:32px;line-height:1.2;align-self:end}
+.player-results-content.player-answer-content .zone-result-detail{font-size:24px;line-height:1.4;align-self:start}
 .player-answer-content>.zone-body{height:512px;transform:none;position:relative;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:16px;padding:12px}
 .personal-answer-title{font-size:36px;font-weight:900;color:#8df2d7;text-align:center}
 .player-answer-panel>svg{width:600px;height:380px;max-width:100%;flex:none}

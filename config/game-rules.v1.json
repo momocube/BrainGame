@@ -531,55 +531,61 @@
         "west"
       ],
       "answerMode": "direct_map_cell",
+      "mazeViewRect": {
+        "x": 165,
+        "y": 152,
+        "width": 310,
+        "height": 186
+      },
       "mazeMapRect": {
-        "x": 128,
-        "y": 160,
-        "width": 384,
-        "height": 384
+        "x": 176,
+        "y": 346,
+        "width": 288,
+        "height": 288
       },
       "mazeHeadingButtons": [
         {
           "heading": "north",
           "rect": {
-            "x": 0,
-            "y": 208,
-            "width": 120,
-            "height": 88
+            "x": 36,
+            "y": 454,
+            "width": 124,
+            "height": 72
           }
         },
         {
           "heading": "south",
           "rect": {
-            "x": 0,
-            "y": 312,
-            "width": 120,
-            "height": 88
+            "x": 36,
+            "y": 542,
+            "width": 124,
+            "height": 72
           }
         },
         {
           "heading": "east",
           "rect": {
-            "x": 520,
-            "y": 208,
-            "width": 120,
-            "height": 88
+            "x": 480,
+            "y": 454,
+            "width": 124,
+            "height": 72
           }
         },
         {
           "heading": "west",
           "rect": {
-            "x": 520,
-            "y": 312,
-            "width": 120,
-            "height": 88
+            "x": 480,
+            "y": 542,
+            "width": 124,
+            "height": 72
           }
         }
       ],
       "mazeConfirmRect": {
-        "x": 520,
-        "y": 416,
-        "width": 120,
-        "height": 96
+        "x": 480,
+        "y": 346,
+        "width": 124,
+        "height": 92
       },
       "playerControlledCamera": false,
       "minimumDistinctVisibleClues": 2,

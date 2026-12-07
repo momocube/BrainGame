@@ -448,6 +448,12 @@ function validateGameStructure(gameId, config) {
         throw new Error('迷宮定位需要完整的地圖、四向選擇與確認控制');
       }
       const controls = [config.mazeMapRect, ...config.mazeHeadingButtons.map((item) => item.rect), config.mazeConfirmRect];
+      if (config.mazeViewRect) {
+        assertRect(config.mazeViewRect, 'map_view.mazeViewRect', 640, 640);
+        if (config.mazeViewRect.y < 128 || controls.some(rect => rect.y < config.mazeViewRect.y + config.mazeViewRect.height)) {
+          throw new Error('迷宮第一人稱圖須位於狀態列與答題區之間');
+        }
+      }
       for (const [index, rect] of controls.entries()) {
         if (index > 0) assertRect(rect, `map_view.mazeHeadingButtons[${index - 1}].rect`, 640, 640);
         if (rect.y < 128 || controls.slice(0, index).some((previous) => rectsOverlap(previous, rect))) {

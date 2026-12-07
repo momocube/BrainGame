@@ -5,7 +5,7 @@ import { cumulativeStandings, finalResultWalls } from '../public/results-present
 import { RANDOM_SELECTION_MS, rouletteGameId } from '../public/random-selection.mjs';
 import { sharedTutorialWalls } from '../public/tutorial-presentation.mjs';
 
-test('final ranking walls center all champions and share one card size across both side walls', () => {
+test('final ranking walls fill their tracks and preserve the podium for every tie pattern', () => {
   const walls = [
     { rotationDegrees: 0, rect: { x: 640, y: 0, width: 2048, height: 640 } },
     { rotationDegrees: 90, rect: { x: 2688, y: 640, width: 640, height: 1408 } },
@@ -17,11 +17,10 @@ test('final ranking walls center all champions and share one card size across bo
     const result = finalResultWalls(rows, walls);
     assert.deepEqual(result.flatMap(w=>w.rows.map(r=>r.zoneId)).sort(), rows.map(r=>r.zoneId).sort());
     assert.deepEqual(result.find(w=>w.name==='left').rows.map(r=>r.rank), [2,1,3].filter(rank=>rank<=count));
-    assert.equal(new Set(result.map(w=>w.cardScale)).size,1);
     assert.deepEqual(result.filter(w=>w.name!=='left').flatMap(w=>w.rows.map(r=>r.rank)).sort((a,b)=>a-b),rows.slice(3).map(r=>r.rank));
     for(const wall of result) {
-      assert.ok(wall.cardScale*640 <= wall.width/wall.columns);
-      assert.ok(wall.cardScale*640 <= wall.height/wall.gridRows);
+      assert.equal(wall.rows.length + Number(wall.extendChampion), wall.columns);
+      assert.equal(wall.height,640);
     }
   }
   const thirdTie=finalResultWalls([1,2,3,3,5].map((rank,i)=>({rank,zoneId:'P'+(i+1)})),walls);
@@ -36,11 +35,8 @@ test('final ranking walls center all champions and share one card size across bo
     const expected=gold.length>1?gold.slice(0,3):silver.length>2?gold:[silver[0],gold[0],silver[1]??(bronze.length===1?bronze[0]:null)].filter(Boolean);
     assert.deepEqual(ids(main.rows),ids(expected));
     assert.deepEqual(out.flatMap(w=>ids(w.rows)).sort(),ids(rows).sort());
-    if(gold.length===1)assert.equal(main.offsets[main.rows.indexOf(gold[0])],0);
-    for(const w of out){
-      assert.equal(w.cardScale*640,336);
-      w.offsets.forEach((x,i)=>{assert.ok(Math.abs(x)+168<=w.width/2);if(i)assert.ok(x-w.offsets[i-1]>=336);});
-    }
+    if(gold.length===1)assert.equal((main.rows.indexOf(gold[0])+.5)/main.columns,.5);
+    for(const w of out)assert.equal(w.columns,w.rows.length+Number(w.extendChampion));
   }
   const lastTie = finalResultWalls([{zoneId:'P1',rank:1},{zoneId:'P2',rank:2},{zoneId:'P3',rank:3},{zoneId:'P4',rank:4},{zoneId:'P5',rank:4}],walls);
   assert.equal(lastTie.filter(w=>w.name!=='left').flatMap(w=>w.rows).filter(r=>r.rank===4).length,2);
@@ -113,12 +109,13 @@ test('round totals retain exact half points and handle all-zero, single-player a
 
 test('stage structure key ignores timer-only updates but detects player and question changes', () => {
   const initial = {
-    phase: 'playing', sessionElapsedMs: 1_000, updatedAt: 'first',
+    phase: 'playing', sessionElapsedMs: 1_000, remainingRoundMs: 29_000, updatedAt: 'first',
     currentRound: { gameId: 'zero_sum_grid', elapsedMs: 1_000, countdownMs: null, question: { cells: [1, -1] } },
     playerViews: { P1: { entry: '', score: 0, lockRemainingMs: 0 } }
   };
   const timerUpdate = structuredClone(initial);
   timerUpdate.sessionElapsedMs = 2_000;
+  timerUpdate.remainingRoundMs -= 1_000;
   timerUpdate.updatedAt = 'second';
   timerUpdate.currentRound.elapsedMs = 2_000;
   timerUpdate.playerViews.P1.lockRemainingMs = 500;

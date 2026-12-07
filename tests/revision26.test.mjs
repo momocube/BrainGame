@@ -81,7 +81,7 @@ test('personal answers stay hidden until results, then remain for exactly five s
 test('raised confirm regions and maze side controls do not overlap other inputs',()=>{
  for(const game of ['cube_count','solid_puzzle','memory_poker','map_view']){
   const c=rules.games[game];
-  const rects=game==='cube_count'?[c.modelRect,...c.modelRotateButtons.map(b=>b.rect),c.numericEntryRect,c.numericKeypadRect,c.numericConfirmRect]:game==='solid_puzzle'?[c.modelRect,...c.modelRotateButtons.map(b=>b.rect),c.choiceGridRect,c.confirmRect]:game==='memory_poker'?[c.selectionInfoRect,c.confirmRect,c.cardGridRect]:[c.mazeMapRect,...c.mazeHeadingButtons.map(b=>b.rect),c.mazeConfirmRect];
+  const rects=game==='cube_count'?[c.modelRect,...c.modelRotateButtons.map(b=>b.rect),c.numericEntryRect,c.numericKeypadRect,c.numericConfirmRect]:game==='solid_puzzle'?[c.modelRect,...c.modelRotateButtons.map(b=>b.rect),c.choiceGridRect,c.confirmRect]:game==='memory_poker'?[c.selectionInfoRect,c.confirmRect,c.cardGridRect]:[c.mazeViewRect,c.mazeMapRect,...c.mazeHeadingButtons.map(b=>b.rect),c.mazeConfirmRect];
   for(const r of rects){assert.ok(r.x>=0&&r.y>=128&&r.x+r.width<=640&&r.y+r.height<=640);}
   for(let a=0;a<rects.length;a++)for(let b=a+1;b<rects.length;b++)assert.ok(!overlap(rects[a],rects[b]),game);
   const confirm=c.numericConfirmRect??c.mazeConfirmRect??c.confirmRect;assert.ok(confirm.y+confirm.height/2<=464);

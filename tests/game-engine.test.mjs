@@ -2142,8 +2142,8 @@ test('poker hides community during memory, gates selection, and reveals communit
   assert.equal(view().cards.length, 16);
 });
 
-test('minesweeper and slitherlink use only player boards across all player counts and phases', () => {
-  for (const gameId of ['minesweeper', 'slitherlink']) for (let count = 1; count <= 8; count++) {
+test('minesweeper, slitherlink and maze locate use only player boards across all player counts and phases', () => {
+  for (const gameId of ['minesweeper', 'slitherlink', 'map_view']) for (let count = 1; count <= 8; count++) {
     const engine = new GameEngine({ rules, zones, onSave() {}, seedFactory: () => 1234 });
     startReadySession(engine);
     for (let i = 1; i <= count; i++) engine.join(`P${i}`);

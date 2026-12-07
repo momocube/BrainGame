@@ -50,7 +50,7 @@ const tutorials = {
   }),
   map_view: (config) => config.questionMode === 'maze_locate' ? ({
     goal: config.answerMode === 'direct_map_cell'
-      ? '看題目牆上的走廊畫面，在答題牆地圖上找出拍攝者的位置與面向。'
+      ? (config.mazeViewRect ? '看自己牆面上方的走廊畫面，在下方地圖找出拍攝者的位置與面向。' : '看題目牆上的走廊畫面，在答題牆地圖上找出拍攝者的位置與面向。')
       : '看題目牆上的走廊畫面，在迷宮俯視地圖上找出拍攝者站在哪一格、面向哪個方向。',
     steps: [
       '畫面中深色是牆、淺色是走道；牆上缺口是岔路，地板橫線一條代表一格，用來數距離。',

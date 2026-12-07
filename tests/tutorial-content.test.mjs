@@ -99,7 +99,7 @@ test('maze tutorial explains dark walls, direct map cells and confirmation', () 
   const config=rules.games.map_view;
   assert.equal(config.questionMode,'maze_locate');
   const guide=getGameTutorial('map_view',config);
-  assert.match(guide.goal,/走廊畫面/);
+  assert.match(guide.goal,/自己牆面上方的走廊畫面.*下方地圖/);
   assert.match(guide.steps.join(' '),/深色是牆/);
   assert.match(guide.steps.join(' '),/走道格/);
   const story=illustratedTutorial('map_view',config);

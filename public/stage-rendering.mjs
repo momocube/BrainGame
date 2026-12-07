@@ -1,6 +1,6 @@
 const volatileStageFields = new Set([
   'joinHoldFraction', 'updatedAt', 'sessionElapsedMs', 'remainingSessionMs', 'countdownMs', 'audio', 'audioSettings',
-  'elapsedMs', 'resultRemainingMs', 'lockRemainingMs', 'tutorialHold', 'openingElapsedMs', 'lobbyArrivalElapsedMs'
+  'elapsedMs', 'remainingRoundMs', 'resultRemainingMs', 'lockRemainingMs', 'tutorialHold', 'openingElapsedMs', 'lobbyArrivalElapsedMs'
 ]);
 
 /** Keep stable stage content rendered while timers and lock countdowns advance. */

@@ -358,7 +358,12 @@ function renderZone(zone, view, data, communityRow) {
   const timer = round.gameId === 'memory_poker' ? pokerPhase(round.elapsedMs, gameConfig)
     : round.gameId === 'memory_sequence' ? sequencePhase(round, gameConfig) : secondsLeft(round.limitMs - round.elapsedMs);
   header.classList.add('player-game-header');
+  const personalMaze = round.gameId === 'map_view' && q.directMapInput && gameConfig.mazeViewRect;
   if (round.gameId === 'map_view') header.classList.add('map-game-header');
+  if (personalMaze) {
+    header.classList.add('personal-maze-header');
+    content.style.setProperty('--maze-answer-top', gameConfig.mazeMapRect.y + 'px');
+  }
   const title = el('div', 'player-game-title');
   title.append(el('span', '', gameNames[round.gameId]), el('span', 'player-round-progress', `${round.round}/${gameConfig.rounds}`));
   header.append(title);
@@ -391,8 +396,15 @@ function renderZone(zone, view, data, communityRow) {
   }
   const isDone = panel.done || panel.eliminated;
   if (isDone) {
-    body.classList.add('zone-body-centered');
-    body.append(el('div', 'floor-title', panel.eliminated ? '本輪結束' : '答對了!'), el('div', 'compact-info', '等待其他玩家'));
+    let message = body;
+    if (personalMaze) {
+      body.classList.add('maze-locate-player-body');
+      appendMazeView(body, q, gameConfig);
+      message = el('div', 'maze-complete-note');
+      positionPlayerRect(message, gameConfig.mazeMapRect);
+      body.append(message);
+    } else body.classList.add('zone-body-centered');
+    message.append(el('div', 'floor-title', panel.eliminated ? '本輪結束' : '答對了!'), el('div', 'compact-info', '等待其他玩家'));
     if (!panel.eliminated) appendCelebration(body, zone.id);
     if (flashSequenceError && panel.eliminated) {
       const flash = el('div', 'sequence-wrong-flash sequence-wrong-flash-zone');
@@ -417,7 +429,9 @@ function renderZone(zone, view, data, communityRow) {
   else if (round.gameId === 'slitherlink') renderSlitherlinkZone(body, panel.slither, q, gameConfig);
   if (round.gameId === 'memory_sequence' && panel.error) {
     const detail=header.querySelector('.zone-detail'); detail.textContent=panel.error; detail.classList.add('sequence-error-detail');
-  } else if (panel.error && (!panel.error.includes('鎖答') || panel.lockRemainingMs > 0)) header.append(el('div', 'zone-feedback', panel.error));
+  } else if (panel.error && (!panel.error.includes('鎖答') || (!personalMaze && panel.lockRemainingMs > 0))) {
+    header.append(el('div', 'zone-feedback', panel.error));
+  }
   updateAnswerErrorOverlay(content, panel);
   if (round.gameId === 'minesweeper') renderMineErrorFeedback(content, zone.id, panel.mine, round.id);
   return node;
@@ -658,8 +672,17 @@ function renderMapPlayer(body, q = {}, selection = null, config = {}) {
   body.append(layout, el('div', 'ready-button confirm-button map-confirm', selection ? `已選 ${selection}・按此確認` : '選擇 A–F 後按確認'));
 }
 
+function appendMazeView(body, q, config) {
+  if (!config.mazeViewRect || !q.viewSvg) return;
+  const view = el('div', 'maze-personal-view');
+  positionPlayerRect(view, config.mazeViewRect);
+  view.innerHTML = q.viewSvg;
+  body.append(view);
+}
+
 function renderMazeLocatePlayer(body, q = {}, selection = null, config = {}, answer = null) {
   body.classList.add('maze-locate-player-body');
+  appendMazeView(body, q, config);
   const rect = config.mazeMapRect;
   const size = q.layout.length;
   const map = el('div', 'maze-select-map');
@@ -677,7 +700,14 @@ function renderMazeLocatePlayer(body, q = {}, selection = null, config = {}, ans
   }
   body.append(map);
   if (answer) {
-    body.append(el('div', 'maze-answer-caption', `正確位置：${chosen}・朝${headings[chosenHeading]?.[0] ?? ''} ${headings[chosenHeading]?.[1] ?? ''}`));
+    const caption = el('div', 'maze-answer-caption');
+    const direction = `朝${headings[chosenHeading]?.[0] ?? ''} ${headings[chosenHeading]?.[1] ?? ''}`;
+    if (config.mazeViewRect) {
+      caption.classList.add('maze-personal-caption');
+      positionPlayerRect(caption, config.mazeConfirmRect);
+      caption.append(el('small', '', '正確位置'), el('strong', '', chosen), el('span', '', direction));
+    } else caption.textContent = `正確位置：${chosen}・${direction}`;
+    body.append(caption);
     return;
   }
   for (const control of config.mazeHeadingButtons ?? []) {
@@ -1430,21 +1460,19 @@ function renderFinalResult(data, target = floor) {
   wrap.append(grid); target.append(wrap);
 }
 
-/** Keep each player's final rank on their assigned wall, facing their standing position. */
-function renderFinalPlayerWall(zone, row, rankings) {
+/** Final cards inherit their physical wall's orientation and fill its assigned grid tracks. */
+function renderFinalPlayerWall(row, rankings, rotationDegrees) {
   const tied = rankings.filter(item => item.rank === row.rank).length > 1;
   const awards = { 1: ['gold', '冠軍'], 2: ['silver', '亞軍'], 3: ['bronze', '季軍'] };
   const award = awards[row.rank];
   const rankLabel = `${tied ? '並列' : ''}第 ${row.rank} 名`;
   const node = el('section', `zone final-player-zone final-${award?.[0] ?? 'standard'}`);
-  node.dataset.playerId = zone.id;
+  node.dataset.playerId = row.zoneId;
   node.dataset.rank = String(row.rank);
-  node.dataset.rotation = String(zone.rotationDegrees);
-  node.style.cssText = rectStyle(zone.rect);
+  node.dataset.rotation = String(rotationDegrees);
   const content = el('div', 'zone-content final-player-content');
-  content.style.transform = `rotate(${zone.rotationDegrees}deg)`;
   appendFinalConfetti(content);
-  content.append(el('div', 'final-player-heading', '本場總排名'), playerIdentity(zone.id, 'portrait', 'final-player-identity'));
+  content.append(el('div', 'final-player-heading', '本場總排名'), playerIdentity(row.zoneId, 'portrait', 'final-player-identity'));
   const standing = el('div', 'final-player-standing');
   standing.append(trophy());
   standing.append(el('strong', 'final-player-award', award ? `${tied ? '並列' : ''}${award[1]}` : rankLabel));
@@ -1555,15 +1583,10 @@ function renderFinalWall(wall, rankings) {
   surface.dataset.wall = wall.name;
   surface.style.cssText = rectStyle(wall.rect);
   const content = el('div', 'final-wall-content');
-  content.style.cssText = `width:${wall.width}px;height:${wall.height}px;grid-template-columns:repeat(${wall.columns},minmax(0,1fr));grid-template-rows:repeat(${wall.gridRows},minmax(0,1fr));transform:translate(-50%,-50%) rotate(${wall.rotationDegrees}deg)`;
-  const size=640*wall.cardScale;
-  for (const [i,row] of wall.rows.entries()) {
-    const card = renderFinalPlayerWall({ id: row.zoneId, rotationDegrees: 0, rect: { x: 0, y: 0, width: 640, height: 640 } }, row, rankings);
-    card.style.cssText=`position:absolute;width:${size}px;height:${size}px;left:${(wall.width-size)/2+wall.offsets[i]}px;top:${(wall.height-size)/2}px`;
-    card.dataset.rotation = String(wall.rotationDegrees);
-    const body = card.querySelector('.final-player-content');
-    body.style.left = '50%'; body.style.top = '50%';
-    body.style.transform = `translate(-50%,-50%) scale(${wall.cardScale})`;
+  content.style.cssText = `width:${wall.width}px;height:${wall.height}px;grid-template-columns:repeat(${wall.columns},minmax(0,1fr));transform:translate(-50%,-50%) rotate(${wall.rotationDegrees}deg)`;
+  for (const row of wall.rows) {
+    const card = renderFinalPlayerWall(row, rankings, wall.rotationDegrees);
+    if (wall.extendChampion && row.rank === 1) card.classList.add('final-extended-champion');
     content.append(card);
   }
   surface.append(content);
