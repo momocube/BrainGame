@@ -105,6 +105,13 @@ function cluesSatisfied(lineEdges, clues, cols, rows) {
   return clues.every((clue, cell) => clue == null || clue === counts[cell]);
 }
 
+/** Only drawn lines count. Blank cells impose no count; unused dots and unmarked edges are allowed. */
+export function isSlitherlinkComplete(edgeStates, { cols, rows, clues }) {
+  if (edgeStates.length !== edgeCount(cols, rows) || clues.length !== cols * rows) return false;
+  const lines = edgeStates.flatMap((state, edge) => state === EDGE_LINE ? [edge] : []);
+  return isSingleLoop(lines, cols, rows) && cluesSatisfied(lines, clues, cols, rows);
+}
+
 /** A region is usable when its boundary is one simple loop: connected, no holes, no diagonal pinch. */
 export function regionIsValid(inside, cols, rows) {
   const at = (r, c) => r >= 0 && r < rows && c >= 0 && c < cols && Boolean(inside[r * cols + c]);

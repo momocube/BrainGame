@@ -1,4 +1,8 @@
+import {rankScores,settledStandings} from '../public/standings.mjs';
 import { generateObjectQuestion, objectProjectionSignature } from '../public/object-views.mjs';
+import { matchingRectangles, sumGridQuestion } from './sum-grid.mjs';
+import { rectangleQuestion, countFrames } from './rectangle-detective.mjs';
+import { pickSlitherlinkQuestion } from './slitherlink-bank.mjs';
 import { GameAudio } from './game-audio.mjs';
 import { variedPokerDeal } from './poker-deal.mjs';
 import { playerName, characterText } from '../public/scientists.mjs';
@@ -10,14 +14,14 @@ import { resolvePlayerLayout } from './player-layouts.mjs';
 import { loadMazeBank, parseMazeCell, readableMazeProfile, visibleMazePicture } from './maze-bank.mjs';
 import { allViews, carveMaze, cellLabel } from '../public/maze-locate/maze-map.mjs';
 import { cubeColumnsAreReadable } from './cube-visibility.mjs';
-import { pickSpatialImageQuestion } from './spatial-image-bank.mjs';
+import { pickSpatialImageQuestion, pickReviewedSpatialQuestion } from './spatial-image-bank.mjs';
 import { validateGameRules } from './game-rules.mjs';
 import { EXIT_CONTROL_ZONE, EXIT_BUTTONS, canPlayerExit, exitActionAt } from '../public/exit-control.mjs';
 import { tutorialHoldTarget } from '../public/tutorial-control.mjs';
 import { OPENING_DURATION_MS, LOBBY_ARRIVAL_MS } from '../public/session-opening.mjs';
 import {
   EDGE_BLANK, EDGE_LINE, clueCountsForLoop, countSolutions, edgeCount, generateSlitherlinkPuzzle,
-  isSingleLoop, linesMatchSolution, nextEdgeState, slitherlinkEdgeAt
+  isSingleLoop, isSlitherlinkComplete, nextEdgeState, slitherlinkEdgeAt
 } from './slitherlink.mjs';
 
 const GAME_ORDER = [
@@ -25,7 +29,7 @@ const GAME_ORDER = [
   'memory_poker', 'map_view', 'memory_sequence', 'slitherlink'
 ];
 const LABELS = {
-  minesweeper: '踩地雷', zero_sum_grid: '數字方格', cube_count: '3D 數方塊',
+  minesweeper: '踩地雷', zero_sum_grid: '數方格', cube_count: '3D 數方塊',
   solid_puzzle: '立體拼圖', memory_poker: '記憶撲克',
   map_view: '地圖定位', memory_sequence: '數字速記', slitherlink: '數迴'
 };
@@ -151,37 +155,45 @@ function difficultyBand(config, round) {
   return band;
 }
 
-function makeMineBoard(round, config, randomInt) {
-  const cols = config.boardColumns, rows = config.boardRows;
-  const start = config.mandatoryStartCellOneBased;
-  const startX = start.column - 1, startY = start.row - 1;
-  const anchor = startX + startY * cols;
-  const radius = config.startSafeRadiusCells;
-  const protectedCells = new Set();
-  for (let y = Math.max(0, startY - radius); y <= Math.min(rows - 1, startY + radius); y++) {
-    for (let x = Math.max(0, startX - radius); x <= Math.min(cols - 1, startX + radius); x++) protectedCells.add(x + y * cols);
-  }
-  const candidates = Array.from({ length: cols * rows }, (_, i) => i)
-    .filter((i) => !protectedCells.has(i));
+function mineBoardWithMines(cols, rows, anchor, mines) {
+  const mineSet = new Set(mines);
+  const numbers = Array.from({ length: cols * rows }, (_, index) => mineSet.has(index) ? -1 :
+    gridNeighbors(index, cols, rows).filter(next => mineSet.has(next)).length);
+  return { cols, rows, anchor, mines, numbers };
+}
+
+// New rounds carry only the dimensions and count until each player's first reveal.
+// The same seed and chosen cell always reproduce the same personal puzzle.
+function makeMineBoard(round, config, randomInt, firstCell = null) {
+  const spec = config.roundBoards?.[round - 1];
+  const cols = spec?.size ?? config.boardColumns, rows = spec?.size ?? config.boardRows;
   const mineCount = config.minesByRound[round - 1];
-  for (let attempt = 0; attempt < 5000; attempt++) {
-    const mines = shuffle(candidates, randomInt).slice(0, mineCount);
-    const mineSet = new Set(mines);
-    const numbers = Array.from({ length: cols * rows }, (_, i) => {
-      if (mineSet.has(i)) return -1;
-      const x = i % cols, y = Math.floor(i / cols);
-      let count = 0;
-      for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) {
-        const nx = x + dx, ny = y + dy;
-        if (nx >= 0 && nx < cols && ny >= 0 && ny < rows && mineSet.has(nx + ny * cols)) count++;
-      }
-      return count;
-    });
-    const board = { cols, rows, anchor, mines, numbers };
+  if (spec && firstCell === null) return { cols, rows, mineCount };
+  const start = config.mandatoryStartCellOneBased;
+  const anchor = firstCell ?? (start.column - 1 + (start.row - 1) * cols);
+  const x = anchor % cols, y = Math.floor(anchor / cols);
+  const candidates = Array.from({ length: cols * rows }, (_, i) => i).filter(i =>
+    Math.max(Math.abs(i % cols - x), Math.abs(Math.floor(i / cols) - y)) > config.startSafeRadiusCells);
+  // Prefer a natural flood within the opening band. On a sparse board an oversized
+  // flood can be used with the first-click limit; all later blank cells flood normally.
+  let spare = null;
+  for (let attempt = 0; attempt < (spec ? 32 : 5000); attempt++) {
+    const board = mineBoardWithMines(cols, rows, anchor, shuffle(candidates, randomInt).slice(0, mineCount));
     const opening = { revealed: [], flags: [], safeProgress: 0 };
     revealSafe(board, opening, anchor);
-    if (config.maxInitialRevealCells != null && opening.revealed.length > config.maxInitialRevealCells) continue;
-    if (canSolveMinesWithoutGuessing(board)) return board;
+    if (opening.safeProgress < (spec?.minOpening ?? 0)) continue;
+    const oversized = opening.safeProgress > (spec?.maxOpening ?? config.maxInitialRevealCells ?? Infinity);
+    if (oversized && (!spec || spare)) continue;
+    if (!canSolveMinesWithoutGuessing(board, spec?.maxOpening)) continue;
+    if (!oversized) return board;
+    spare = board;
+  }
+  if (spare) return spare;
+  if (spec) {
+    // A contiguous bank of mines at the opposite edge leaves an open, deducible
+    // starting area for every cell, even when staff select only one mine.
+    const order = Array.from({length: cols * rows}, (_, i) => y < rows / 2 ? cols * rows - 1 - i : i);
+    return mineBoardWithMines(cols, rows, anchor, order.slice(0, mineCount));
   }
   throw new Error(`無法產生第 ${round} 輪免猜測地雷盤`);
 }
@@ -562,14 +574,14 @@ function makeMemorySequence(round, config, randomInt) {
 }
 
 function initialPlayerRound(gameId, question, rules, randomInt, sequenceVariantIndex = null) {
-  if (gameId === 'minesweeper') return { revealed: [], flags: [], hits: [], safeProgress: 0, doneAtMs: null, penaltyMs: 0, mode: 'reveal' };
+  if (gameId === 'minesweeper') return { wrongUntilMs: 0, revealed: [], flags: [], hits: [], safeProgress: 0, doneAtMs: null, penaltyMs: 0, mode: 'reveal' };
   if (gameId === 'zero_sum_grid') return { entry: '', wrongUntilMs: 0, doneAtMs: null, submissions: 0 };
   if (gameId === 'cube_count') return {
-    entry: '', camera: { azimuthDegrees: 45, elevationDegrees: question.imageSet ? 35 : rules.games.cube_count.cameraElevationDegrees ?? 35 },
+    entry: '', camera: { azimuthDegrees: 45, elevationDegrees: question.imageSet === 'v2' ? 30 : question.imageSet ? 35 : rules.games.cube_count.cameraElevationDegrees ?? 35 },
     wrongUntilMs: 0, doneAtMs: null, submissions: 0
   };
   if (gameId === 'solid_puzzle') return {
-    selection: null, camera: { azimuthDegrees: 45, elevationDegrees: question.imageSet ? 35 : 30 },
+    selection: null, camera: { azimuthDegrees: 45, elevationDegrees: question.imageSet === 'v1' ? 35 : 30 },
     choiceOrder: shuffle(question.choices.map(({ id }) => id), randomInt),
     wrongUntilMs: 0, doneAtMs: null, submissions: 0
   };
@@ -588,6 +600,7 @@ function initialPlayerRound(gameId, question, rules, randomInt, sequenceVariantI
 }
 
 function makeSlitherlink(round, config, randomInt) {
+  if (config.questionBank === 'v1') return pickSlitherlinkQuestion(round, randomInt);
   const band = difficultyBand(config, round);
   return generateSlitherlinkPuzzle({
     cols: config.boardColumns, rows: config.boardRows,
@@ -607,22 +620,22 @@ function gridNeighbors(index, cols, rows) {
   return out;
 }
 
-function revealSafe(board, player, index) {
+function revealSafe(board, player, index, limit = Infinity) {
   if (player.flags.includes(index) || player.revealed.includes(index) || board.mines.includes(index)) return;
   const queue = [index], seen = new Set();
-  while (queue.length) {
+  while (queue.length && player.revealed.length < limit) {
     const current = queue.shift();
     if (seen.has(current) || player.flags.includes(current) || player.revealed.includes(current) || board.mines.includes(current)) continue;
     seen.add(current); player.revealed.push(current);
     if (board.numbers[current] === 0) for (const next of gridNeighbors(current, board.cols, board.rows)) queue.push(next);
   }
-  player.safeProgress = player.revealed.length;
+  player.safeProgress = player.revealed.length - (player.hits?.length ?? 0);
 }
 
-function canSolveMinesWithoutGuessing(board) {
+function canSolveMinesWithoutGuessing(board, openingLimit) {
   const player = { revealed: [], flags: [], safeProgress: 0 };
   const knownMines = new Set();
-  revealSafe(board, player, board.anchor);
+  revealSafe(board, player, board.anchor, openingLimit);
   const target = board.cols * board.rows - board.mines.length;
   while (player.safeProgress < target) {
     const safe = new Set();
@@ -714,8 +727,12 @@ function generateQuestion(gameId, round, rules, randomInt, context = {}) {
   const config = rules.games[gameId];
   switch (gameId) {
     case 'minesweeper': return makeMineBoard(round, config, randomInt);
-    case 'zero_sum_grid': return makeZeroGrid(round, config, randomInt);
+    case 'zero_sum_grid':
+      if (config.questionMode === 'target_sum_rectangles') return sumGridQuestion(round, randomInt);
+      return config.questionMode === 'rectangle_detective' ? rectangleQuestion(round, randomInt, config.questionBank ?? 'v1') : makeZeroGrid(round, config, randomInt);
     case 'cube_count': case 'solid_puzzle':
+      if (config.imageBank === 'progressive_v2' && (gameId === 'cube_count' || config.questionMode === 'rotatable_notch'))
+        return pickReviewedSpatialQuestion(gameId,round,randomInt,context);
       if(config.imageBank==='v1') return pickSpatialImageQuestion(gameId,difficultyBand(config,round),randomInt);
       return gameId==='cube_count'?makeCubeModel(round,config,randomInt):makeSolidPuzzle(round,config,randomInt);
     case 'memory_poker': return makePoker(round, config, randomInt);
@@ -739,8 +756,10 @@ function freshQuestion(gameId, round, rules, firstSeed, recent = [], context = {
       const cells=question.heights.flatMap((h,k)=>Array.from({length:h},(_,z)=>[k%question.cols,Math.floor(k/question.cols),z]));
       modelKey=canonicalShape(cells);
     }
-    if(modelKey && recent.some(a=>a?.modelKey===modelKey)) continue;
-    if(pieceKey && i<64 && recent.slice(0,4).some(a=>a?.pieceKey===pieceKey)) continue;
+    if ((question.kind === 'target_sum_rectangles' || (question.kind === 'rectangle_detective' && round > 1)) && i < 64 &&
+        recent.slice(0,8).some(r => r.answer?.bankId === question.bankId)) continue;
+    if(!question.progressionVersion && modelKey && recent.some(a=>a?.modelKey===modelKey)) continue;
+    if(!question.progressionVersion && pieceKey && i<64 && recent.slice(0,4).some(a=>a?.pieceKey===pieceKey)) continue;
     return {seed,randomInt,question,modelKey,pieceKey};
   }
   throw new Error('無法抽到未出過的模型');
@@ -769,13 +788,19 @@ function isConnectedShape(cells) {
   return visited.size === cells.length;
 }
 
-function validateGeneratedQuestion(gameId, round, question, rules) {
+function validateGeneratedQuestion(gameId, round, question, rules, seed) {
   const config = rules.games[gameId];
   if (gameId === 'minesweeper') {
+    const spec = config.roundBoards?.[round - 1];
+    if (spec) {
+      if (question.cols !== spec.size || question.rows !== spec.size || question.mineCount !== config.minesByRound[round - 1])
+        generatedQuestionError(`踩地雷第 ${round} 輪設定與盤面不符`);
+      question = makeMineBoard(round, config, seededRandom(seed), seed % (spec.size ** 2));
+    }
     const { cols, rows, anchor, mines, numbers } = question;
     const total = cols * rows;
     const mineSet = new Set(mines);
-    if (total !== config.boardColumns * config.boardRows || numbers.length !== total || mineSet.size !== mines.length ||
+    if ((cols !== (spec?.size ?? config.boardColumns) || rows !== (spec?.size ?? config.boardRows)) || numbers.length !== total || mineSet.size !== mines.length ||
         mines.length !== config.minesByRound[round - 1] || mines.some((index) => !Number.isInteger(index) || index < 0 || index >= total) ||
         mineSet.has(anchor) || numbers[anchor] !== 0) generatedQuestionError(`踩地雷第 ${round} 輪盤面尺寸、地雷數或安全起點錯誤`);
     const startX = anchor % cols, startY = Math.floor(anchor / cols);
@@ -794,15 +819,28 @@ function validateGeneratedQuestion(gameId, round, question, rules) {
       if (numbers[index] !== (mineSet.has(index) ? -1 : adjacent)) generatedQuestionError(`踩地雷第 ${round} 輪數字與地雷位置不一致`);
     }
     const opening = { revealed: [], flags: [], safeProgress: 0 };
-    revealSafe(question, opening, anchor);
-    if (config.maxInitialRevealCells != null && opening.revealed.length > config.maxInitialRevealCells) {
-      generatedQuestionError(`踩地雷第 ${round} 輪起點展開超過 ${config.maxInitialRevealCells} 格`);
+    revealSafe(question, opening, anchor, spec?.maxOpening);
+    if (opening.safeProgress < (spec?.minOpening ?? 0) || opening.safeProgress > (spec?.maxOpening ?? config.maxInitialRevealCells ?? Infinity)) {
+      generatedQuestionError(`踩地雷第 ${round} 輪首揭格數不符規則`);
     }
-    if (!canSolveMinesWithoutGuessing(question)) generatedQuestionError(`踩地雷第 ${round} 輪無法依規則推理完成`);
+    if (!canSolveMinesWithoutGuessing(question, spec?.maxOpening)) generatedQuestionError(`踩地雷第 ${round} 輪無法依規則推理完成`);
     return;
   }
 
   if (gameId === 'zero_sum_grid') {
+    if (config.questionMode === 'target_sum_rectangles') {
+      if (question.kind !== config.questionMode || question.cells.length !== question.cols * question.rows ||
+          !question.cells.every(n => Number.isInteger(n) && n > 0) || !Number.isInteger(question.targetSum) ||
+          !sameList(matchingRectangles(question), question.answers) || !question.answers.length ||
+          question.answers.length > config.numericInputMaximum) generatedQuestionError('數方格盤面或答案錯誤');
+      return;
+    }
+    if (config.questionMode === 'rectangle_detective') {
+      if (question.kind !== 'rectangle_detective' || !sameList(countFrames(question), question.answers) ||
+          question.answers.length < 1 || question.answers.length > config.numericInputMaximum)
+        generatedQuestionError(`矩形偵探第 ${round} 輪的矩形數量不正確`);
+      return;
+    }
     const { cols, rows, cells, answers } = question;
     if (cols !== config.boardColumns || rows !== config.boardRows || cells.length !== cols * rows ||
         cells.some((value) => !Number.isInteger(value) || value < difficultyBand(config, round).valueMin || value > difficultyBand(config, round).valueMax)) {
@@ -829,7 +867,10 @@ function validateGeneratedQuestion(gameId, round, question, rules) {
     const expectedTotal = heights.reduce((sum, value) => sum + value, 0);
     if (cols !== band.baseColumns || rows !== band.baseRows || heights.length !== cols * rows ||
         heights.some((value) => !Number.isInteger(value) || value < band.heightMin || value > band.heightMax) ||
-        !solidLayers(heights, cols, rows) || total !== expectedTotal || total < config.numericInputMinimum || total > config.numericInputMaximum) {
+        (question.imageSet === 'v2'
+          ? question.round !== round || question.maxHeight !== band.heightMax || Math.max(...heights) !== question.maxHeight ||
+            !sameList(question.layerCounts,Array.from({length:question.maxHeight},(_,z)=>heights.filter(h=>h>z).length))
+          : !solidLayers(heights, cols, rows)) || total !== expectedTotal || total < config.numericInputMinimum || total > config.numericInputMaximum) {
       generatedQuestionError(`3D 數方塊第 ${round} 輪堆疊或總數錯誤`);
     }
     return;
@@ -984,14 +1025,15 @@ export function preflightGameQuestions(rules, {
       throw new Error(`題目檢查收到無效遊戲：${String(gameId)}`);
     }
     const failures = [], recent = [];
-    let checkedRounds = 0;
+    let checkedRounds = 0, spatialSet;
     for (let round = 1; round <= config.rounds; round++) {
       try {
         const seed = seedFactory();
         if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffff_ffff) throw new Error('題目種子不是 32 位元無號整數');
-        const {question,modelKey,pieceKey} = freshQuestion(gameId,round,rules,seed,recent);
+        const {question,modelKey,pieceKey} = freshQuestion(gameId,round,rules,seed,recent,{spatialSet});
+        if (question.imageSet === 'v2') spatialSet=question.set;
         recent.unshift({modelKey,pieceKey});
-        validateGeneratedQuestion(gameId, round, question, rules);
+        validateGeneratedQuestion(gameId, round, question, rules, seed);
         checkedRounds++;
       } catch (error) {
         failures.push({ round, message: String(error.message ?? error).slice(0, 240) });
@@ -1016,9 +1058,9 @@ export function preflightGameQuestions(rules, {
   };
 }
 
-function questionIdFor(gameId, round, seed, rules) {
+function questionIdFor(gameId, round, seed, rules, spatialSet) {
   const identity = JSON.stringify({
-    gameId, round, seed,
+    gameId, round, seed, ...(spatialSet && {spatialSet}),
     generatorVersion: QUESTION_GENERATOR_VERSION,
     rngAlgorithm: RNG_ALGORITHM,
     rulesVersion: rules.rulesVersion ?? null,
@@ -1080,7 +1122,7 @@ export class GameEngine {
       rulesSnapshot: structuredClone(this.rules),
       phase: 'idle', sessionId: null, sessionStartedAt: null, sessionElapsedMs: 0,
       sessionExpired: false, participantIds: [], participants: {},
-      selectedGame: null, gameRoundIndex: 0, currentRound: null,
+      selectedGame: null, gameRoundIndex: 0, spatialSet: null, currentRound: null,
       results: [], notice: '', pauseInfo: null, exitConfirmation: null, updatedAt: new Date().toISOString()
     };
   }
@@ -1168,8 +1210,9 @@ export class GameEngine {
       floorRect: this.layout.floorRect?.rect ?? null
     };
     if (state.currentRound?.gameId === 'minesweeper') {
-      state.currentRound.question = { cols: state.currentRound.question.cols, rows: state.currentRound.question.rows,
-        anchor: state.currentRound.question.anchor, numbers: state.currentRound.question.numbers };
+      const q = state.currentRound.question;
+      state.currentRound.question = { cols: q.cols, rows: q.rows, mineCount: q.mineCount ?? q.mines.length };
+      for (const player of Object.values(state.currentRound.players)) delete player.mineBoard;
     }
     return state;
   }
@@ -1398,6 +1441,7 @@ export class GameEngine {
     if (!this.gameOrder.includes(gameId)) throw new Error('未知遊戲');
     if (!this.state.participantIds.length) throw new Error('請先讓玩家在大廳加入');
     this.state.selectedGame = gameId;
+    this.state.spatialSet = null;
     this.state.gameRoundIndex = 0;
     this.state.participantIds.forEach((id) => {
       if (this.state.participants[id]) this.state.participants[id].ready = false;
@@ -1452,11 +1496,13 @@ export class GameEngine {
     if (!Number.isSafeInteger(firstSeed) || firstSeed < 0 || firstSeed > 0xffff_ffff) throw new Error('題目種子必須是 32 位元無號整數');
     const recent=this.state.results.filter(r=>r.gameId===gameId).slice(0,40);
     const {question,seed,randomInt,modelKey,pieceKey}=freshQuestion(gameId,round,this.rules,firstSeed,recent,
-      {usedMazeIds:this.mazeIdsUsedThisRun(gameId,round)});
+      {usedMazeIds:this.mazeIdsUsedThisRun(gameId,round), spatialSet:this.state.spatialSet,
+       recentSets:this.state.results.filter(r=>r.gameId===gameId && r.answer?.spatialSet).map(r=>r.answer.spatialSet)});
+    if (question.imageSet === 'v2') this.state.spatialSet=question.set;
     const participantIds = [...this.state.participantIds];
     const sequenceVariantOrder = gameId === 'memory_sequence'
       ? shuffle(question.variantPositions.map((_, index) => index), randomInt) : null;
-    const questionId = questionIdFor(gameId, round, seed, this.rules);
+    const questionId = questionIdFor(gameId, round, seed, this.rules, question.imageSet === 'v2' && question.set);
     this.state.currentRound = {
       id: crypto.randomUUID(), questionId, seed, ...(modelKey && {modelKey}), ...(pieceKey && {pieceKey}), rngAlgorithm: RNG_ALGORITHM,
       generatorVersion: QUESTION_GENERATOR_VERSION, rulesVersion: this.rules.rulesVersion,
@@ -1507,7 +1553,7 @@ export class GameEngine {
 
   recordPlayerInput(zoneId, action, { phase = this.state.phase, elapsedMs = null, gameId = null, roundId = null, round = null, relatedZones = null } = {}) {
     const loggedAction = {};
-    for (const key of ['type', 'key', 'index', 'id', 'gameId']) {
+    for (const key of ['type', 'key', 'index', 'id', 'gameId', 'mode']) {
       const value = action?.[key];
       if (['string', 'number', 'boolean'].includes(typeof value)) loggedAction[key] = value;
     }
@@ -1595,30 +1641,38 @@ export class GameEngine {
   }
 
   mineAction(player, action, actionAtMs) {
-    const board = this.state.currentRound.question;
-    if (action.type === 'toggle_mode') {
-      if (!player.revealed.length) return;
-      player.mode = player.mode === 'reveal' ? 'flag' : 'reveal';
+    if (actionAtMs < player.wrongUntilMs) return;
+    const round = this.state.currentRound, config = this.rules.games.minesweeper;
+    const spec = config.roundBoards?.[round.round - 1];
+    if (action.type === 'set_mode') {
+      if (['flag', 'reveal'].includes(action.mode)) player.mode = action.mode;
       return;
     }
-    const index = Number(action.index);
+    if (action.type !== 'reveal') return;
+    const index = action.index;
+    let board = player.mineBoard ?? round.question;
     if (!Number.isInteger(index) || index < 0 || index >= board.cols * board.rows) return;
-    if (!player.revealed.length && (player.mode !== 'reveal' || index !== board.anchor)) return;
+    if (!spec && !player.revealed.length && index !== board.anchor) return;
     if (player.mode === 'flag') {
       if (player.revealed.includes(index)) return;
       const at = player.flags.indexOf(index);
       if (at >= 0) player.flags.splice(at, 1);
-      else if (player.flags.length < board.mines.length) player.flags.push(index);
+      else if (player.flags.length < (board.mineCount ?? board.mines.length)) player.flags.push(index);
       return;
     }
     if (player.revealed.includes(index) || player.flags.includes(index)) return;
+    const opening = player.revealed.length === 0;
+    if (spec && opening) {
+      board = player.mineBoard = makeMineBoard(round.round, config, seededRandom(round.seed), index);
+    }
     if (board.mines.includes(index)) {
+      player.wrongUntilMs = actionAtMs + config.wrongAnswerLockSeconds * 1000;
       player.revealed.push(index);
       player.hits.push(index);
       player.penaltyMs += this.rules.games.minesweeper.penaltySecondsPerDistinctMine * 1000;
       return;
     }
-    revealSafe(board, player, index);
+    revealSafe(board, player, index, opening ? spec?.maxOpening : Infinity);
     if (player.safeProgress === board.cols * board.rows - board.mines.length) player.doneAtMs = actionAtMs;
   }
 
@@ -1732,7 +1786,7 @@ export class GameEngine {
     const mark = player.mode === 'cross' ? 2 : EDGE_LINE;
     player.edges[index] = action.type === 'cycle_edge' ? nextEdgeState(player.edges[index]) : player.edges[index] === mark ? EDGE_BLANK : mark;
     player.moves++;
-    if (linesMatchSolution(player.edges, question.solution)) player.doneAtMs = actionAtMs;
+    if (isSlitherlinkComplete(player.edges, question)) player.doneAtMs = actionAtMs;
   }
 
   coordinateAction(zoneId, u, v, heldMs = 0, eventElapsedMs = null) {
@@ -1804,11 +1858,15 @@ export class GameEngine {
     if (gameId === 'minesweeper') {
       const config = this.rules.games.minesweeper;
       const board = config.boardRect, toolbar = config.toolbarRect;
-      if (inside(toolbar)) { this.act(zoneId, { type: 'toggle_mode' }, eventElapsedMs); return; }
+      if (inside(toolbar)) {
+        this.act(zoneId, { type: 'set_mode', mode: x < toolbar.x + toolbar.width / 2 ? 'reveal' : 'flag' }, eventElapsedMs);
+        return;
+      }
       if (!inside(board)) return;
-      const col = Math.floor((x - board.x) / board.width * config.boardColumns);
-      const row = Math.floor((y - board.y) / board.height * config.boardRows);
-      this.act(zoneId, { type: 'reveal', index: col + row * config.boardColumns }, eventElapsedMs); return;
+      const {cols, rows} = this.state.currentRound.question;
+      const col = Math.floor((x - board.x) / board.width * cols);
+      const row = Math.floor((y - board.y) / board.height * rows);
+      this.act(zoneId, { type: 'reveal', index: col + row * cols }, eventElapsedMs); return;
     }
     if (gameId === 'zero_sum_grid' || gameId === 'cube_count') {
       const gameConfig = this.rules.games[gameId];
@@ -2313,10 +2371,12 @@ export class GameEngine {
     const players = Object.values(round.players);
     const n = players.length;
     let done = 0;
+    const mineThreshold=round.gameId === 'minesweeper' && this.rules.games.minesweeper.endCondition.startsWith('n_minus_one');
     if (round.gameId === 'minesweeper') done = players.filter((p) => p.doneAtMs !== null).length;
     else if (round.gameId === 'memory_sequence') done = players.filter((p) => p.doneAtMs !== null || p.eliminatedAtMs !== null).length;
     else if (round.gameId !== 'memory_poker') done = players.filter((p) => p.doneAtMs !== null).length;
-    if (n === 1 && done === 1 && !['minesweeper', 'memory_poker'].includes(round.gameId)) this.finishRound('single_player_complete');
+    if (n === 1 && done === 1 && (mineThreshold || !['minesweeper', 'memory_poker'].includes(round.gameId))) this.finishRound('single_player_complete');
+    else if (mineThreshold && n >= 2 && done >= n-1) this.finishRound('n_minus_one_correct');
     else if (round.gameId === 'minesweeper' && done === n) this.finishRound('all_finished');
     else if (round.gameId === 'memory_sequence' && done === n) this.finishRound('all_finished_or_eliminated');
     else if (!['minesweeper', 'memory_sequence', 'memory_poker'].includes(round.gameId) && n >= 2 && done >= n - 1) this.finishRound('n_minus_one_correct');
@@ -2369,6 +2429,19 @@ export class GameEngine {
       cursor = end;
       distinctRank++;
     }
+    const flagAwards = new Map();
+    if (gameId === 'minesweeper' && this.rules.games.minesweeper.pointsPerCorrectFlag) {
+      for (const {id,player} of entries) {
+        // Free-start boards do not exist until the player's first reveal.
+        const board=player.mineBoard ?? (round.question.mines ? round.question : null);
+        const count=board ? [...new Set(player.flags)].filter(cell=>board.mines.includes(cell)).length : 0;
+        const flagPoints=count*this.rules.games.minesweeper.pointsPerCorrectFlag;
+        flagAwards.set(id,{correctFlags:count,flagPoints,basePoints:awards[id]/unitsPerPoint});
+        awards[id]+=flagPoints*unitsPerPoint;
+      }
+      for (const row of rankScores(entries.filter(({id})=>awards[id]>0).map(({id})=>({id,score:awards[id]}))))
+        round.players[row.id].rank=row.rank;
+    }
     for (const { id, player } of entries) {
       const person = this.state.participants[id];
       if (person) { person.totalHalfPoints += awards[id]; person.roundsPlayed++; }
@@ -2383,6 +2456,7 @@ export class GameEngine {
         score: awards[id] / unitsPerPoint, completed: gameId === 'memory_poker' ? player.selected.length === this.rules.games.memory_poker.selectedCardsRequired : player.doneAtMs !== null,
         elapsedMs: player.doneAtMs,
         mineHits: player.hits?.length ?? 0,
+        ...(gameId === 'minesweeper' && { firstCell: player.mineBoard?.anchor ?? null, penaltyMs: player.penaltyMs, ...flagAwards.get(id) }),
         sequenceProgress: player.bestProgress ?? null,
         pokerHand: player.hand ?? null,
         slitherlinkLines: player.edges ? player.edges.filter((state) => state === EDGE_LINE).length : null
@@ -2398,13 +2472,7 @@ export class GameEngine {
   }
 
   finalRankings() {
-    const players = Object.values(this.state.participants ?? {});
-    players.sort((a, b) => b.totalHalfPoints - a.totalHalfPoints);
-    let rank = 1;
-    return players.map((p, i) => {
-      if (i && p.totalHalfPoints !== players[i - 1].totalHalfPoints) rank = i + 1;
-      return { zoneId: p.zoneId, rank, score: p.totalHalfPoints / 2, roundsPlayed: p.roundsPlayed };
-    });
+    return settledStandings(this.state);
   }
 }
 
@@ -2418,16 +2486,21 @@ function compareMetric(a, b) {
 
 function answerForRound(round) {
   const q = round.question, id = round.gameId;
-  if (id === 'minesweeper') return { mineCount: q.mines.length, anchor: q.anchor };
+  if (id === 'minesweeper') return { mineCount: q.mineCount ?? q.mines.length, cols: q.cols, rows: q.rows };
+  if (q.kind === 'target_sum_rectangles') return {bankId:q.bankId, targetSum:q.targetSum, count:q.answers.length, blocks:q.answers};
+  if (q.kind === 'rectangle_detective') {
+    const squares = q.answers.filter(([x,y,right,bottom]) => right-x === bottom-y).length;
+    return {bankId:q.bankId, count:q.answers.length, squares};
+  }
   if (id === 'zero_sum_grid') return { count: q.answers.length, blocks: q.answers };
-  if (id === 'cube_count') return { total: q.total, heights: q.heights, size: q.size, ...(q.bankId && {bankId:q.bankId}) };
-  if (id === 'solid_puzzle') return { correctId: q.correctId, missing: q.missing, ...(q.bankId && {bankId:q.bankId}) };
+  if (id === 'cube_count') return { total: q.total, heights: q.heights, size: q.size, ...(q.imageSet==='v2' && {cols:q.cols,rows:q.rows}), ...(q.imageSet==='v2' && {spatialSet:q.set}), ...(q.bankId && {bankId:q.bankId}) };
+  if (id === 'solid_puzzle') return { correctId: q.correctId, missing: q.missing, ...(q.imageSet==='v2' && {spatialSet:q.set}), ...(q.bankId && {bankId:q.bankId}) };
   if (id === 'memory_poker') return { community: q.community.map((c) => c.label) };
   if (id === 'map_view') return q.kind === 'maze_locate'
     ? { correctId: q.correctId, correct: q.correct, mazeId: q.mazeId }
     : { correctId: q.correctId, correct: q.correct, landmarks: q.landmarks };
     if (id === 'memory_sequence') return { count: q.count };
-  if (id === 'slitherlink') return { cols: q.cols, rows: q.rows, clues: q.clues, solution: q.solution };
+  if (id === 'slitherlink') return { cols: q.cols, rows: q.rows, clues: q.clues, solution: q.solution, ...(q.bankId && {bankId:q.bankId}) };
   return null;
 }
 

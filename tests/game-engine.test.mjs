@@ -99,9 +99,10 @@ function completeRoundWithCorrectAnswer(engine) {
   const player = round.players.P1;
 
   if (gameId === 'minesweeper') {
-    engine.act('P1', { type: 'reveal', index: round.question.anchor });
-    for (let index = 0; index < round.question.numbers.length; index++) {
-      if (engine.state.phase === 'playing' && index !== round.question.anchor && round.question.numbers[index] >= 0) {
+    engine.act('P1', { type: 'reveal', index: 0 });
+    const {numbers} = player.mineBoard;
+    for (let index = 0; index < numbers.length; index++) {
+      if (engine.state.phase === 'playing' && numbers[index] >= 0) {
         engine.act('P1', { type: 'reveal', index });
       }
     }
@@ -239,12 +240,86 @@ test('solid puzzle uses a seeded per-player option order for both display and to
   assert.equal(player.selection, player.choiceOrder[0], 'the first visible option maps to its player-specific choice ID');
 });
 
+test('數方格 plays five shared target-sum boards, locks only the wrong player, and reveals matches after play', () => {
+  const engine = createEngine('zero_sum_grid',{participants:['P1','P2','P3'],seed:704});
+  for (let i=0;i<5;i++) {
+    const q = createStageSnapshot(engine,rules,zones).currentRound.question;
+    assert.deepEqual(Object.keys(q).sort(),['bankId','kind','cols','rows','cells','targetSum'].sort());
+    assert.equal(q.kind,'target_sum_rectangles');
+    let count=0;
+    for(let y=0;y<q.rows;y++) for(let x=0;x<q.cols;x++)
+      for(let h=1;y+h<=q.rows;h++) for(let w=1;x+w<=q.cols;w++){
+        let sum=0;for(let j=y;j<y+h;j++)for(let k=x;k<x+w;k++)sum+=q.cells[j*q.cols+k];
+        if(sum===q.targetSum) count++;
+      }
+    submitNumber(engine,'P1',0); assert.ok(engine.currentPlayer('P1').wrongUntilMs>0);
+    submitNumber(engine,'P2',count); assert.equal(engine.state.phase,'playing');
+    submitNumber(engine,'P3',count); assert.equal(engine.state.phase,'round_results');
+    const result=createStageSnapshot(engine,rules,zones).results[0];
+    assert.equal(result.gameName,'數方格');assert.equal(result.answer.count,count);
+    assert.equal(result.answer.blocks.length,count);assert.equal(result.answer.targetSum,q.targetSum);
+    advance(engine,5000);if(i<4)advance(engine,3000);
+  }
+  assert.equal(engine.state.phase,'lobby');
+});
+
+test('rectangle detective judges every size in five distinct maps and reveals the breakdown only after submission', () => {
+  const legacy=structuredClone(rules);
+  Object.assign(legacy.games.zero_sum_grid,{displayName:'矩形偵探',questionMode:'rectangle_detective',questionBank:'v2'});
+  const engine = createEngine('zero_sum_grid',{gameRules:legacy});
+  const limits = [[36,36],[37,50],[51,65],[66,80],[81,99]], shapes = new Set();
+  for (let i=0;i<5;i++) {
+    const q = createStageSnapshot(engine,rules,zones).currentRound.question;
+    shapes.add(JSON.stringify([q.horizontal,q.vertical]));
+    assert.deepEqual(Object.keys(q).sort(),['kind','bankId','level','mapName','rows','cols','horizontal','vertical',...(i===2?['outline']:[])].sort());
+    if(i===2)assert.equal(q.outline,'right-triangle');
+    if (!i) { assert.deepEqual(q.horizontal,Array(4).fill('111')); assert.deepEqual(q.vertical,Array(3).fill('1111')); }
+    // Independent enumeration by width/height from the lines actually sent to the display.
+    let tally=0, square=0;
+    for (let h=1;h<=q.rows;h++) for (let w=1;w<=q.cols;w++)
+      for (let y=0;y+h<=q.rows;y++) for (let x=0;x+w<=q.cols;x++) {
+        if ([y,y+h].some(row=>q.horizontal[row].slice(x,x+w)!=='1'.repeat(w))) continue;
+        if ([x,x+w].some(col=>q.vertical.slice(y,y+h).some(line=>line[col]!=='1'))) continue;
+        tally++; if (w===h) square++;
+      }
+    assert.ok(tally>=limits[i][0] && tally<=limits[i][1]);
+    submitNumber(engine,'P1',tally);
+    assert.equal(engine.state.phase,'round_results');
+    const result = createStageSnapshot(engine,rules,zones).results[0];
+    assert.equal(result.gameName,'矩形偵探');
+    assert.deepEqual(result.answer,{bankId:q.bankId,count:tally,squares:square});
+    advance(engine,5000);
+    if(i<4) advance(engine,3000);
+  }
+  assert.equal(shapes.size,5);
+  assert.equal(engine.state.phase,'lobby');
+});
+
+test('all ten sequence rounds allow at least five seconds to memorize and allow exactly six seconds after covering', () => {
+  const e=createEngine('memory_sequence',{seed:704});
+  for(let i=0;i<10;i++){
+    const round=e.state.currentRound, player=e.currentPlayer('P1'), memory=i<2?6000:5000;
+    assert.equal(round.round,i+1);
+    assert.deepEqual(player.values.filter(Boolean).sort((a,b)=>a-b),Array.from({length:4+i},(_,j)=>j+1));
+    assert.equal(round.question.memorySeconds,memory/1000);
+    advance(e,memory-1);
+    e.act('P1',{type:'cell',index:player.values.indexOf(1)});assert.equal(player.progress,0);
+    advance(e,1);
+    e.act('P1',{type:'cell',index:player.values.indexOf(1)});assert.equal(player.progress,1);
+    advance(e,5999);assert.equal(e.state.phase,'playing');
+    e.act('P1',{type:'cell',index:player.values.indexOf(2)});assert.equal(player.progress,2);
+    advance(e,1);assert.equal(e.state.phase,'round_results');
+    advance(e,5000);if(i<9)advance(e,3000);
+  }
+  assert.equal(e.state.phase,'lobby');
+});
+
 test('difficulty boundaries generate valid questions for every round band', () => {
   const samples = {
-    minesweeper: [1, 2, 3, 4, 5],
-    zero_sum_grid: Array.from({ length: 10 }, (_, index) => index + 1),
-    cube_count: [1, 4, 8],
-    solid_puzzle: [1, 7, 15],
+    minesweeper: [1, 2],
+    zero_sum_grid: [1,2,3,4,5],
+    cube_count: Array.from({length:10},(_,i)=>i+1),
+    solid_puzzle: Array.from({length:10},(_,i)=>i+1),
     memory_poker: [1, 3, 5],
     map_view: [1, 7, 15],
     memory_sequence: Array.from({ length: 10 }, (_, index) => index + 1)
@@ -257,29 +332,17 @@ test('difficulty boundaries generate valid questions for every round band', () =
       assert.equal(engine.state.currentRound.round, round, `${gameId} round ${round}`);
 
       if (gameId === 'minesweeper') {
-        assert.equal(question.mines.length, rules.games.minesweeper.minesByRound[round - 1]);
-        assert.equal(question.numbers[question.anchor], 0);
-        assert.equal(question.cols * question.rows, 48);
+        assert.equal(question.mineCount, rules.games.minesweeper.minesByRound[round - 1]);
+        assert.equal(question.cols * question.rows, round === 1 ? 36 : 100);
       } else if (gameId === 'zero_sum_grid') {
-        assert.equal(question.cols, 5);
-        assert.equal(question.rows, 5);
-        assert.equal(question.cells.length, 25);
         const publicQuestion = createStageSnapshot(engine, rules, zones).currentRound.question;
-        assert.equal(publicQuestion.cols, 5);
-        assert.equal(publicQuestion.rows, 5);
-        assert.ok(question.answers.length >= rules.games.zero_sum_grid.difficultyBands.find((band) => round >= band.firstRound && round <= band.lastRound).answerMin);
-        assert.ok(question.answers.length <= rules.games.zero_sum_grid.difficultyBands.find((band) => round >= band.firstRound && round <= band.lastRound).answerMax);
-        for (const [x, y] of question.answers) {
-          const start = x + y * question.cols;
-          assert.equal(question.cells[start] + question.cells[start + 1] + question.cells[start + question.cols] + question.cells[start + question.cols + 1], 0);
-        }
+        assert.equal(publicQuestion.kind,'target_sum_rectangles');
+        assert.equal(publicQuestion.answers,undefined);
+        assert.ok(question.answers.length >= 1 && question.answers.length <= 99);
       } else if (gameId === 'cube_count') {
         assert.equal(question.total, question.heights.reduce((sum, height) => sum + height, 0));
         assert.ok(question.total >= 1 && question.total <= rules.games.cube_count.numericInputMaximum);
-        assert.equal(cubeColumnsAreReadable(
-          question.heights, question.cols, question.rows,
-          rules.games.cube_count.cameraAzimuthDegrees, rules.games.cube_count.cameraElevationDegrees
-        ), true, `cube_count round ${round} keeps every occupied column readable`);
+        assert.deepEqual(question.layerCounts,Array.from({length:question.maxHeight},(_,z)=>question.heights.filter(h=>h>z).length));
       } else if (gameId === 'solid_puzzle') {
         assert.equal(question.choices.length, rules.games.solid_puzzle.optionCount);
         assert.equal(new Set(question.choices.map((choice) => choice.cells.length)).size, 1);
@@ -313,13 +376,16 @@ test('3D cube generation rejects a short column hidden by taller surrounding col
   assert.equal(cubeColumnsAreReadable([1, 0, 0, 0], 2, 2, [45, 165, 285], 35), true);
 });
 
-test('3D cube generation finds readable models across difficulty bands and deterministic seeds', () => {
+test('legacy 3D cube generation finds readable models across difficulty bands and deterministic seeds', () => {
+  const legacyCube=structuredClone(rules);
+  Object.assign(legacyCube.games.cube_count,{cameraElevationDegrees:35,difficultyBands:[{"firstRound":1,"lastRound":3,"baseColumns":3,"baseRows":3,"heightMin":0,"heightMax":3},{"firstRound":4,"lastRound":7,"baseColumns":4,"baseRows":4,"heightMin":0,"heightMax":4},{"firstRound":8,"lastRound":10,"baseColumns":5,"baseRows":5,"heightMin":0,"heightMax":6}]});
+  delete legacyCube.games.cube_count.imageBank;
   for (const round of [1, 4, 8]) {
     for (let seed = 0; seed < 12; seed++) {
-      const question = createEngine('cube_count', { round, seed }).state.currentRound.question;
+      const question = createEngine('cube_count', { round, seed, gameRules:legacyCube }).state.currentRound.question;
       assert.equal(cubeColumnsAreReadable(
         question.heights, question.cols, question.rows,
-        rules.games.cube_count.cameraAzimuthDegrees, rules.games.cube_count.cameraElevationDegrees
+        legacyCube.games.cube_count.cameraAzimuthDegrees, legacyCube.games.cube_count.cameraElevationDegrees
       ), true, `cube_count round ${round}, seed ${seed}`);
     }
   }
@@ -331,10 +397,10 @@ test('question preflight verifies every configured round without returning answe
   const failures = report.games.flatMap((game) => game.failures.map((failure) => ({ gameId: game.gameId, ...failure })));
   assert.equal(report.passed, true, JSON.stringify(failures));
   assert.equal(report.gameCount, 8);
-  assert.equal(report.totalRounds, 83);
-  assert.equal(report.checkedRounds, 83);
+  assert.equal(report.totalRounds, 65);
+  assert.equal(report.checkedRounds, 65);
   assert.equal(report.failedRounds, 0);
-  assert.deepEqual(report.games.map((game) => game.checkedRounds), [5, 10, 10, 20, 5, 20, 10, 3]);
+  assert.deepEqual(report.games.map((game) => game.checkedRounds), [2, 5, 10, 10, 5, 20, 10, 3]);
 
   const privateKeys = new Set(['question', 'answer', 'seed', 'correctId', 'solution']);
   const foundPrivateKeys = [];
@@ -500,26 +566,33 @@ test('restart after session expiry ends the session instead of replaying an unfi
   assert.match(recovered.state.notice, /場次時間已到/);
 });
 
-test('minesweeper requires the safe anchor and charges each revealed mine once', () => {
-  const engine = createEngine('minesweeper');
-  const player = engine.state.currentRound.players.P1;
-  const question = engine.state.currentRound.question;
-  const safeNonAnchor = question.numbers.findIndex((value, index) => value >= 0 && index !== question.anchor);
-
-  engine.act('P1', { type: 'toggle_mode' });
-  assert.equal(player.mode, 'reveal', 'the opening must remain in reveal mode until the safe anchor is opened');
-  engine.act('P1', { type: 'reveal', index: safeNonAnchor });
-  assert.equal(player.safeProgress, 0);
-  assert.deepEqual(player.flags, []);
-  engine.act('P1', { type: 'reveal', index: question.anchor });
-  assert.ok(player.safeProgress > 0);
-
-  player.mode = 'reveal';
-  const mineIndex = question.mines[0];
-  engine.act('P1', { type: 'reveal', index: mineIndex });
-  engine.act('P1', { type: 'reveal', index: mineIndex });
-  assert.deepEqual(player.hits, [mineIndex]);
-  assert.equal(player.penaltyMs, rules.games.minesweeper.penaltySecondsPerDistinctMine * 1_000);
+test('minesweeper protects each first reveal, charges once and locks only the player who hit a mine', () => {
+  const e = createEngine('minesweeper', {participants:['P1','P2'], seed:704});
+  const p = e.currentPlayer('P1'), other = e.currentPlayer('P2');
+  const tap = (id, index, t) => e.act(id, {type:'reveal', index}, t);
+  const mode = (id, mode, t) => e.act(id, {type:'set_mode', mode}, t);
+  mode('P1','flag',0); tap('P1',5,0); mode('P1','reveal',0); tap('P1',5,0);
+  assert.deepEqual(p.flags,[5]); assert.equal(p.mineBoard,undefined);
+  mode('P1','flag',0); tap('P1',5,0); mode('P1','reveal',0); tap('P1',5,0);
+  const before = structuredClone(p.mineBoard);
+  const hit = before.mines[0]; tap('P2',hit,0);
+  assert.deepEqual(other.hits,[]); assert.ok(other.revealed.includes(hit));
+  assert.deepEqual(p.mineBoard,before);
+  tap('P1',hit,100); tap('P1',hit,200);
+  const safe = before.numbers.findIndex((n,i)=>n>=0 && !p.revealed.includes(i));
+  tap('P1',safe,3099); mode('P1','flag',3099);
+  assert.ok(!p.revealed.includes(safe)); assert.equal(p.mode,'reveal');
+  mode('P2','flag',500); assert.equal(other.mode,'flag');
+  e.tick(3099);
+  const view = createStageSnapshot(e,rules,zones);
+  assert.equal(view.playerViews.P1.lockRemainingMs,1); assert.equal(view.playerViews.P2.lockRemainingMs,0);
+  assert.equal(view.playerViews.P2.mine.numbers[hit],0);
+  assert.equal(view.currentRound.question.mines,undefined); assert.equal(view.playerViews.P1.mineBoard,undefined);
+  e.tick(1); tap('P1',hit,3100); tap('P1',safe,3100);
+  assert.deepEqual(p.hits,[hit]); assert.equal(p.penaltyMs,3000); assert.ok(p.revealed.includes(safe));
+  assert.equal(p.safeProgress,p.revealed.length-1);
+  for (let i=0;i<before.numbers.length;i++) if (before.numbers[i]>=0) tap('P1',i,3101);
+  assert.notEqual(p.doneAtMs,null); assert.equal(p.safeProgress,36-before.mines.length);
 });
 
 test('numeric answers reject out-of-range values without counting a wrong submission', () => {
@@ -805,10 +878,9 @@ test('all seven games accept correct inputs from every TouchService player zone'
     const round = engine.state.currentRound;
     if (gameId === 'minesweeper') {
       const board = rules.games.minesweeper.boardRect;
-      const col = round.question.anchor % round.question.cols;
-      const row = Math.floor(round.question.anchor / round.question.cols);
+      const col = 2, row = 1;
       tapSharedPoint(engine, board, col, row, round.question.cols, round.question.rows);
-      for (const zoneId of zoneIds) assert.ok(round.players[zoneId].revealed.includes(round.question.anchor), zoneId);
+      for (const zoneId of zoneIds) assert.ok(round.players[zoneId].revealed.includes(2 + round.question.cols), zoneId);
       continue;
     }
     if (gameId === 'zero_sum_grid' || gameId === 'cube_count') {
@@ -1048,6 +1120,8 @@ test('an accelerated 45-minute session survives a long pause and finishes its ac
   const engine = new GameEngine({ rules, zones, onSave() {} });
   startReadySession(engine);
   engine.join('P1');
+  // Include time spent picking a game so 45:00 falls inside play, not an inter-round screen.
+  advance(engine, 15_000);
 
   let nextGameIndex = 0;
   const startNextGame = () => {
@@ -1391,7 +1465,7 @@ test('touch hit regions match the board, keypad, card and choice layouts', () =>
 
   const mine = createEngine('minesweeper');
   const mineBoard = rules.games.minesweeper.boardRect;
-  const anchor = mine.state.currentRound.question.anchor;
+  const anchor = 7;
   const { cols, rows } = mine.state.currentRound.question;
   const minePoint = pointAt(mineBoard, anchor % cols, Math.floor(anchor / cols), cols, rows);
   mine.coordinateAction('P1', minePoint.u, minePoint.v);
@@ -1515,14 +1589,14 @@ test('TouchService down events submit one tap immediately and up only releases i
   const engine = createEngine('minesweeper');
   const question = engine.state.currentRound.question;
   const board = rules.games.minesweeper.boardRect;
-  const col = question.anchor % question.cols, row = Math.floor(question.anchor / question.cols);
+  const col = 3, row = 2;
   const u = (board.x + (col + 0.5) * board.width / question.cols) / 640;
   const v = (board.y + (row + 0.5) * board.height / question.rows) / 640;
   const down = p1TouchEvent(41, 'down', u, v, 'P1', engine);
   engine.handleTouchFrame(touchFrame([down], [41]));
   const player = engine.state.currentRound.players.P1;
   const revealedAfterDown = [...player.revealed];
-  assert.ok(revealedAfterDown.includes(question.anchor));
+  assert.ok(revealedAfterDown.includes(col + row * question.cols));
 
   engine.handleTouchFrame(touchFrame([p1TouchEvent(41, 'up', u, v, 'P1', engine)], []));
   assert.deepEqual(player.revealed, revealedAfterDown);
@@ -1622,10 +1696,10 @@ test('staff joins a player, who can choose, prepare, start and answer through To
 
   const board = rules.games.minesweeper.boardRect;
   const question = engine.state.currentRound.question;
-  const u = (board.x + (question.anchor % question.cols + 0.5) * board.width / question.cols) / 640;
-  const v = (board.y + (Math.floor(question.anchor / question.cols) + 0.5) * board.height / question.rows) / 640;
+  const u = (board.x + (2 + 0.5) * board.width / question.cols) / 640;
+  const v = (board.y + (1 + 0.5) * board.height / question.rows) / 640;
   engine.handleTouchFrame(touchFrame([p1TouchEvent(85, 'down', u, v, 'P1', engine)], [85]));
-  assert.ok(engine.state.currentRound.players.P1.revealed.includes(question.anchor));
+  assert.ok(engine.state.currentRound.players.P1.revealed.includes(2 + question.cols));
 });
 
 test('lobby offers random selection and rejects conflicting choices from the same input batch', () => {
@@ -1759,7 +1833,7 @@ test('two controls touched in one player zone batch are rejected together', () =
   const engine = createEngine('minesweeper');
   const question = engine.state.currentRound.question;
   const board = rules.games.minesweeper.boardRect;
-  const anchorCol = question.anchor % question.cols, anchorRow = Math.floor(question.anchor / question.cols);
+  const anchorCol = 2, anchorRow = 2;
   const anchorU = (board.x + (anchorCol + 0.5) * board.width / question.cols) / 640;
   const anchorV = (board.y + (anchorRow + 0.5) * board.height / question.rows) / 640;
   const otherU = (board.x + 0.5 * board.width / question.cols) / 640;
@@ -2093,26 +2167,41 @@ test('sequence covers only unanswered numbered cells, hides their values and res
   assert.equal(read().covered.some(Boolean), false);
 });
 
-test('8-by-6 minesweeper ignores the removed perimeter and toggles only at the upper toolbar', () => {
-  const engine = createEngine('minesweeper', { seed: 20261125 });
-  const q = engine.state.currentRound.question, player = engine.state.currentRound.players.P1;
-  const { boardRect: board, toolbarRect: toolbar } = rules.games.minesweeper;
-  assert.equal(q.cols, 8); assert.equal(q.rows, 6); assert.equal(q.numbers.length, 48);
-  assert.equal(q.anchor, 3 + 2 * 8);
-  assert.ok(toolbar.y + toolbar.height <= board.y);
-  engine.coordinateAction('P1', (board.x + (q.anchor % q.cols + .5) * board.width / q.cols) / 640,
-    (board.y + (Math.floor(q.anchor / q.cols) + .5) * board.height / q.rows) / 640);
-  const before = structuredClone(player);
-  for (const [x, y] of [[32, 320], [608, 320], [320, 608]]) engine.coordinateAction('P1', x / 640, y / 640);
-  assert.deepEqual(player, before, 'the outside ring and old bottom toolbar must not accept input');
-  engine.coordinateAction('P1', (toolbar.x + toolbar.width / 2) / 640, (toolbar.y + toolbar.height / 2) / 640);
-  assert.equal(player.mode, 'flag');
-  const index = q.numbers.findIndex((_, i) => !player.revealed.includes(i));
-  engine.coordinateAction('P1', (board.x + (index % q.cols + .5) * board.width / q.cols) / 640,
-    (board.y + (Math.floor(index / q.cols) + .5) * board.height / q.rows) / 640);
-  assert.deepEqual(player.flags, [index]);
+test('two independent mine controls select rather than toggle, using the same hit areas in both rounds', () => {
+  for (const round of [1,2]) {
+    const e=createEngine('minesweeper',{round,seed:42});
+    const {boardRect:b, toolbarRect:t}=rules.games.minesweeper, q=e.state.currentRound.question, p=e.currentPlayer('P1');
+    const touch=(x,y)=>e.coordinateAction('P1',x/640,y/640);
+    const select=frac=>touch(t.x+t.width*frac,t.y+t.height/2);
+    touch(b.x-1,b.y+4); assert.equal(p.safeProgress,0);
+    select(.75); select(.75); touch(b.x+b.width-1,b.y+b.height-1);
+    assert.equal(p.mode,'flag'); assert.deepEqual(p.flags,[q.cols*q.rows-1]);
+    touch(b.x+b.width-1,b.y+b.height-1); select(.25); select(.25);
+    touch(b.x+b.width-1,b.y+b.height-1);
+    assert.equal(p.mode,'reveal'); assert.ok(p.revealed.includes(q.cols*q.rows-1)); assert.deepEqual(p.hits,[]);
+  }
 });
 
+test('every mine cell is reachable from a real sensor center on all eight player walls', () => {
+  const ids=Array.from({length:8},(_,i)=>'P'+(i+1)), b=rules.games.minesweeper.boardRect;
+  for (const [round,size] of [[1,6],[2,10]]) {
+    const e=createEngine('minesweeper',{round,participants:ids,seed:704});
+    for (const id of ids) e.act(id,{type:'set_mode',mode:'flag'});
+    let touchId=1;
+    for (const id of ids) for (let cell=0;cell<size**2;cell++) {
+      const x=b.x+(cell%size+.5)*b.width/size, y=b.y+(Math.floor(cell/size)+.5)*b.height/size;
+      const touch=p1TouchEvent(touchId++,'down',x/640,y/640,id,e), face=venue.faces[touch.face];
+      // Quantize the projected center to the actual discrete 704 sensor lattice.
+      touch.px=[face.originX+(Math.floor((touch.px[0]-face.originX)/32)+.5)*32,
+        face.originY+(Math.floor((touch.px[1]-face.originY)/16)+.5)*16];
+      for(let i=0;i<2;i++){
+        e.handleTouchFrame(touchFrame([touch],[touch.id]));
+        assert.deepEqual(e.currentPlayer(id).flags,i===0?[cell]:[],`round ${round}: ${id} cell ${cell}`);
+        e.handleTouchFrame(touchFrame([{...touch,phase:'up'}],[]));
+      }
+    }
+  }
+});
 
 test('poker hides community during memory, gates selection, and reveals community after covering cards', () => {
   const engine = createEngine('memory_poker');
@@ -2142,7 +2231,7 @@ test('poker hides community during memory, gates selection, and reveals communit
   assert.equal(view().cards.length, 16);
 });
 
-test('minesweeper, slitherlink and maze locate use only player boards across all player counts and phases', () => {
+test('mine and loop boards stay personal; every maze also has a separate physical right wall', () => {
   for (const gameId of ['minesweeper', 'slitherlink', 'map_view']) for (let count = 1; count <= 8; count++) {
     const engine = new GameEngine({ rules, zones, onSave() {}, seedFactory: () => 1234 });
     startReadySession(engine);
@@ -2150,8 +2239,14 @@ test('minesweeper, slitherlink and maze locate use only player boards across all
     engine.selectGame(gameId);
     const check = () => {
       const view = createStageSnapshot(engine, rules, zones);
-      assert.deepEqual(view.questionPanels, [], `${gameId}/${count}/${view.phase}`);
-      assert.equal(view.layout.questionDisplayMode, 'player-only');
+      if (gameId==='map_view') {
+        assert.equal(view.questionPanels.length,1);
+        const [right]=view.questionPanels;
+        assert.equal(right.face,4);assert.equal(right.rotationDegrees,180);
+        const a=right.rect;
+        for(const {rect:b} of [...view.zones,...view.reservedRects,view.sharedExitControl])
+          assert.ok(a.x+a.width<=b.x || b.x+b.width<=a.x || a.y+a.height<=b.y || b.y+b.height<=a.y);
+      } else {assert.deepEqual(view.questionPanels, []);assert.equal(view.layout.questionDisplayMode,'player-only');}
       assert.equal(view.layout.floorRole, 'roster');
       assert.equal(view.zones.length, Math.max(4, count));
       assert.equal(engine.layout.questionPanels.length, count <= 4 ? 4 : 0, 'base geometry is not mutated');
@@ -2303,9 +2398,20 @@ test('slitherlink cannot undo after completion or deadline', () => {
 });
 
 
+function legacyPuzzleRules() {
+  const gameRules = structuredClone(rules);
+  Object.assign(gameRules.games.solid_puzzle, {rounds:20, difficultyBands:[
+    {firstRound:1,lastRound:6,targetDimensions:[3,3,2],missingCubesMin:4,missingCubesMax:4},
+    {firstRound:7,lastRound:14,targetDimensions:[3,3,3],missingCubesMin:4,missingCubesMax:5},
+    {firstRound:15,lastRound:20,targetDimensions:[4,3,3],missingCubesMin:5,missingCubesMax:6}
+  ]});
+  delete gameRules.games.solid_puzzle.imageBank;
+  return gameRules;
+}
+
 test('legacy solid puzzles avoid distractors with identical orthographic views', async () => {
   const {orthographicSignature} = await import('../public/solid-views.mjs');
-  const gameRules = structuredClone(rules);
+  const gameRules = legacyPuzzleRules();
   delete gameRules.games.solid_puzzle.questionMode;
   for (const round of [1,7,14,20]) for (const seed of [1,2,3,4,5]) {
     const engine = createEngine('solid_puzzle', {round,seed,gameRules});
@@ -2360,7 +2466,7 @@ function solidTestMatchingIds(q, remainingSolidCells) {
 
 test('remaining-solid questions expose every missing voxel and have one solution over all rotations/translations', async () => {
   const {remainingSolidCells} = await import('../public/solid-views.mjs');
-  const gameRules = structuredClone(rules);
+  const gameRules = legacyPuzzleRules();
   gameRules.games.solid_puzzle.questionMode = 'remaining_solid_views';
   const volumes = new Set();
   for (const round of [1,7,15,20]) for (let seed=1; seed<=12; seed++) {
@@ -2423,16 +2529,23 @@ test('saved legacy solid sessions retain old generation rules when replaying int
   assert.equal(restored.state.currentRound.question.kind,undefined);
 });
 
-test('mine openings are bounded across all rounds without truncating flood reveal', () => {
-  for (let round=1; round<=5; round++) for (let seed=1; seed<=30; seed++) {
-    const engine=createEngine('minesweeper',{round,seed});
-    const q=engine.state.currentRound.question;
-    engine.act('P1',{type:'reveal',index:q.anchor});
-    const p=engine.state.currentRound.players.P1;
-    assert.ok(p.revealed.length >= 9);
-    assert.ok(p.revealed.length <= rules.games.minesweeper.maxInitialRevealCells, 'opening too large');
-    assert.equal(p.hits.length,0);
-    assert.equal(engine.state.phase,'playing');
+test('both five-minute rounds: every opening cell is safe, bounded, reproducible and carries at most eight mines', () => {
+  for (const [round,size,low,high] of [[1,6,14,18],[2,10,9,14]]) {
+    for (let cell=0;cell<size*size;cell++) {
+      const e=createEngine('minesweeper',{round,seed:100+cell,participants:['P1','P2']});
+      assert.equal(e.state.currentRound.limitMs,300000);
+      for (const id of ['P2','P1']) {
+        e.act(id,{type:'reveal',index:cell});
+        const p=e.currentPlayer(id), b=p.mineBoard;
+        assert.deepEqual([b.cols,b.rows],[size,size]);
+        assert.equal(b.mines.length,rules.games.minesweeper.minesByRound[round-1]);
+        assert.ok(b.mines.length<=8 && new Set(b.mines).size===b.mines.length);
+        assert.equal(b.numbers[cell],0); assert.ok(p.revealed.includes(cell));
+        assert.ok(p.revealed.every(i=>!b.mines.includes(i)));
+        assert.ok(p.safeProgress>=low && p.safeProgress<=high); assert.equal(p.wrongUntilMs,0);
+      }
+      assert.deepEqual(e.currentPlayer('P1').mineBoard,e.currentPlayer('P2').mineBoard);
+    }
   }
 });
 test('object-view snapshots hide answer flags and the six choices accept confirmation', () => {
@@ -2507,5 +2620,46 @@ test('five to seven players leave the middle left-wall slot inactive during game
     assert.equal(engine.canvasPosition(0,oldCenter),null);
     const nextCenter=[320,3328-(1984+320)];
     assert.equal(engine.canvasPosition(0,nextCenter)?.zoneId,'P2');
+  }
+});
+
+test('mine bonuses use final correct flags on personal boards, settle once and end at N−1',()=>{
+  const e=createEngine('minesweeper',{participants:['P1','P2','P3','P4'],seed:704});
+  const flag=(id,cell)=>{e.act(id,{type:'set_mode',mode:'flag'});e.act(id,{type:'reveal',index:cell});};
+  const reveal=(id,index)=>{e.act(id,{type:'set_mode',mode:'reveal'});e.act(id,{type:'reveal',index});};
+  for(const [i,id] of ['P1','P2','P3','P4'].entries()) reveal(id,[0,6,17,35][i]);
+  const players=e.state.currentRound.players;
+  const board=id=>players[id].mineBoard;
+  // P1 keeps two correct flags; P2 removes its only correct flag; P4 leaves one correct and one wrong.
+  for(const cell of board('P1').mines.slice(0,2)) flag('P1',cell);
+  flag('P2',board('P2').mines[0]);flag('P2',board('P2').mines[0]);
+  flag('P4',board('P4').mines[0]);
+  flag('P4',board('P4').numbers.findIndex((v,i)=>v!==-1&&!players.P4.revealed.includes(i)));
+  const finish=id=>board(id).numbers.forEach((v,index)=>{if(v>=0&&!players[id].revealed.includes(index)) reveal(id,index);});
+  finish('P1');finish('P2');assert.equal(e.state.phase,'playing');finish('P3');
+  assert.equal(e.state.phase,'round_results');
+  const result=e.state.results[0];assert.equal(result.reason,'n_minus_one_correct');
+  assert.deepEqual(result.rows.map(r=>r.correctFlags),[2,0,0,1]);
+  assert.deepEqual(result.rows.map(r=>r.completed),[true,true,true,false]);
+  assert.ok(result.rows[0].score>result.rows[1].score);
+  for(const row of result.rows){
+    assert.equal(row.score,row.basePoints+row.correctFlags);
+    assert.equal(row.pointsHalf,row.score*2);
+    assert.equal(row.rank,1+result.rows.filter(other=>other.score>row.score).length);
+    assert.equal(e.finalRankings().find(r=>r.zoneId===row.zoneId).score,row.score);
+  }
+  e.finishRound('deadline');assert.equal(e.state.results.length,1);
+  const restored=new GameEngine({rules,zones,initialState:structuredClone(e.state)});
+  assert.deepEqual(restored.finalRankings(),e.finalRankings());
+});
+
+test('mine completion waits for the solo player and preserves the previous all-finished rule for a saved session',()=>{
+  for(const [n,old,expected] of [[1,false,'single_player_complete'],[2,false,'n_minus_one_correct'],[2,true,'all_finished']]){
+    const gameRules=structuredClone(rules);if(old){delete gameRules.games.minesweeper.pointsPerCorrectFlag;gameRules.games.minesweeper.endCondition='all_finished_or_deadline';}
+    const e=createEngine('minesweeper',{gameRules,participants:['P1','P2'].slice(0,n)});
+    assert.equal(e.state.phase,'playing');e.checkRoundCompletion();assert.equal(e.state.phase,'playing');
+    e.currentPlayer('P1').doneAtMs=100;e.checkRoundCompletion();
+    if(old){assert.equal(e.state.phase,'playing');e.currentPlayer('P2').doneAtMs=200;e.checkRoundCompletion();}
+    assert.equal(e.state.results[0].reason,expected);
   }
 });

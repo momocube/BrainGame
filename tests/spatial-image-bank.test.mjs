@@ -22,3 +22,86 @@ test('every selectable view/answer points to a shipped PNG with the expected dim
  } }
  assert.ok(preflightGameQuestions(rules,{gameIds:['cube_count','solid_puzzle'],seedFactory:()=>17}).passed);
 });
+
+import {createHash} from 'node:crypto';
+import {applySavedRuleSettings,getEditableRuleSettings} from '../src/game-rules.mjs';
+
+for (const [game,book] of [['cube_count','數格子'],['solid_puzzle','立體拼圖']]) {
+  test(game+' plays all 100 reviewed questions in ten distinct sets with matching answers and views',()=>{
+    const html=fs.readFileSync(new URL('../docs/spatial-bank-v1/'+book+'審題本.html',import.meta.url),'utf8');
+    const reviewed=JSON.parse(html.split('<script id="bank" type="application/json">')[1].split('</script>')[0]).questions;
+    const e=new GameEngine({rules,zones,seedFactory:()=>704});
+    e.startSession({initialPlayerCount:1});
+    const sets=new Set(),played=new Set();
+    for(let run=0;run<10;run++){
+      e.selectGame(game);e.confirmGameSelection();e.startAfterTutorial();
+      let previous=0,set;
+      for(let round=1;round<=10;round++){
+        advance(e,3000);
+        const q=e.state.currentRound.question, ref=reviewed.find(r=>r.id===q.bankId);
+        if (round===1) {set=q.set;assert.ok(!sets.has(set));sets.add(set);}
+        assert.equal(q.set,set);assert.equal(q.round,round);assert.equal(q.imageSet,'v2');
+        assert.ok(!played.has(q.bankId));played.add(q.bankId);
+        assert.equal(ref.set,set);assert.equal(ref.round,round);
+        const dir='/spatial-bank/v2/'+game+'/'+q.id+'/';
+        const views=json('public'+dir+'views.json');
+        const png=(frame,kind,name,w,h)=>{
+          const url=spatialImagePath(q.bankId,frame.azimuthDegrees,frame.elevationDegrees,kind);
+          assert.equal(url,dir+name);
+          const data=fs.readFileSync(new URL('../public'+url,import.meta.url));assert.equal(data.subarray(1,4).toString(),'PNG');
+          assert.equal(data.readUInt32BE(16),w);assert.equal(data.readUInt32BE(20),h);return data;
+        };
+        assert.equal(views.frames.length,16);assert.equal(new Set(views.frames.map(f=>f.image)).size,16);
+        for (const f of views.frames){
+          png(f,'view',f.image,660,432);if(q.missing)png(f,'fit',f.assembled,660,432);
+        }
+        if(game==='cube_count'){
+          assert.deepEqual(q.heights,ref.heights);assert.equal(q.cols,ref.cols);assert.equal(q.rows,ref.rows);
+          assert.equal(q.total,ref.heights.reduce((a,b)=>a+b));assert.ok(q.total>previous);previous=q.total;
+          assert.deepEqual(q.layerCounts,Array.from({length:q.maxHeight},(_,z)=>q.heights.filter(h=>h>z).length));
+          for(const key of String(q.total)) e.act('P1',{type:'key',key});
+          e.act('P1',{type:'key',key:'confirm'});
+        }else{
+          for(const prop of ['target','choices','missing','correctId'])assert.deepEqual(q[prop],ref[prop]);
+          assert.equal(q.missing.length,round+3);
+          assert.deepEqual(views.pieces.map(p=>p.id),q.choices.map(c=>c.id));
+          assert.equal(new Set(views.pieces.map(p=>createHash('sha256').update(png({},'piece-'+p.id,p.image,290,188)).digest('hex'))).size,6);
+          e.act('P1',{type:'select',id:ref.correctId});e.act('P1',{type:'confirm'});
+        }
+        assert.equal(e.state.phase,'round_results');assert.equal(e.state.results[0].answer.bankId,ref.id);
+        advance(e,5000);
+      }
+      assert.equal(e.state.phase,'lobby');
+    }
+    assert.equal(played.size,100);assert.equal(sets.size,10);
+  });
+  test(game+' replays its interrupted reviewed round even with a different seed',()=>{
+    let e=new GameEngine({rules,zones,seedFactory:()=>17});e.startSession({initialPlayerCount:1});
+    e.selectGame(game);e.confirmGameSelection();e.startAfterTutorial();advance(e,3000);
+    e.finishRound('time');advance(e,5000);advance(e,3000);
+    const before=e.state.currentRound.question.bankId;
+    e=new GameEngine({rules,zones,initialState:structuredClone(e.state),seedFactory:()=>888});
+    assert.equal(e.state.phase,'tutorial');e.startAfterTutorial();advance(e,3000);
+    assert.equal(e.state.currentRound.question.bankId,before);
+  });
+}
+
+const v46Spatial={"cube_count":{"imageBank":"v1","rounds":10,"difficultyBands":[{"firstRound":1,"lastRound":3,"baseColumns":3,"baseRows":3,"heightMin":0,"heightMax":3},{"firstRound":4,"lastRound":7,"baseColumns":4,"baseRows":4,"heightMin":0,"heightMax":4},{"firstRound":8,"lastRound":10,"baseColumns":5,"baseRows":5,"heightMin":0,"heightMax":6}],"cameraElevationDegrees":35},"solid_puzzle":{"imageBank":"v1","rounds":20,"difficultyBands":[{"firstRound":1,"lastRound":6,"targetDimensions":[3,3,2],"missingCubesMin":4,"missingCubesMax":4},{"firstRound":7,"lastRound":14,"targetDimensions":[3,3,3],"missingCubesMin":4,"missingCubesMax":5},{"firstRound":15,"lastRound":20,"targetDimensions":[4,3,3],"missingCubesMin":5,"missingCubesMax":6}]}};
+test('v46 recovery keeps old models while staff time settings migrate to the reviewed schedule',()=>{
+  const old=structuredClone(rules);old.rulesVersion='1.0.31';
+  for(const [game,config] of Object.entries(v46Spatial))Object.assign(old.games[game],config);
+  const preferences=getEditableRuleSettings(old);
+  preferences.games.solid_puzzle.playSeconds=45;preferences.games.cube_count.playSeconds=70;
+  const migrated=applySavedRuleSettings(rules,preferences);
+  for(const game of Object.keys(v46Spatial)){
+    assert.equal(migrated.games[game].imageBank,'progressive_v2');assert.equal(migrated.games[game].rounds,10);
+    assert.equal(migrated.games[game].playSeconds,preferences.games[game].playSeconds);
+    let e=new GameEngine({rules:old,zones,seedFactory:()=>17});e.startSession({initialPlayerCount:1});
+    e.selectGame(game);e.confirmGameSelection();e.startAfterTutorial();advance(e,3000);e.finishRound('time');
+    const id=e.state.currentRound.question.bankId;
+    e=new GameEngine({rules:migrated,zones,initialState:structuredClone(e.state),seedFactory:()=>17});
+    assert.equal(e.rules.games[game].imageBank,'v1');assert.equal(e.state.currentRound.question.bankId,id);
+    assert.ok(spatialImagePath(id).startsWith('/spatial-bank/v1/'));advance(e,5000);advance(e,3000);
+    assert.equal(e.state.currentRound.question.imageSet,'v1');
+  }
+});

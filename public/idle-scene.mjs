@@ -24,7 +24,8 @@ export function createIdleParticles(canvas, flashCanvas) {
     phase: random() * Math.PI * 2, gold: random() < .25
   }));
   const simulation = createIdleSimulation(random);
-  let active = false, lobbyBackground = false, frameId = null, previousPaint = null, hadFlashes = false;
+  let active = false, numbersOnly = false, frameId = null, previousPaint = null, hadFlashes = false;
+  let excluded = [], exclusionKey = '[]';
   // Cache the expensive gradients and text shadows; frames only move images.
   function radialSprite(stops, core = false) {
     const image = document.createElement('canvas'); image.width = image.height = 128;
@@ -112,9 +113,9 @@ export function createIdleParticles(canvas, flashCanvas) {
     ctx.setTransform(.5, 0, 0, .5, 0, 0);
     ctx.clearRect(0, 0, width, height);
     const seconds = time / 1000;
-    // The lobby needs only faint white numbers. Skip standby particles and
+    // The lobby and games need only faint white numbers. Skip standby particles and
     // glows, and blend each glyph directly instead of filtering a full canvas.
-    if (!lobbyBackground) {
+    if (!numbersOnly) {
       ctx.save();
       ctx.beginPath();
       ctx.rect(640, 0, 2048, height);
@@ -132,19 +133,19 @@ export function createIdleParticles(canvas, flashCanvas) {
     }
     for (const wall of IDLE_WALLS) {
       ctx.save(); wallTransform(ctx, wall);
-      if (!lobbyBackground) for (const p of wallParticles) {
+      if (!numbersOnly) for (const p of wallParticles) {
         const wallX = p.x + p.vx * seconds + Math.sin(seconds * .16 + p.phase) * 26;
         const y = wrap(p.y + p.vy * seconds, IDLE_WALL_HEIGHT);
         for (const x of idleWallCopies(wall, wallX, p.radius * 6)) drawParticle(p, x, y, seconds);
       }
       ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
       for (const n of simulation.numbers) {
-        ctx.globalAlpha = (lobbyBackground ? .14 : 1) * (reducedMotion.matches ? 1 : idleNumberOpacity(n.age, n.value));
+        ctx.globalAlpha = (numbersOnly ? .14 : 1) * (reducedMotion.matches ? 1 : idleNumberOpacity(n.age, n.value));
         const glyph = textSprite(String(n.value), n.color);
         for (const x of idleWallCopies(wall, n.x, 110)) ctx.drawImage(glyph, x - 110, n.y - 92, 220, 184);
       }
       ctx.shadowBlur = 0;
-      if (!lobbyBackground) for (const burst of simulation.bursts) {
+      if (!numbersOnly) for (const burst of simulation.bursts) {
         ctx.globalAlpha = 1 - burst.age / 1.2;
         const radius = 80 + burst.age * 80;
         for (const x of idleWallCopies(wall, burst.x, Math.max(130, radius + 4))) {
@@ -155,7 +156,10 @@ export function createIdleParticles(canvas, flashCanvas) {
       }
       ctx.restore();
     }
-    if (!lobbyBackground) paintFlashes();
+    // Back in global CAD coordinates: clear the full station, including any
+    // transparent UI and an 8px gutter. Overlapping clear regions stay empty.
+    for (const r of excluded) ctx.clearRect(r.x - 8, r.y - 8, r.width + 16, r.height + 16);
+    if (!numbersOnly) paintFlashes();
   }
   function animate(time) {
     frameId = null;
@@ -185,16 +189,19 @@ export function createIdleParticles(canvas, flashCanvas) {
   document.addEventListener('visibilitychange', refresh);
   return {
     flash(x, y) {
-      if (!active || lobbyBackground || document.hidden) return;
+      if (!active || numbersOnly || document.hidden) return;
       if (simulation.flash(x, y) && frameId === null) refresh();
     },
-    setActive(value, presentation = 'standby') {
-      const background = presentation === 'lobby';
-      if (active === value && lobbyBackground === background) return;
+    setActive(value, presentation = 'standby', protectedRects = []) {
+      const background = presentation !== 'standby';
+      const key = JSON.stringify(protectedRects);
+      if (active === value && numbersOnly === background && exclusionKey === key) return;
       active = value;
-      lobbyBackground = background;
+      numbersOnly = background;
+      excluded = protectedRects;
+      exclusionKey = key;
       canvas.hidden = !active;
-      flashCanvas.hidden = !active;
+      flashCanvas.hidden = !active || numbersOnly;
       simulation.clearFlashes();
       refresh();
     }

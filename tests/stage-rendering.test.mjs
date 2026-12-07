@@ -89,9 +89,9 @@ test('round results compare settled cumulative totals rather than round points o
     results: [{ rows: [{ zoneId: 'P2', score: 7, rank: 1 }, { zoneId: 'P1', score: 0, rank: null }] }] };
   const before = structuredClone(data);
   assert.deepEqual(cumulativeStandings(data), [
-    { zoneId: 'P1', score: 21.5, leading: true, label: '並列領先' },
-    { zoneId: 'P3', score: 21.5, leading: true, label: '並列領先' },
-    { zoneId: 'P2', score: 10, leading: false, label: '累積總分' }
+    { zoneId: 'P1', score: 21.5, rank:1, leading: true, label: '並列領先' },
+    { zoneId: 'P3', score: 21.5, rank:1, leading: true, label: '並列領先' },
+    { zoneId: 'P2', score: 10, rank:3, leading: false, label: '累積總分' }
   ]);
   assert.deepEqual(data, before);
   data.finalRankings[0].score = 22;
@@ -102,7 +102,7 @@ test('round results compare settled cumulative totals rather than round points o
 
 test('round totals retain exact half points and handle all-zero, single-player and restored snapshots', () => {
   assert.deepEqual(cumulativeStandings({participantIds:['P1'],playerViews:{P1:{score:1000.5}}}),
-    [{zoneId:'P1',score:1000.5,leading:true,label:'目前領先'}]);
+    [{zoneId:'P1',score:1000.5,rank:1,leading:true,label:'目前領先'}]);
   assert.ok(cumulativeStandings({participantIds:['P1','P2']}).every(row=>row.label==='並列領先'&&row.score===0));
   assert.equal(cumulativeStandings({participantIds:['P1'],participants:{P1:{totalHalfPoints:17}}})[0].score,8.5);
 });

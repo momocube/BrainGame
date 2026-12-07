@@ -3,7 +3,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { applyEditableRuleSettings, getEditableRuleSettings, validateGameRules } from '../src/game-rules.mjs';
+import { applyEditableRuleSettings, applySavedRuleSettings, getEditableRuleSettings, validateGameRules } from '../src/game-rules.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const defaults = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/game-rules.v1.json'), 'utf8'));
@@ -41,7 +41,7 @@ test('all locking games use five seconds and old overrides cannot restore longer
   const result = applyEditableRuleSettings(defaults, legacy);
   for (const id of ['zero_sum_grid', 'cube_count', 'solid_puzzle', 'map_view']) assert.equal(result.games[id].wrongAnswerLockSeconds, 5);
   assert.equal(result.games.zero_sum_grid.playSeconds, 90);
-  assert.equal(result.games.minesweeper.wrongAnswerLockSeconds, 0);
+  assert.equal(result.games.minesweeper.wrongAnswerLockSeconds, 3);
   assert.equal(result.games.memory_sequence.wrongAnswerLockSeconds, 0);
 });
 
@@ -128,9 +128,9 @@ test('round counts stay aligned with per-round arrays and difficulty bands', () 
   missingRound.games.minesweeper.rounds = 6;
   assert.throws(() => applyEditableRuleSettings(defaults, missingRound), /必須恰好包含 6 輪設定/);
 
-  const gap = getEditableRuleSettings(defaults);
-  gap.games.zero_sum_grid.difficultyBands[1].firstRound = 5;
-  assert.throws(() => applyEditableRuleSettings(defaults, gap), /必須連續/);
+  const gap = structuredClone(defaults);
+  gap.games.cube_count.difficultyBands[1].firstRound = 1;
+  assert.throws(() => validateGameRules(gap), /必須連續/);
 });
 
 test('game rules enforce playable bounds for map and mine settings', () => {
@@ -139,8 +139,8 @@ test('game rules enforce playable bounds for map and mine settings', () => {
   assert.throws(() => applyEditableRuleSettings(defaults, noClues), /不允許從後台修改/);
 
   const tooManyMines = getEditableRuleSettings(defaults);
-  tooManyMines.games.minesweeper.minesByRound[0] = 80;
-  assert.throws(() => applyEditableRuleSettings(defaults, tooManyMines), /保留安全起點周圍空格/);
+  tooManyMines.games.minesweeper.minesByRound[1] = 9;
+  assert.throws(() => applyEditableRuleSettings(defaults, tooManyMines), /最多 8 顆/);
 });
 
 test('common timing, scoring, and input geometry reject malformed runtime settings', () => {
@@ -164,7 +164,7 @@ test('common timing, scoring, and input geometry reject malformed runtime settin
 test('numeric game inputs validate bounds and game-specific answer limits', () => {
   const cases = [
     [rules => { rules.games.zero_sum_grid.numericInputMinimum = -1; }, /zero_sum_grid.numericInputMinimum/],
-    [rules => { rules.games.zero_sum_grid.numericInputMaximum = 64; }, /必須包含 0 且不可超過 63/],
+    [rules => { rules.games.zero_sum_grid.numericInputMaximum = 64; }, /固定為 0–99/],
     [rules => { rules.games.zero_sum_grid.numericInputMaximum = 2; rules.games.zero_sum_grid.numericInputMinimum = 3; }, /numericInputMaximum/],
     [rules => { rules.games.cube_count.numericInputMinimum = 0; }, /必須是 1 到 150 之內/],
     [rules => { rules.games.cube_count.numericInputMaximum = 151; }, /必須是 1 到 150 之內/],
@@ -188,12 +188,12 @@ test('numeric keypad layout puts confirm, correction, and restart in the approve
 
 test('board dimensions, mine start safety, sequence capacity, and answer grid stay compatible', () => {
   const cases = [
-    [rules => { rules.games.minesweeper.mandatoryStartCellOneBased.column = 11; }, /mandatoryStartCellOneBased.column/],
+    [rules => { rules.games.minesweeper.roundBoards[0].size = 5; }, /6×6、10×10/],
     [rules => { rules.games.minesweeper.startSafeRadiusCells = 5; }, /startSafeRadiusCells/],
-    [rules => { rules.games.minesweeper.minesByRound[0] = 72; }, /保留安全起點周圍空格/],
+    [rules => { rules.games.minesweeper.minesByRound[0] = 72; }, /最多 8 顆/],
     [rules => { delete rules.games.minesweeper.boardRect; }, /minesweeper 缺少 boardRect/],
     [rules => { rules.games.minesweeper.enabled = null; }, /minesweeper.enabled 必須是布林值/],
-    [rules => { rules.games.minesweeper.boardRows = 9; }, /必須是 8 欄×6 排/],
+    [rules => { rules.games.minesweeper.roundBoards[1].size = 9; }, /6×6、10×10/],
     [rules => { rules.games.memory_sequence.numberCountByRound[0] = 81; }, /不可填滿操作盤/],
     [rules => { rules.games.memory_sequence.memorySecondsByRound[0] = 601; }, /記憶時間不可超過 600 秒/],
     [rules => { rules.games.memory_sequence.heartDisplayRowsOneBased = [8, 9]; }, /必須顯示在第 9、10 排/],
@@ -204,10 +204,10 @@ test('board dimensions, mine start safety, sequence capacity, and answer grid st
 });
 
 
-test('new mine board is 8 by 6 while old 10-by-8 saved session rules still validate', () => {
-  assert.equal(defaults.games.minesweeper.boardColumns, 8);
-  assert.equal(defaults.games.minesweeper.boardRows, 6);
+test('new rounds have square boards and old 10-by-8 saved session rules still validate', () => {
+  assert.deepEqual(defaults.games.minesweeper.roundBoards.map(b=>b.size), [6,10]);
   const legacy = changedRules(r => {
+    delete r.games.minesweeper.roundBoards;
     Object.assign(r.games.minesweeper, { boardColumns: 10, boardRows: 8,
       mandatoryStartCellOneBased: { column: 5, row: 4 },
       boardRect: { x: 0, y: 128, width: 640, height: 448 },
@@ -234,13 +234,11 @@ test('legacy 4+3 poker snapshots remain valid for recovery while new defaults us
   assert.equal(validateGameRules(legacy).games.memory_poker.selectedCardsRequired, 3);
 });
 
-test('mine opening cap rejects impossible and malformed limits but permits legacy snapshots', () => {
-  for (const cap of [8, -1, 14.5, '14']) {
-    const r=structuredClone(defaults);r.games.minesweeper.maxInitialRevealCells=cap;
-    assert.throws(()=>validateGameRules(r),/maxInitialRevealCells/);
+test('mine opening limits cannot be fractional, inverted or exceed the available safe cells', () => {
+  for (const cap of [8,-1,14.5,'14',36]) {
+    const r=changedRules(r=>{r.games.minesweeper.roundBoards[0].maxOpening=cap;});
+    assert.throws(()=>validateGameRules(r),/maxOpening/);
   }
-  const legacy=structuredClone(defaults);delete legacy.games.minesweeper.maxInitialRevealCells;
-  assert.deepEqual(validateGameRules(legacy),legacy);
 });
 test('maze and object modes hide obsolete map settings and rejects overlapping answer controls', () => {
   const settings=getEditableRuleSettings(defaults).games.map_view;
@@ -248,4 +246,33 @@ test('maze and object modes hide obsolete map settings and rejects overlapping a
   assert.equal(settings.minimumDistinctVisibleClues,undefined);
   const r=structuredClone(defaults);r.games.map_view.choiceGridRect.y=128;
   assert.throws(()=>validateGameRules(r),/不可重疊/);
+});
+
+test('upgrading stored v41 settings replaces only the old mine rules and preserves other staff preferences', () => {
+  const old = {rulesVersion:'1.0.27', games:{
+    minesweeper:{enabled:false,rounds:5,minesByRound:[8,10,12,14,16],playSeconds:120,penaltySecondsPerDistinctMine:15},
+    zero_sum_grid:{playSeconds:95}
+  }};
+  const updated=applySavedRuleSettings(defaults,old);
+  assert.deepEqual(updated.games.minesweeper,{...defaults.games.minesweeper,enabled:false});
+  assert.equal(updated.games.zero_sum_grid.playSeconds,95);
+  assert.throws(()=>applyEditableRuleSettings(defaults,old),/版本已更新/);
+});
+
+test('v42 stored grid settings upgrade to five fixed maps while keeping the timer and enabled flag', () => {
+  const saved={rulesVersion:'1.0.28',games:{zero_sum_grid:{rounds:10,difficultyBands:[{}],enabled:false,playSeconds:80}}};
+  const upgraded=applySavedRuleSettings(defaults,saved);
+  assert.deepEqual(upgraded.games.zero_sum_grid,{...defaults.games.zero_sum_grid,enabled:false,playSeconds:80});
+  const editable=getEditableRuleSettings(upgraded).games.zero_sum_grid;
+  assert.deepEqual(editable,{enabled:false,playSeconds:80});
+  assert.throws(()=>applyEditableRuleSettings(defaults,{rulesVersion:defaults.rulesVersion,games:{zero_sum_grid:{rounds:6}}}),/不允許/);
+});
+
+test('v45 saved sequence settings cannot reinstate the 18-second answer window or repeated counts',()=>{
+  const old={rulesVersion:'1.0.30',games:{memory_sequence:{enabled:false,rounds:10,answerSeconds:18,
+    numberCountByRound:[4,4,5,5,6,6,7,7,8,8],memorySecondsByRound:Array(10).fill(4)}}};
+  const applied=applySavedRuleSettings(defaults,old).games.memory_sequence;
+  assert.equal(applied.enabled,false);
+  assert.deepEqual(applied.memorySecondsByRound,[4,4,4,4,5,5,5,5,5,5]);
+  assert.deepEqual(applied.numberCountByRound,[4,5,6,7,8,9,10,11,12,13]);assert.equal(applied.answerSeconds,6);
 });

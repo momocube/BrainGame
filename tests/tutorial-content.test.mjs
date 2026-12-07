@@ -21,7 +21,8 @@ test("each configured game has player-facing instructions and timing based on it
 
 test("numeric and choice-game tutorials reflect editable penalties and round lengths", () => {
   const zero = getGameTutorial("zero_sum_grid", { ...rules.games.zero_sum_grid, wrongAnswerLockSeconds: 21, playSeconds: 75 });
-  assert.match(zero.steps[0], /5×5/);
+  assert.match(zero.steps[0], /單格、單行、單列/);
+  assert.match(zero.steps[1], /等於目標.*位置或大小.*重疊/);
   assert.match(zero.steps[2], /21 秒/);
   assert.match(zero.schedule, /75 秒/);
 
@@ -42,11 +43,11 @@ test("special-game tutorials preserve poker phases and memory-sequence reset rul
   assert.match(poker.schedule, /揭曉 3 秒/);
 
   const sequence = getGameTutorial("memory_sequence", rules.games.memory_sequence);
-  assert.match(sequence.steps[0], /2–6 秒/);
+  assert.match(sequence.steps[0], /5–6 秒/);
   assert.match(sequence.steps[1], /從 1 重來；不鎖答/);
   assert.match(sequence.steps[1], /黑色空格不扣心/);
   assert.match(sequence.steps[2], /3 顆心/);
-  assert.match(sequence.schedule, /共 10 輪・每輪記憶 2–6 秒／作答 18 秒/);
+  assert.match(sequence.schedule, /共 10 輪・每輪記憶 5–6 秒／作答 6 秒/);
 });
 
 test("unknown games cannot silently fall back to a generic tutorial", () => {
@@ -99,7 +100,7 @@ test('maze tutorial explains dark walls, direct map cells and confirmation', () 
   const config=rules.games.map_view;
   assert.equal(config.questionMode,'maze_locate');
   const guide=getGameTutorial('map_view',config);
-  assert.match(guide.goal,/自己牆面上方的走廊畫面.*下方地圖/);
+  assert.match(guide.goal,/右大牆.*自己牆面上方的走廊畫面.*下方地圖/);
   assert.match(guide.steps.join(' '),/深色是牆/);
   assert.match(guide.steps.join(' '),/走道格/);
   const story=illustratedTutorial('map_view',config);

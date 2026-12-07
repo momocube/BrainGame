@@ -261,7 +261,5 @@
 .door-poker-wall .poker-hand-strip{gap:2px}
 .door-poker-wall .hand-card{width:36px;height:54px;border-width:2px;border-radius:4px}
 
-.opening-mode #floor:has(.roster-orbit),.lobby-arrival #floor:has(.roster-orbit){opacity:1}
-
 /* Pause notices belong on the main wall; keep the score ring visible. */
 #venue:has(.roster-orbit) #overlay:not([hidden]){inset:0 auto auto 640px;width:2048px;height:640px;background:#081426f5;font-size:42px}

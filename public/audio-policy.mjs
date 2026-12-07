@@ -44,7 +44,6 @@ export function audioScene(state, rules) {
 export function actionSound(game, before, after, action) {
   if (before.doneAtMs == null && after.doneAtMs != null) return 'S09';
   if (before.eliminatedAtMs == null && after.eliminatedAtMs != null) return 'G08';
-  if ((after.wrongUntilMs ?? 0) > (before.wrongUntilMs ?? 0)) return 'S10';
   if (game === 'memory_sequence') {
     if (after.hearts < before.hearts) return 'G07';
     if (after.progress > before.progress) return 'G06';
@@ -56,6 +55,7 @@ export function actionSound(game, before, after, action) {
     if (after.revealed.length > before.revealed.length) return 'G01';
     return null;
   }
+  if ((after.wrongUntilMs ?? 0) > (before.wrongUntilMs ?? 0)) return 'S10';
   if (game === 'memory_poker' && !before.locked && after.locked) return 'G05';
   const keys = ['entry', 'selection', 'selected', 'edges', 'camera'];
   if (!keys.some(key => JSON.stringify(before[key]) !== JSON.stringify(after[key]))) return null;

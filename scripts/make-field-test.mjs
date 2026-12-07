@@ -46,6 +46,11 @@ try {
   run([cli, 'package']);
   const portable = path.join(staging, 'out/704 腦力競賽-win32-x64');
   fs.copyFileSync(path.join(root, 'docs/現場測試包說明.md'), path.join(portable, '開始測試.md'));
+  fs.copyFileSync(path.join(root, 'docs/數方格題庫.html'), path.join(portable, '數方格題庫.html'));
+  fs.copyFileSync(path.join(root, 'docs/數迴逐題核對.html'), path.join(portable, '數迴逐題核對.html'));
+  for (const booklet of ['數格子審題本.html','立體拼圖審題本.html']) {
+    fs.copyFileSync(path.join(root,'docs/spatial-bank-v1',booklet),path.join(portable,booklet));
+  }
   fs.writeFileSync(path.join(portable, 'VERSION.txt'), `704 BrainGame v${version}\r\nRelease date: ${date}\r\nRules: ${rules.rulesVersion}\r\nWindows x64\r\n`, 'utf8');
   run([path.join(root, 'scripts/verify-desktop-package.mjs'), path.join(portable, 'resources/app.asar'), path.join(portable, 'resources/touch-service'), manual], root);
   run([cli, 'make', '--from-package', '--targets', '@electron-forge/maker-zip']);

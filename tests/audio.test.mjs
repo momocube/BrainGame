@@ -75,12 +75,13 @@ test('numeric and choice games emit only accepted changes and one outcome, inclu
   }
 });
 test('mine reveal, flags and penalties are separate cues; repeated hits do not replay', () => {
-  const e = engine('minesweeper'), q = e.state.currentRound.question;
-  assert.deepEqual(cues(e, () => e.act('P1', { type: 'reveal', index: q.anchor })), ['G01']);
-  assert.deepEqual(cues(e, () => e.act('P1', { type: 'reveal', index: q.anchor })), []);
-  assert.deepEqual(cues(e, () => e.act('P1', { type: 'toggle_mode' })), ['G02']);
+  const e = engine('minesweeper');
+  assert.deepEqual(cues(e, () => e.act('P1', { type: 'reveal', index: 5 })), ['G01']);
+  assert.deepEqual(cues(e, () => e.act('P1', { type: 'reveal', index: 5 })), []);
+  const q = e.currentPlayer('P1').mineBoard;
+  assert.deepEqual(cues(e, () => e.act('P1', { type: 'set_mode', mode: 'flag' })), ['G02']);
   assert.deepEqual(cues(e, () => e.act('P1', { type: 'reveal', index: q.mines[0] })), ['G02']);
-  e.act('P1', { type: 'reveal', index: q.mines[0] }); e.act('P1', { type: 'toggle_mode' });
+  e.act('P1', { type: 'reveal', index: q.mines[0] }); e.act('P1', { type: 'set_mode', mode: 'reveal' });
   assert.deepEqual(cues(e, () => e.act('P1', { type: 'reveal', index: q.mines[0] })), ['G03']);
   assert.deepEqual(cues(e, () => e.act('P1', { type: 'reveal', index: q.mines[0] })), []);
 });

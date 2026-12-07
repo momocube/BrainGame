@@ -287,14 +287,18 @@
 .sequence-board-wrap>.sequence-grid{border:0;gap:3px}
 .sequence-grid .answer-cell{background:#000;color:#fff;border:0;border-radius:0;outline:0;font-size:36px}
 .sequence-grid .sequence-covered{background:#fff}
-/* Keep the 8-by-6 mine board inside the wall and the mode control above it. */
+/* Keep the mine board and its controls inside the player wall. */
 .mine-body{position:relative}
 .mine-body>.mine-board,.mine-body>.mine-toolbar{position:absolute;margin:0}
-.zone .mine-toolbar{padding:4px;min-height:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:3px solid;font-weight:900;line-height:1.05}
-.mine-toolbar strong{font-size:27px}
-.mine-toolbar small{font-size:18px}
-.zone .mine-toolbar.mode-reveal{background:#1262b5;border-color:#73c6ff;color:#fff}
-.zone .mine-toolbar.mode-flag{background:#ffce3a;border-color:#fff1a3;color:#211800}
+.mine-body>.mine-toolbar{display:grid;grid-template-columns:1fr 1fr;place-items:stretch;gap:0;padding:0}
+.mine-tool{display:flex;align-items:center;justify-content:center;gap:12px;border:3px solid var(--tool-color);background:#152237;color:var(--tool-color);font:inherit;border-radius:8px}
+.mine-tool.mode-reveal{--tool-color:#93d7ff;--tool-fill:#1463a7;--tool-text:white}
+.mine-tool.mode-flag{--tool-color:#ffe089;--tool-fill:#ffce3a;--tool-text:#241900}
+.mine-tool[aria-pressed=true]{background:var(--tool-fill);color:var(--tool-text);box-shadow:inset 0 0 0 3px var(--tool-text)}
+.mine-tool svg{width:36px;height:36px;flex:none}
+.mine-tool strong{font-size:32px}
+.zone .answer-error-overlay.mine-lock{background:rgba(134,33,49,.90)}
+.zone .mine-lock strong{font-size:96px}
 .mine-board.mode-reveal{background:#73c6ff;border-color:#73c6ff}
 .mine-board.mode-flag{background:#ffce3a;border-color:#ffce3a}
 .mine-board.mode-flag .answer-cell:not(.open):not(.flag){background:#4b3b16}
@@ -524,8 +528,8 @@
 .numeric-entry-display{grid-template-rows:28px minmax(0,1fr)}
 .numeric-entry-label{font-size:24px;line-height:28px;color:#e1edfa;font-weight:700}
 .numeric-entry-value{height:116px;font-size:128px;line-height:116px}
-.mine-toolbar small{font-size:24px}
-.mine-board .answer-cell{font-size:48px;line-height:1;font-weight:900}
+.mine-board .answer-cell{container-type:size;line-height:1;font-weight:900}
+.mine-cell-glyph{font-size:75cqmin}
 .map-player-map-area{grid-template-rows:32px 224px}
 .map-player-map-area .map-grid{width:222px;height:222px;max-width:222px;max-height:222px}
 .map-player-caption{height:32px;font-size:24px;line-height:32px;color:#e1edfa}
@@ -649,6 +653,8 @@
 .player-answer-panel .puzzle-answer-piece>.floor-title{font-size:36px}
 .player-answer-panel .puzzle-answer-svg{width:100%;height:360px;min-height:0;flex:1}
 .player-answer-content>.maze-locate-player-body{display:block;padding:0}
+.player-answer-content>.slither-body{display:block;padding:0}
+.slither-result-key{position:absolute;bottom:15px;left:0;width:100%;text-align:center;font-size:23px;font-weight:700;color:#f0e6ce}
 .maze-answer-caption{position:absolute;left:0;right:0;top:432px;text-align:center;font-size:30px;font-weight:900;color:#8df2d7}
 .maze-select-cell.solution{outline:4px solid #15956b;outline-offset:-4px;background:#b8f7d5}
 .maze-select-cell.solution .maze-select-marker{background:#08764c}
@@ -658,3 +664,16 @@
 
 .cube-player-body>.numeric-entry-display{padding:0 2px}
 .cube-player-body .numeric-entry-value{font-size:32px;font-variant-numeric:tabular-nums}
+
+.rectangle-question{gap:8px;padding:6px 12px}
+.rectangle-question>.floor-title{flex:none;font-size:clamp(26px,4.5cqw,48px);line-height:1.12}
+.rectangle-question>.floor-subtitle{flex:none;margin:0;font-size:clamp(20px,3.3cqw,32px);line-height:1.25;color:#e0f4f0}
+.rectangle-board-area{flex:1;min-height:0;width:100%;display:flex;justify-content:center;align-items:center}
+.rectangle-board,.rectangle-board-area>.sum-grid-board{display:block;width:100%;height:100%}
+
+.rectangle-question-id{font-size:.55em;vertical-align:middle;letter-spacing:.04em;color:#a4c2ba;margin-inline-start:.7em}
+
+/* Keep the rule under the 5×5 grid; all three controls stay clear. */
+.slither-rule-note{position:absolute;left:16px;right:16px;bottom:8px;text-align:center;font-size:22px;font-weight:700;line-height:1.23;color:#d3ebe7;pointer-events:none;text-wrap:balance}
+.right-maze-question.question-content-playing{grid-template-rows:76px minmax(0,1fr)}
+.right-maze-question .round-timer{font-size:56px;line-height:64px}

@@ -1,0 +1,196 @@
+<!doctype html><html lang="zh-Hant"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>3D 數方塊｜100 題審題本</title>
+<style>
+:root{color-scheme:light;--ink:#173039;--teal:#12615f;--line:#c8d6d3}*{box-sizing:border-box}body{margin:0;background:#f6f7f3;color:var(--ink);font-family:"Microsoft JhengHei","Noto Sans TC",sans-serif}main{max-width:1080px;margin:auto;padding:28px 26px}header,nav,.bar,.turn,.actions{display:flex;align-items:center;gap:12px}header{justify-content:space-between;flex-wrap:wrap;border-bottom:2px solid var(--ink);padding-bottom:18px}h1{font-size:30px;margin:0;letter-spacing:.08em}select,button{font:inherit;color:inherit;background:white;border:1px solid var(--line);border-radius:6px;min-height:42px;padding:8px 12px;cursor:pointer}button:hover,select:hover{border-color:var(--teal)}button:focus-visible,select:focus-visible{outline:3px solid #ce8529;outline-offset:2px}button:disabled{opacity:.42;cursor:default}.bar{justify-content:space-between;flex-wrap:wrap;margin:22px 0 14px}h2,h3,p{margin:0}h2{font-size:25px}#spec{font-size:15px;color:#456369}.layout{display:grid;grid-template-columns:1fr 1fr;gap:18px}.model{background:#18333b;border-radius:10px;color:white;padding:16px;display:flex;align-items:stretch;flex-direction:column}.model h3,.pieces h3{font-size:17px;letter-spacing:.06em}#object{display:grid;place-items:center;flex:1}#object svg{width:100%;max-height:315px}.turn{justify-content:center;gap:5px;flex-wrap:wrap}.turn button{background:#234650;border-color:#597780;color:white;min-width:44px}.pieces{display:flex;flex-direction:column;padding:12px 0}.pieces p{font-size:14px;margin:6px 0 14px;color:#4a6569}.grid{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}.tile{position:relative;padding:6px 4px 4px;background:#fff;min-width:0;text-align:left}.tile strong{margin-left:6px}.tile svg{display:block;width:100%;height:78px}.tile[data-selected=true]{border:2px solid var(--teal);background:#e2f1ed;padding:5px 3px 3px}.tile[data-correct=true]{outline:3px solid #158268;outline-offset:-3px}.actions{margin-top:16px;flex-wrap:wrap}.primary{background:var(--teal);color:white}.feedback{min-height:26px;margin-top:10px;font-weight:bold}footer{margin-top:18px;display:flex;justify-content:space-between;align-items:center;gap:10px;border-top:1px solid var(--line);padding-top:16px}.mono{font-variant-numeric:tabular-nums;font-size:14px} @media(max-width:720px){main{padding:16px}.layout{grid-template-columns:1fr}.model{padding:12px}#object svg{height:210px}.bar{margin:15px 0 10px}.pieces{padding:0}.tile svg{height:62px}h1{font-size:25px}.grid{gap:6px}footer{margin-top:10px}}
+
+.layout{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:start}.model{min-height:350px}
+form{margin-top:10px}.entry{display:flex;align-items:center;gap:10px}.entry input{width:115px;border:1px solid var(--line);border-radius:6px;background:white;font:600 22px inherit;font-family:inherit;font-size:22px;padding:8px;color:var(--ink)}.entry input:focus-visible{outline:3px solid #ce8529;outline-offset:2px}
+#layers{display:flex;flex-wrap:wrap;gap:12px;margin-top:10px}figure{margin:0;text-align:center}figure svg{display:block;width:70px;height:70px}figcaption{font-size:13px;margin-top:4px}#solution{border-top:1px solid var(--line);padding-top:12px}#solution h3{color:var(--teal)}.pieces p{line-height:1.6}.turn button{padding-inline:10px}
+@media(max-width:720px){.layout{grid-template-columns:1fr}.model{min-height:0}nav{flex-wrap:wrap}#object svg{height:230px}}
+</style></head><body><main><header><h1>3D 數方塊</h1><nav aria-label="選題"><select id="sets" aria-label="選擇題組"></select><select id="jump" aria-label="選擇關卡"></select></nav></header>
+<div class="bar"><h2 id="title"></h2><span id="spec"></span></div><div class="layout"><section class="model"><h3>方塊模型</h3><div id="object"></div><div class="turn" aria-label="旋轉模型"><button data-yaw="-90" aria-label="向左轉 90 度">←</button><button data-yaw="90" aria-label="向右轉 90 度">→</button><button data-pitch="90" aria-label="向上轉 90 度">↑</button><button data-pitch="-90" aria-label="向下轉 90 度">↓</button><button id="reset">視角復位</button></div></section>
+<section class="pieces"><h3>模型共有幾個小方塊？</h3><p>每根方塊柱都從底層疊起。可以旋轉模型，找出後方的柱子和貫穿的空格。</p>
+<form id="answerForm"><div class="entry"><label for="entry">你的答案</label><input id="entry" type="text" inputmode="numeric" pattern="[0-9]{1,3}" maxlength="3" autocomplete="off" required><span>個</span></div><div class="actions"><button class="primary" id="check">核對答案</button><button id="reveal" type="button">顯示解答</button></div></form><div class="feedback" id="msg" role="status"></div><section id="solution" hidden><h3>逐層點算</h3><p id="sum"></p><div id="layers"></div></section></section></div>
+<footer><button id="prev">上一題</button><span id="progress" class="mono"></span><button id="next">下一題</button></footer></main>
+<script id="bank" type="application/json">{"schemaVersion":1,"gameId":"cube_count","title":"3D 數方塊","sets":10,"roundsPerSet":10,"coordinates":"heights[x + y * cols] 為從底層往上的連續方塊數。0 代表該柱完全留空。layerCounts 由底至頂。","metrics":"throughHoles 是底面空格中，以共邊相鄰且與外界不相通的區域數。layerPerimeterSum 是各層輪廓邊長總和，含孔緣。","questions":[{"id":"CC-001","set":1,"round":1,"size":3,"cols":3,"rows":2,"maxHeight":2,"heights":[1,1,1,2,0,1],"total":6,"layerCounts":[5,1],"emptyFootprintCells":1,"throughHoles":0,"layerPerimeterSum":16},{"id":"CC-002","set":1,"round":2,"size":3,"cols":3,"rows":3,"maxHeight":2,"heights":[1,1,1,0,0,2,1,2,2],"total":10,"layerCounts":[7,3],"emptyFootprintCells":2,"throughHoles":0,"layerPerimeterSum":24},{"id":"CC-003","set":1,"round":3,"size":4,"cols":4,"rows":3,"maxHeight":2,"heights":[2,2,2,1,0,2,0,1,1,1,1,0],"total":13,"layerCounts":[9,4],"emptyFootprintCells":3,"throughHoles":1,"layerPerimeterSum":30},{"id":"CC-004","set":1,"round":4,"size":4,"cols":4,"rows":4,"maxHeight":2,"heights":[1,1,2,1,2,2,2,0,1,0,2,0,1,1,1,0],"total":17,"layerCounts":[12,5],"emptyFootprintCells":4,"throughHoles":1,"layerPerimeterSum":32},{"id":"CC-005","set":1,"round":5,"size":4,"cols":4,"rows":4,"maxHeight":3,"heights":[1,3,3,3,1,0,3,2,0,3,3,0,0,2,2,0],"total":26,"layerCounts":[11,9,6],"emptyFootprintCells":5,"throughHoles":1,"layerPerimeterSum":50},{"id":"CC-006","set":1,"round":6,"size":5,"cols":5,"rows":4,"maxHeight":3,"heights":[3,2,3,3,1,3,3,3,0,1,1,0,1,1,0,1,1,0,0,0],"total":27,"layerCounts":[14,7,6],"emptyFootprintCells":6,"throughHoles":2,"layerPerimeterSum":52},{"id":"CC-007","set":1,"round":7,"size":5,"cols":5,"rows":5,"maxHeight":3,"heights":[3,1,1,0,0,0,1,0,3,2,0,1,1,3,3,1,0,3,2,2,1,2,1,2,0],"total":33,"layerCounts":[18,10,5],"emptyFootprintCells":7,"throughHoles":2,"layerPerimeterSum":68},{"id":"CC-008","set":1,"round":8,"size":6,"cols":6,"rows":5,"maxHeight":3,"heights":[1,2,2,0,1,1,1,0,2,2,0,2,2,1,2,3,2,2,0,2,1,0,2,0,2,3,3,1,0,0],"total":40,"layerCounts":[22,15,3],"emptyFootprintCells":8,"throughHoles":3,"layerPerimeterSum":82},{"id":"CC-009","set":1,"round":9,"size":6,"cols":6,"rows":5,"maxHeight":4,"heights":[4,4,2,2,2,0,4,2,0,3,0,1,0,2,4,2,1,2,2,2,0,2,0,2,0,2,0,2,1,0],"total":48,"layerCounts":[21,18,5,4],"emptyFootprintCells":9,"throughHoles":3,"layerPerimeterSum":104},{"id":"CC-010","set":1,"round":10,"size":6,"cols":6,"rows":6,"maxHeight":4,"heights":[1,4,3,3,0,0,2,2,2,0,3,3,0,2,2,2,0,3,2,2,0,3,3,3,0,0,2,0,3,0,1,1,1,2,2,2],"total":59,"layerCounts":[26,22,10,1],"emptyFootprintCells":10,"throughHoles":4,"layerPerimeterSum":120},{"id":"CC-011","set":2,"round":1,"size":3,"cols":3,"rows":2,"maxHeight":2,"heights":[1,1,0,2,1,1],"total":6,"layerCounts":[5,1],"emptyFootprintCells":1,"throughHoles":0,"layerPerimeterSum":14},{"id":"CC-012","set":2,"round":2,"size":3,"cols":3,"rows":3,"maxHeight":2,"heights":[1,1,1,2,1,1,2,0,0],"total":9,"layerCounts":[7,2],"emptyFootprintCells":2,"throughHoles":0,"layerPerimeterSum":18},{"id":"CC-013","set":2,"round":3,"size":4,"cols":4,"rows":3,"maxHeight":2,"heights":[1,1,1,0,1,0,2,2,0,2,2,1],"total":13,"layerCounts":[9,4],"emptyFootprintCells":3,"throughHoles":1,"layerPerimeterSum":28},{"id":"CC-014","set":2,"round":4,"size":4,"cols":4,"rows":4,"maxHeight":2,"heights":[1,1,1,0,1,1,1,2,0,1,0,2,0,2,2,2],"total":17,"layerCounts":[12,5],"emptyFootprintCells":4,"throughHoles":1,"layerPerimeterSum":32},{"id":"CC-015","set":2,"round":5,"size":4,"cols":4,"rows":4,"maxHeight":3,"heights":[0,0,2,3,2,2,2,3,2,0,2,2,0,1,1,0],"total":22,"layerCounts":[11,9,2],"emptyFootprintCells":5,"throughHoles":1,"layerPerimeterSum":42},{"id":"CC-016","set":2,"round":6,"size":5,"cols":5,"rows":4,"maxHeight":3,"heights":[0,3,3,2,0,2,1,0,2,2,2,2,1,0,2,0,2,0,3,2],"total":29,"layerCounts":[14,12,3],"emptyFootprintCells":6,"throughHoles":2,"layerPerimeterSum":66},{"id":"CC-017","set":2,"round":7,"size":5,"cols":5,"rows":5,"maxHeight":3,"heights":[1,2,2,3,0,0,2,2,0,1,0,3,0,2,2,3,3,3,3,0,2,0,3,1,1],"total":39,"layerCounts":[18,14,7],"emptyFootprintCells":7,"throughHoles":2,"layerPerimeterSum":80},{"id":"CC-018","set":2,"round":8,"size":6,"cols":6,"rows":5,"maxHeight":3,"heights":[2,0,2,0,2,2,2,2,3,1,0,2,2,0,3,0,1,2,0,3,3,2,2,2,2,3,0,2,0,1],"total":46,"layerCounts":[22,19,5],"emptyFootprintCells":8,"throughHoles":3,"layerPerimeterSum":96},{"id":"CC-019","set":2,"round":9,"size":6,"cols":6,"rows":5,"maxHeight":4,"heights":[2,2,2,0,4,0,2,0,1,3,4,0,1,2,0,2,0,3,3,2,2,2,3,3,1,0,1,2,0,0],"total":47,"layerCounts":[21,17,7,2],"emptyFootprintCells":9,"throughHoles":3,"layerPerimeterSum":102},{"id":"CC-020","set":2,"round":10,"size":6,"cols":6,"rows":6,"maxHeight":4,"heights":[0,2,3,3,2,1,0,2,0,3,2,1,4,0,2,2,0,2,3,3,0,2,2,2,3,3,1,2,2,2,0,0,1,0,0,2],"total":57,"layerCounts":[26,22,8,1],"emptyFootprintCells":10,"throughHoles":4,"layerPerimeterSum":104},{"id":"CC-021","set":3,"round":1,"size":3,"cols":3,"rows":2,"maxHeight":2,"heights":[1,2,0,1,1,1],"total":6,"layerCounts":[5,1],"emptyFootprintCells":1,"throughHoles":0,"layerPerimeterSum":14},{"id":"CC-022","set":3,"round":2,"size":3,"cols":3,"rows":3,"maxHeight":2,"heights":[0,0,1,2,1,1,2,1,1],"total":9,"layerCounts":[7,2],"emptyFootprintCells":2,"throughHoles":0,"layerPerimeterSum":18},{"id":"CC-023","set":3,"round":3,"size":4,"cols":4,"rows":3,"maxHeight":2,"heights":[1,1,2,2,1,0,1,0,1,2,2,0],"total":13,"layerCounts":[9,4],"emptyFootprintCells":3,"throughHoles":1,"layerPerimeterSum":30},{"id":"CC-024","set":3,"round":4,"size":4,"cols":4,"rows":4,"maxHeight":2,"heights":[1,0,1,0,1,2,2,1,1,0,2,2,1,1,0,2],"total":17,"layerCounts":[12,5],"emptyFootprintCells":4,"throughHoles":1,"layerPerimeterSum":36},{"id":"CC-025","set":3,"round":5,"size":4,"cols":4,"rows":4,"maxHeight":3,"heights":[0,2,2,0,3,0,3,2,3,2,2,0,3,2,1,0],"total":25,"layerCounts":[11,10,4],"emptyFootprintCells":5,"throughHoles":1,"layerPerimeterSum":52},{"id":"CC-026","set":3,"round":6,"size":5,"cols":5,"rows":4,"maxHeight":3,"heights":[0,3,2,2,1,0,2,0,2,0,0,3,3,0,1,3,3,3,1,2],"total":31,"layerCounts":[14,11,6],"emptyFootprintCells":6,"throughHoles":2,"layerPerimeterSum":66},{"id":"CC-027","set":3,"round":7,"size":5,"cols":5,"rows":5,"maxHeight":3,"heights":[0,0,2,2,0,0,1,1,2,1,0,1,1,0,3,3,2,0,3,3,3,2,2,3,2],"total":37,"layerCounts":[18,13,6],"emptyFootprintCells":7,"throughHoles":2,"layerPerimeterSum":70},{"id":"CC-028","set":3,"round":8,"size":6,"cols":6,"rows":5,"maxHeight":3,"heights":[0,2,2,0,2,2,0,2,0,2,3,0,2,3,3,2,2,0,1,0,2,2,0,2,1,1,1,3,3,2],"total":45,"layerCounts":[22,18,5],"emptyFootprintCells":8,"throughHoles":3,"layerPerimeterSum":88},{"id":"CC-029","set":3,"round":9,"size":6,"cols":6,"rows":5,"maxHeight":4,"heights":[3,0,1,1,0,1,4,3,3,0,1,1,4,0,4,2,0,1,4,4,3,4,2,1,0,0,3,0,2,0],"total":52,"layerCounts":[21,14,11,6],"emptyFootprintCells":9,"throughHoles":3,"layerPerimeterSum":106},{"id":"CC-030","set":3,"round":10,"size":6,"cols":6,"rows":6,"maxHeight":4,"heights":[0,0,2,2,1,0,4,4,0,3,3,0,4,4,3,3,3,2,0,3,0,1,1,4,1,0,1,0,2,2,1,2,1,1,2,0],"total":60,"layerCounts":[26,18,11,5],"emptyFootprintCells":10,"throughHoles":4,"layerPerimeterSum":112},{"id":"CC-031","set":4,"round":1,"size":3,"cols":3,"rows":2,"maxHeight":2,"heights":[1,1,0,1,2,2],"total":7,"layerCounts":[5,2],"emptyFootprintCells":1,"throughHoles":0,"layerPerimeterSum":16},{"id":"CC-032","set":4,"round":2,"size":3,"cols":3,"rows":3,"maxHeight":2,"heights":[2,0,1,2,1,1,1,0,1],"total":9,"layerCounts":[7,2],"emptyFootprintCells":2,"throughHoles":0,"layerPerimeterSum":22},{"id":"CC-033","set":4,"round":3,"size":4,"cols":4,"rows":3,"maxHeight":2,"heights":[1,1,1,1,0,1,0,2,0,2,2,2],"total":13,"layerCounts":[9,4],"emptyFootprintCells":3,"throughHoles":1,"layerPerimeterSum":28},{"id":"CC-034","set":4,"round":4,"size":4,"cols":4,"rows":4,"maxHeight":2,"heights":[2,2,2,1,1,0,1,0,2,2,1,0,0,1,1,1],"total":17,"layerCounts":[12,5],"emptyFootprintCells":4,"throughHoles":1,"layerPerimeterSum":36},{"id":"CC-035","set":4,"round":5,"size":4,"cols":4,"rows":4,"maxHeight":3,"heights":[3,3,2,0,0,2,1,0,0,2,0,3,1,3,1,3],"total":24,"layerCounts":[11,8,5],"emptyFootprintCells":5,"throughHoles":1,"layerPerimeterSum":58},{"id":"CC-036","set":4,"round":6,"size":5,"cols":5,"rows":4,"maxHeight":3,"heights":[0,0,0,1,1,2,2,3,0,2,0,2,0,2,2,3,3,2,2,2],"total":29,"layerCounts":[14,12,3],"emptyFootprintCells":6,"throughHoles":2,"layerPerimeterSum":62},{"id":"CC-037","set":4,"round":7,"size":5,"cols":5,"rows":5,"maxHeight":3,"heights":[0,0,1,1,1,2,0,2,0,1,3,0,1,2,1,3,3,3,0,2,2,0,1,2,2],"total":33,"layerCounts":[18,11,4],"emptyFootprintCells":7,"throughHoles":2,"layerPerimeterSum":74},{"id":"CC-038","set":4,"round":8,"size":6,"cols":6,"rows":5,"maxHeight":3,"heights":[2,2,2,1,1,0,2,2,3,0,1,0,2,0,3,2,0,0,3,3,0,1,2,2,1,1,2,0,2,2],"total":42,"layerCounts":[22,16,4],"emptyFootprintCells":8,"throughHoles":3,"layerPerimeterSum":82},{"id":"CC-039","set":4,"round":9,"size":6,"cols":6,"rows":5,"maxHeight":4,"heights":[2,0,1,1,2,2,2,3,0,3,2,0,0,3,3,3,0,3,3,3,0,3,3,4,0,0,3,3,0,3],"total":55,"layerCounts":[21,19,14,1],"emptyFootprintCells":9,"throughHoles":3,"layerPerimeterSum":116},{"id":"CC-040","set":4,"round":10,"size":6,"cols":6,"rows":6,"maxHeight":4,"heights":[1,3,1,0,2,2,2,3,0,3,3,0,2,2,1,0,2,2,1,0,3,3,2,0,0,3,3,0,3,3,3,3,0,4,3,0],"total":63,"layerCounts":[26,22,14,1],"emptyFootprintCells":10,"throughHoles":4,"layerPerimeterSum":136},{"id":"CC-041","set":5,"round":1,"size":3,"cols":3,"rows":2,"maxHeight":2,"heights":[1,0,1,1,2,2],"total":7,"layerCounts":[5,2],"emptyFootprintCells":1,"throughHoles":0,"layerPerimeterSum":18},{"id":"CC-042","set":5,"round":2,"size":3,"cols":3,"rows":3,"maxHeight":2,"heights":[1,0,1,1,1,2,0,1,2],"total":9,"layerCounts":[7,2],"emptyFootprintCells":2,"throughHoles":0,"layerPerimeterSum":20},{"id":"CC-043","set":5,"round":3,"size":4,"cols":4,"rows":3,"maxHeight":2,"heights":[0,1,1,1,2,0,1,0,2,2,2,1],"total":13,"layerCounts":[9,4],"emptyFootprintCells":3,"throughHoles":1,"layerPerimeterSum":30},{"id":"CC-044","set":5,"round":4,"size":4,"cols":4,"rows":4,"maxHeight":2,"heights":[0,2,2,2,1,2,2,0,1,0,1,0,1,1,2,2],"total":19,"layerCounts":[12,7],"emptyFootprintCells":4,"throughHoles":1,"layerPerimeterSum":38},{"id":"CC-045","set":5,"round":5,"size":4,"cols":4,"rows":4,"maxHeight":3,"heights":[0,2,2,1,0,2,0,2,3,2,3,3,2,0,0,1],"total":23,"layerCounts":[11,9,3],"emptyFootprintCells":5,"throughHoles":1,"layerPerimeterSum":52},{"id":"CC-046","set":5,"round":6,"size":5,"cols":5,"rows":4,"maxHeight":3,"heights":[0,0,0,1,2,3,2,2,0,2,1,0,2,2,2,2,3,0,3,2],"total":29,"layerCounts":[14,12,3],"emptyFootprintCells":6,"throughHoles":2,"layerPerimeterSum":66},{"id":"CC-047","set":5,"round":7,"size":5,"cols":5,"rows":5,"maxHeight":3,"heights":[0,3,2,3,0,2,3,0,1,2,2,3,2,0,2,2,3,2,2,2,0,1,0,2,0],"total":39,"layerCounts":[18,16,5],"emptyFootprintCells":7,"throughHoles":2,"layerPerimeterSum":72},{"id":"CC-048","set":5,"round":8,"size":6,"cols":6,"rows":5,"maxHeight":3,"heights":[2,1,0,1,3,2,1,0,2,0,2,1,2,2,3,2,3,3,2,1,0,2,0,3,0,1,1,2,0,0],"total":42,"layerCounts":[22,15,5],"emptyFootprintCells":8,"throughHoles":3,"layerPerimeterSum":88},{"id":"CC-049","set":5,"round":9,"size":6,"cols":6,"rows":5,"maxHeight":4,"heights":[1,0,3,3,3,4,1,2,1,0,3,0,2,2,0,3,3,4,1,0,2,3,0,4,2,0,0,0,4,4],"total":55,"layerCounts":[21,17,12,5],"emptyFootprintCells":9,"throughHoles":3,"layerPerimeterSum":122},{"id":"CC-050","set":5,"round":10,"size":6,"cols":6,"rows":6,"maxHeight":4,"heights":[2,2,0,0,2,3,2,0,3,3,2,3,1,1,2,0,3,3,1,0,2,2,4,4,2,2,0,2,0,4,0,2,0,0,4,4],"total":65,"layerCounts":[26,23,11,5],"emptyFootprintCells":10,"throughHoles":4,"layerPerimeterSum":126},{"id":"CC-051","set":6,"round":1,"size":3,"cols":3,"rows":2,"maxHeight":2,"heights":[0,1,1,1,2,1],"total":6,"layerCounts":[5,1],"emptyFootprintCells":1,"throughHoles":0,"layerPerimeterSum":14},{"id":"CC-052","set":6,"round":2,"size":3,"cols":3,"rows":3,"maxHeight":2,"heights":[1,1,0,2,2,1,0,1,1],"total":9,"layerCounts":[7,2],"emptyFootprintCells":2,"throughHoles":0,"layerPerimeterSum":18},{"id":"CC-053","set":6,"round":3,"size":4,"cols":4,"rows":3,"maxHeight":2,"heights":[0,2,2,0,1,2,0,2,1,1,1,1],"total":13,"layerCounts":[9,4],"emptyFootprintCells":3,"throughHoles":1,"layerPerimeterSum":30},{"id":"CC-054","set":6,"round":4,"size":4,"cols":4,"rows":4,"maxHeight":2,"heights":[2,2,1,0,2,1,1,1,2,0,2,1,1,1,0,0],"total":17,"layerCounts":[12,5],"emptyFootprintCells":4,"throughHoles":1,"layerPerimeterSum":34},{"id":"CC-055","set":6,"round":5,"size":4,"cols":4,"rows":4,"maxHeight":3,"heights":[2,2,0,0,2,2,2,2,0,2,0,1,2,3,2,0],"total":22,"layerCounts":[11,10,1],"emptyFootprintCells":5,"throughHoles":1,"layerPerimeterSum":46},{"id":"CC-056","set":6,"round":6,"size":5,"cols":5,"rows":4,"maxHeight":3,"heights":[0,2,2,0,1,2,0,3,2,2,3,3,3,0,3,3,0,0,1,1],"total":31,"layerCounts":[14,11,6],"emptyFootprintCells":6,"throughHoles":2,"layerPerimeterSum":70},{"id":"CC-057","set":6,"round":7,"size":5,"cols":5,"rows":5,"maxHeight":3,"heights":[0,2,2,2,3,1,0,3,2,3,1,2,0,2,0,0,2,2,1,2,0,3,3,0,1],"total":37,"layerCounts":[18,14,5],"emptyFootprintCells":7,"throughHoles":2,"layerPerimeterSum":76},{"id":"CC-058","set":6,"round":8,"size":6,"cols":6,"rows":5,"maxHeight":3,"heights":[3,3,0,1,2,1,0,2,2,1,0,1,0,2,0,2,3,0,1,0,1,3,3,0,1,1,3,2,3,2],"total":43,"layerCounts":[22,14,7],"emptyFootprintCells":8,"throughHoles":3,"layerPerimeterSum":90},{"id":"CC-059","set":6,"round":9,"size":6,"cols":6,"rows":5,"maxHeight":4,"heights":[3,2,3,2,0,0,3,0,2,0,3,1,3,3,0,1,2,0,3,4,2,2,1,0,4,4,3,0,1,0],"total":52,"layerCounts":[21,17,11,3],"emptyFootprintCells":9,"throughHoles":3,"layerPerimeterSum":100},{"id":"CC-060","set":6,"round":10,"size":6,"cols":6,"rows":6,"maxHeight":4,"heights":[0,4,3,1,0,2,3,1,3,0,2,2,2,0,1,2,2,0,2,3,0,2,2,1,0,0,3,3,0,1,0,3,3,3,3,3],"total":60,"layerCounts":[26,21,12,1],"emptyFootprintCells":10,"throughHoles":4,"layerPerimeterSum":124},{"id":"CC-061","set":7,"round":1,"size":3,"cols":3,"rows":2,"maxHeight":2,"heights":[1,2,1,1,0,1],"total":6,"layerCounts":[5,1],"emptyFootprintCells":1,"throughHoles":0,"layerPerimeterSum":16},{"id":"CC-062","set":7,"round":2,"size":3,"cols":3,"rows":3,"maxHeight":2,"heights":[0,0,1,1,1,2,1,2,1],"total":9,"layerCounts":[7,2],"emptyFootprintCells":2,"throughHoles":0,"layerPerimeterSum":20},{"id":"CC-063","set":7,"round":3,"size":4,"cols":4,"rows":3,"maxHeight":2,"heights":[0,1,1,1,2,2,0,1,2,2,2,0],"total":14,"layerCounts":[9,5],"emptyFootprintCells":3,"throughHoles":1,"layerPerimeterSum":28},{"id":"CC-064","set":7,"round":4,"size":4,"cols":4,"rows":4,"maxHeight":2,"heights":[1,2,2,2,1,2,2,0,1,0,1,1,0,1,1,0],"total":17,"layerCounts":[12,5],"emptyFootprintCells":4,"throughHoles":1,"layerPerimeterSum":32},{"id":"CC-065","set":7,"round":5,"size":4,"cols":4,"rows":4,"maxHeight":3,"heights":[2,1,2,0,2,3,3,2,2,0,2,0,0,1,2,0],"total":22,"layerCounts":[11,9,2],"emptyFootprintCells":5,"throughHoles":1,"layerPerimeterSum":46},{"id":"CC-066","set":7,"round":6,"size":5,"cols":5,"rows":4,"maxHeight":3,"heights":[0,0,0,2,3,2,1,2,0,2,3,0,2,2,2,3,2,0,2,1],"total":29,"layerCounts":[14,12,3],"emptyFootprintCells":6,"throughHoles":2,"layerPerimeterSum":66},{"id":"CC-067","set":7,"round":7,"size":5,"cols":5,"rows":5,"maxHeight":3,"heights":[2,1,2,2,2,1,0,2,0,0,3,3,0,2,2,2,2,2,2,2,0,0,2,3,0],"total":37,"layerCounts":[18,16,3],"emptyFootprintCells":7,"throughHoles":2,"layerPerimeterSum":74},{"id":"CC-068","set":7,"round":8,"size":6,"cols":6,"rows":5,"maxHeight":3,"heights":[0,1,2,2,1,2,0,0,2,2,0,3,0,1,2,2,2,3,2,0,2,0,2,3,2,2,3,3,2,0],"total":46,"layerCounts":[22,19,5],"emptyFootprintCells":8,"throughHoles":3,"layerPerimeterSum":82},{"id":"CC-069","set":7,"round":9,"size":6,"cols":6,"rows":5,"maxHeight":4,"heights":[1,1,1,0,2,0,0,1,0,2,2,0,3,4,3,0,2,3,3,0,2,1,3,3,3,2,3,0,0,3],"total":48,"layerCounts":[21,16,10,1],"emptyFootprintCells":9,"throughHoles":3,"layerPerimeterSum":102},{"id":"CC-070","set":7,"round":10,"size":6,"cols":6,"rows":6,"maxHeight":4,"heights":[0,1,2,3,0,1,2,1,4,0,4,2,0,4,4,3,3,0,0,3,0,3,2,1,2,0,3,3,0,2,2,2,1,3,3,0],"total":64,"layerCounts":[26,21,13,4],"emptyFootprintCells":10,"throughHoles":4,"layerPerimeterSum":136},{"id":"CC-071","set":8,"round":1,"size":3,"cols":3,"rows":2,"maxHeight":2,"heights":[1,1,1,2,2,0],"total":7,"layerCounts":[5,2],"emptyFootprintCells":1,"throughHoles":0,"layerPerimeterSum":16},{"id":"CC-072","set":8,"round":2,"size":3,"cols":3,"rows":3,"maxHeight":2,"heights":[1,0,1,1,2,2,0,2,2],"total":11,"layerCounts":[7,4],"emptyFootprintCells":2,"throughHoles":0,"layerPerimeterSum":22},{"id":"CC-073","set":8,"round":3,"size":4,"cols":4,"rows":3,"maxHeight":2,"heights":[0,2,1,2,1,2,0,2,1,1,1,0],"total":13,"layerCounts":[9,4],"emptyFootprintCells":3,"throughHoles":1,"layerPerimeterSum":30},{"id":"CC-074","set":8,"round":4,"size":4,"cols":4,"rows":4,"maxHeight":2,"heights":[2,2,0,0,2,2,2,1,1,1,0,1,2,1,1,0],"total":18,"layerCounts":[12,6],"emptyFootprintCells":4,"throughHoles":1,"layerPerimeterSum":34},{"id":"CC-075","set":8,"round":5,"size":4,"cols":4,"rows":4,"maxHeight":3,"heights":[0,0,2,2,2,2,0,2,0,2,2,3,0,1,2,2],"total":22,"layerCounts":[11,10,1],"emptyFootprintCells":5,"throughHoles":1,"layerPerimeterSum":44},{"id":"CC-076","set":8,"round":6,"size":5,"cols":5,"rows":4,"maxHeight":3,"heights":[2,2,1,0,1,2,0,3,3,3,1,3,3,0,2,0,0,2,2,0],"total":30,"layerCounts":[14,11,5],"emptyFootprintCells":6,"throughHoles":2,"layerPerimeterSum":66},{"id":"CC-077","set":8,"round":7,"size":5,"cols":5,"rows":5,"maxHeight":3,"heights":[2,0,1,2,2,2,2,0,2,0,3,3,2,2,0,0,3,0,2,2,2,3,1,0,2],"total":38,"layerCounts":[18,16,4],"emptyFootprintCells":7,"throughHoles":2,"layerPerimeterSum":78},{"id":"CC-078","set":8,"round":8,"size":6,"cols":6,"rows":5,"maxHeight":3,"heights":[1,1,2,2,0,2,2,2,0,2,3,3,1,0,2,2,0,2,1,2,0,2,0,2,1,2,2,2,0,0],"total":41,"layerCounts":[22,17,2],"emptyFootprintCells":8,"throughHoles":3,"layerPerimeterSum":84},{"id":"CC-079","set":8,"round":9,"size":6,"cols":6,"rows":5,"maxHeight":4,"heights":[0,2,1,2,2,0,1,0,2,2,4,4,3,2,0,2,0,4,2,3,3,3,2,0,0,0,1,1,2,0],"total":48,"layerCounts":[21,17,7,3],"emptyFootprintCells":9,"throughHoles":3,"layerPerimeterSum":96},{"id":"CC-080","set":8,"round":10,"size":6,"cols":6,"rows":6,"maxHeight":4,"heights":[0,4,3,3,2,1,1,0,2,0,2,0,1,1,3,2,0,1,1,0,4,3,4,1,2,2,3,3,4,0,1,0,0,0,3,4],"total":61,"layerCounts":[26,18,12,5],"emptyFootprintCells":10,"throughHoles":4,"layerPerimeterSum":120},{"id":"CC-081","set":9,"round":1,"size":3,"cols":3,"rows":2,"maxHeight":2,"heights":[2,2,1,1,1,0],"total":7,"layerCounts":[5,2],"emptyFootprintCells":1,"throughHoles":0,"layerPerimeterSum":16},{"id":"CC-082","set":9,"round":2,"size":3,"cols":3,"rows":3,"maxHeight":2,"heights":[0,1,2,2,1,1,1,0,1],"total":9,"layerCounts":[7,2],"emptyFootprintCells":2,"throughHoles":0,"layerPerimeterSum":22},{"id":"CC-083","set":9,"round":3,"size":4,"cols":4,"rows":3,"maxHeight":2,"heights":[2,2,2,1,2,2,0,1,0,0,1,1],"total":14,"layerCounts":[9,5],"emptyFootprintCells":3,"throughHoles":1,"layerPerimeterSum":28},{"id":"CC-084","set":9,"round":4,"size":4,"cols":4,"rows":4,"maxHeight":2,"heights":[0,0,2,2,1,2,0,2,1,1,1,2,1,1,0,1],"total":17,"layerCounts":[12,5],"emptyFootprintCells":4,"throughHoles":1,"layerPerimeterSum":36},{"id":"CC-085","set":9,"round":5,"size":4,"cols":4,"rows":4,"maxHeight":3,"heights":[2,3,3,0,0,2,2,2,2,2,0,2,0,0,1,1],"total":22,"layerCounts":[11,9,2],"emptyFootprintCells":5,"throughHoles":1,"layerPerimeterSum":46},{"id":"CC-086","set":9,"round":6,"size":5,"cols":5,"rows":4,"maxHeight":3,"heights":[0,0,2,1,0,0,1,3,0,2,2,0,3,3,3,2,3,3,3,1],"total":32,"layerCounts":[14,11,7],"emptyFootprintCells":6,"throughHoles":2,"layerPerimeterSum":62},{"id":"CC-087","set":9,"round":7,"size":5,"cols":5,"rows":5,"maxHeight":3,"heights":[1,1,3,3,2,0,3,3,0,1,1,1,0,1,2,0,2,2,2,2,0,0,1,0,2],"total":33,"layerCounts":[18,11,4],"emptyFootprintCells":7,"throughHoles":2,"layerPerimeterSum":68},{"id":"CC-088","set":9,"round":8,"size":6,"cols":6,"rows":5,"maxHeight":3,"heights":[3,3,3,2,0,0,0,3,0,2,1,2,2,3,2,2,0,2,2,0,2,2,1,0,2,1,2,0,1,1],"total":44,"layerCounts":[22,17,5],"emptyFootprintCells":8,"throughHoles":3,"layerPerimeterSum":86},{"id":"CC-089","set":9,"round":9,"size":6,"cols":6,"rows":5,"maxHeight":4,"heights":[3,3,0,0,1,2,3,0,3,3,3,2,4,4,4,3,0,2,0,3,0,1,1,0,0,0,1,1,1,1],"total":49,"layerCounts":[21,14,11,3],"emptyFootprintCells":9,"throughHoles":3,"layerPerimeterSum":96},{"id":"CC-090","set":9,"round":10,"size":6,"cols":6,"rows":6,"maxHeight":4,"heights":[0,0,3,2,1,0,2,2,2,2,0,1,2,0,4,3,1,2,0,4,4,4,0,2,2,4,0,3,2,3,2,3,1,2,0,0],"total":63,"layerCounts":[26,22,10,5],"emptyFootprintCells":10,"throughHoles":4,"layerPerimeterSum":116},{"id":"CC-091","set":10,"round":1,"size":3,"cols":3,"rows":2,"maxHeight":2,"heights":[1,1,2,1,1,0],"total":6,"layerCounts":[5,1],"emptyFootprintCells":1,"throughHoles":0,"layerPerimeterSum":14},{"id":"CC-092","set":10,"round":2,"size":3,"cols":3,"rows":3,"maxHeight":2,"heights":[0,1,1,1,1,2,0,2,2],"total":10,"layerCounts":[7,3],"emptyFootprintCells":2,"throughHoles":0,"layerPerimeterSum":20},{"id":"CC-093","set":10,"round":3,"size":4,"cols":4,"rows":3,"maxHeight":2,"heights":[0,2,2,2,1,2,0,2,1,0,1,1],"total":14,"layerCounts":[9,5],"emptyFootprintCells":3,"throughHoles":1,"layerPerimeterSum":32},{"id":"CC-094","set":10,"round":4,"size":4,"cols":4,"rows":4,"maxHeight":2,"heights":[1,1,0,1,2,1,2,1,2,0,1,0,0,1,2,2],"total":17,"layerCounts":[12,5],"emptyFootprintCells":4,"throughHoles":1,"layerPerimeterSum":40},{"id":"CC-095","set":10,"round":5,"size":4,"cols":4,"rows":4,"maxHeight":3,"heights":[0,2,0,2,0,3,3,3,1,0,3,0,1,2,2,2],"total":24,"layerCounts":[11,9,4],"emptyFootprintCells":5,"throughHoles":1,"layerPerimeterSum":54},{"id":"CC-096","set":10,"round":6,"size":5,"cols":5,"rows":4,"maxHeight":3,"heights":[0,2,3,2,0,0,2,2,2,0,3,0,2,0,1,3,2,2,2,3],"total":31,"layerCounts":[14,13,4],"emptyFootprintCells":6,"throughHoles":2,"layerPerimeterSum":64},{"id":"CC-097","set":10,"round":7,"size":5,"cols":5,"rows":5,"maxHeight":3,"heights":[0,2,0,3,3,2,2,3,3,2,2,0,2,0,3,0,1,1,3,3,0,0,1,2,1],"total":39,"layerCounts":[18,14,7],"emptyFootprintCells":7,"throughHoles":2,"layerPerimeterSum":76},{"id":"CC-098","set":10,"round":8,"size":6,"cols":6,"rows":5,"maxHeight":3,"heights":[2,2,0,1,2,2,0,2,2,1,0,2,2,2,2,0,2,2,0,3,2,2,0,2,0,2,0,1,2,1],"total":41,"layerCounts":[22,18,1],"emptyFootprintCells":8,"throughHoles":3,"layerPerimeterSum":82},{"id":"CC-099","set":10,"round":9,"size":6,"cols":6,"rows":5,"maxHeight":4,"heights":[0,3,2,2,3,0,0,3,0,2,0,2,3,4,4,2,2,2,1,0,2,2,0,4,0,0,2,3,3,3],"total":54,"layerCounts":[21,20,10,3],"emptyFootprintCells":9,"throughHoles":3,"layerPerimeterSum":106},{"id":"CC-100","set":10,"round":10,"size":6,"cols":6,"rows":6,"maxHeight":4,"heights":[2,2,1,0,2,2,2,0,2,2,0,3,3,3,2,2,3,3,3,0,3,0,3,3,4,2,0,3,3,3,0,2,0,0,0,2],"total":65,"layerCounts":[26,25,13,1],"emptyFootprintCells":10,"throughHoles":4,"layerPerimeterSum":124}]}</script><script>function guideRuns(a,b,eye,cells) {
+  const eps=1e-7, d=b.map((v,k)=>v-a[k]), intervals=[];
+  const far=2+Math.max(1,...cells.flatMap(p=>p.map((v,k)=>Math.abs(v-a[k])+Math.abs(d[k])+1)))*2;
+  for(const cell of cells){
+    let poly=[[0,eps],[1,eps],[1,far],[0,far]];
+    for(let k=0;k<3 && poly.length;k++) for(const sign of [1,-1]){
+      const bound=cell[k]+(sign===1?eps:1-eps);
+      const f=([t,s])=>sign*(a[k]+t*d[k]+s*eye[k]-bound);
+      const next=[];
+      for(let i=0;i<poly.length;i++){
+        const u=poly[i],v=poly[(i+1)%poly.length],fu=f(u),fv=f(v);
+        if(fu>=0)next.push(u);
+        if((fu>=0)!==(fv>=0)){const ratio=fu/(fu-fv);next.push(u.map((n,j)=>n+(v[j]-n)*ratio));}
+      } poly=next;
+    }
+    if(poly.length){const t=poly.map(p=>p[0]);intervals.push([Math.min(...t),Math.max(...t)]);}
+  }
+  intervals.sort((x,y)=>x[0]-y[0]);
+  const merged=[];
+  for(const [lo,hi] of intervals){
+    if(hi-lo<eps)continue;
+    const prev=merged.at(-1);
+    if(prev && lo<=prev[1]+eps*10)prev[1]=Math.max(prev[1],hi);else merged.push([lo,hi]);
+  }
+  const runs=[];let end=0;
+  for(const [lo,hi] of merged){if(lo>end+eps*10)runs.push([end,lo,false]);runs.push([lo,hi,true]);end=hi;}
+  if(end<1-eps*10)runs.push([end,1,false]);
+  return runs;
+}
+
+function remainingSolidCells(target, missing) {
+  const removed = new Set(missing.map(cell => cell.join(',')));
+  const cells = [];
+  for (let x = 0; x < target[0]; x++) for (let y = 0; y < target[1]; y++) for (let z = 0; z < target[2]; z++) {
+    if (!removed.has(`${x},${y},${z}`)) cells.push([x, y, z]);
+  }
+  return cells;
+}
+
+
+function createIsometricSvg(cells, options = {}) {
+  const ns = 'http://www.w3.org/2000/svg';
+  const svg = document.createElementNS(ns, 'svg');
+  const width = options.viewWidth ?? 320, height = options.viewHeight ?? 300, margin = options.margin ?? 18;
+  svg.setAttribute('viewBox', `0 0 ${width} ${height}`);
+  svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
+  if (options.className) svg.setAttribute('class', options.className);
+  svg.setAttribute('role', 'img');
+  svg.setAttribute('aria-label', options.label ?? '立體方塊模型');
+
+  const azimuth = (options.azimuthDegrees ?? 45) * Math.PI / 180;
+  const elevation = (options.elevationDegrees ?? 35) * Math.PI / 180;
+  const camera = [Math.cos(elevation) * Math.cos(azimuth), Math.cos(elevation) * Math.sin(azimuth), Math.sin(elevation)];
+  const right = [-Math.sin(azimuth), Math.cos(azimuth), 0];
+  const up = [-Math.sin(elevation) * Math.cos(azimuth), -Math.sin(elevation) * Math.sin(azimuth), Math.cos(elevation)];
+  const project = ([x, y, z]) => [x * right[0] + y * right[1], -(x * up[0] + y * up[1] + z * up[2])];
+  const occupied = new Set(cells.map((cell) => cell.join(',')));
+  const ghost = options.wireframeVoxels ?? [];
+  const faces = [];
+  const palette = options.palette ?? { top: '#79ddd0', sideX: '#31869b', sideY: '#24677f', edge: '#153249' };
+  const has = (x, y, z) => occupied.has(`${x},${y},${z}`);
+  const addFace = (corners, center, fill) => faces.push({
+    points: corners.map(project), depth: center.reduce((sum,v,k)=>sum+v*Math.sign(camera[k]),0), fill
+  });
+
+  const defaultPalette=palette;
+  for (const [x, y, z] of cells) {
+    const palette=options.highlight?.has([x,y,z].join(","))?{top:"#ffe4a0",sideX:"#efad46",sideY:"#cf822d"}:defaultPalette;
+    if (camera[2] >= 0 && !has(x, y, z + 1)) addFace(
+      [[x,y,z+1],[x+1,y,z+1],[x+1,y+1,z+1],[x,y+1,z+1]], [x+.5,y+.5,z+1], palette.top
+    );
+    if (camera[2] < 0 && !has(x, y, z - 1)) addFace(
+      [[x,y+1,z],[x+1,y+1,z],[x+1,y,z],[x,y,z]], [x+.5,y+.5,z], palette.top
+    );
+    if (camera[0] >= 0 && !has(x + 1, y, z)) addFace(
+      [[x+1,y,z],[x+1,y+1,z],[x+1,y+1,z+1],[x+1,y,z+1]], [x+1,y+.5,z+.5], palette.sideX
+    );
+    if (camera[0] < 0 && !has(x - 1, y, z)) addFace(
+      [[x,y+1,z],[x,y,z],[x,y,z+1],[x,y+1,z+1]], [x,y+.5,z+.5], palette.sideX
+    );
+    if (camera[1] >= 0 && !has(x, y + 1, z)) addFace(
+      [[x,y+1,z],[x+1,y+1,z],[x+1,y+1,z+1],[x,y+1,z+1]], [x+.5,y+1,z+.5], palette.sideY
+    );
+    if (camera[1] < 0 && !has(x, y - 1, z)) addFace(
+      [[x+1,y,z],[x,y,z],[x,y,z+1],[x+1,y,z+1]], [x+.5,y,z+.5], palette.sideY
+    );
+  }
+
+  const bounds = options.bounds ?? (cells.length ? [
+    Math.max(...cells.map(([x]) => x)) + 1,
+    Math.max(...cells.map(([, y]) => y)) + 1,
+    Math.max(...cells.map(([, , z]) => z)) + 1
+  ] : [1, 1, 1]);
+  const allCells = [...cells, ...ghost];
+  const cornersOf = ([x, y, z]) => [[x,y,z],[x+1,y,z],[x,y+1,z],[x+1,y+1,z],
+    [x,y,z+1],[x+1,y,z+1],[x,y+1,z+1],[x+1,y+1,z+1]];
+  const points = allCells.flatMap(cornersOf);
+  if (options.outlineBounds) points.push(
+    [0,0,0],[bounds[0],0,0],[0,bounds[1],0],[bounds[0],bounds[1],0],
+    [0,0,bounds[2]],[bounds[0],0,bounds[2]],[0,bounds[1],bounds[2]],[bounds[0],bounds[1],bounds[2]]
+  );
+  const projected = points.map(project);
+  if (!projected.length) return svg;
+  const minX = Math.min(...projected.map((point) => point[0]));
+  const maxX = Math.max(...projected.map((point) => point[0]));
+  const minY = Math.min(...projected.map((point) => point[1]));
+  const maxY = Math.max(...projected.map((point) => point[1]));
+  const scale = Math.min((width - margin * 2) / (maxX - minX || 1), (height - margin * 2) / (maxY - minY || 1));
+  const offsetX = (width - (maxX - minX) * scale) / 2;
+  const offsetY = (height - (maxY - minY) * scale) / 2;
+  const place = (point) => {
+    const [x, y] = project(point);
+    return [offsetX + (x - minX) * scale, offsetY + (y - minY) * scale];
+  };
+  faces.sort((a, b) => a.depth - b.depth);
+  for (const face of faces) {
+    const polygon = document.createElementNS(ns, 'polygon');
+    polygon.setAttribute('points', face.points.map(([x, y]) => `${offsetX + (x - minX) * scale},${offsetY + (y - minY) * scale}`).join(' '));
+    polygon.setAttribute('fill', face.fill); polygon.setAttribute('stroke', palette.edge); polygon.setAttribute('stroke-width', options.edgeWidth ?? '0.135');
+    svg.append(polygon);
+  }
+
+  const edges = [[0,1],[0,2],[1,3],[2,3],[4,5],[4,6],[5,7],[6,7],[0,4],[1,5],[2,6],[3,7]];
+  const drawEdges = (corners, stroke, widthValue, opacity = '1') => {
+    for (const [a, b] of edges) {
+      const onFacingSide = camera.some((direction, axis) => {
+        const near = corners[direction > 0 ? 7 : 0][axis];
+        return Math.abs(direction) > 1e-8 && corners[a][axis] === near && corners[b][axis] === near;
+      });
+      if (!onFacingSide) continue;
+      const point=t=>corners[a].map((v,k)=>v+t*(corners[b][k]-v));
+      for(const [start,end,hidden] of guideRuns(corners[a],corners[b],camera,cells)){
+        if (hidden) continue;
+        const line = document.createElementNS(ns, 'line');
+        const [x1, y1] = place(point(start)), [x2, y2] = place(point(end));
+        line.setAttribute('x1', x1); line.setAttribute('y1', y1); line.setAttribute('x2', x2); line.setAttribute('y2', y2);
+        line.setAttribute('stroke', stroke); line.setAttribute('stroke-width', widthValue);
+        line.setAttribute('opacity', opacity);
+        svg.append(line);
+      }
+    }
+  };
+  for (const cell of ghost) drawEdges(cornersOf(cell), '#ffcf32', '3.5');
+  return svg;
+}
+
+
+const $=id=>document.getElementById(id), data=JSON.parse($('bank').textContent).questions;
+let index=0,yaw=45,pitch=30;
+for(let s=1;s<=10;s++)$('sets').add(new Option('第 '+s+' 組',s));
+function model(){
+ const q=data[index],cells=q.heights.flatMap((h,i)=>Array.from({length:h},(_,z)=>[i%q.cols,Math.floor(i/q.cols),z]));
+ $('object').replaceChildren(createIsometricSvg(cells,{bounds:[q.cols,q.rows,q.maxHeight],outlineBounds:true,azimuthDegrees:yaw,elevationDegrees:pitch,edgeWidth:1.1,viewWidth:440,viewHeight:290,margin:16,label:q.id+' 可旋轉方塊模型'}));
+}
+function layerMap(q,k){
+ const figure=document.createElement('figure'), ns='http://www.w3.org/2000/svg', svg=document.createElementNS(ns,'svg');
+ svg.setAttribute('viewBox','0 0 '+(q.cols*10)+' '+(q.rows*10));svg.setAttribute('aria-hidden','true');
+ q.heights.forEach((h,i)=>{const r=document.createElementNS(ns,'rect');r.setAttribute('x',i%q.cols*10+0.4);r.setAttribute('y',Math.floor(i/q.cols)*10+0.4);r.setAttribute('width',9.2);r.setAttribute('height',9.2);r.setAttribute('fill',h>k?'#31869b':'#edf1ee');svg.append(r)});
+ const label=document.createElement('figcaption');label.textContent='第 '+(k+1)+' 層 · '+q.layerCounts[k]+' 個';figure.append(svg,label);return figure;
+}
+function answer(show){
+ const q=data[index];$('solution').hidden=!show;$('reveal').textContent=show?'收起解答':'顯示解答';
+ $('layers').replaceChildren(...(show?q.layerCounts.map((_,k)=>layerMap(q,k)):[]));
+ $('sum').textContent=show?'從底層往上數，'+q.layerCounts.join(' ＋ ')+' ＝ '+q.total+' 個。':'';
+}
+function go(i){
+ if(i<0||i>=data.length)return;
+ index=i;const q=data[i];yaw=45;pitch=30;
+ $('sets').value=q.set;$('jump').replaceChildren();
+ data.forEach((item,j)=>{if(item.set===q.set)$('jump').add(new Option(item.id+' ・ 第 '+item.round+' 關',j))});
+ $('jump').value=i;$('title').textContent=q.id+'　第 '+q.round+' 關';$('spec').textContent='外框 '+[q.cols,q.rows,q.maxHeight].join(' × ');
+ $('progress').textContent='第 '+q.set+' 組　'+q.round+' / 10';$('prev').disabled=i===0;$('next').disabled=i===data.length-1;
+ $('entry').value='';$('check').disabled=true;$('msg').textContent='';answer(false);model();
+}
+$('entry').oninput=()=>{$('check').disabled=!$('entry').validity.valid;$('msg').textContent=''};
+$('answerForm').onsubmit=e=>{e.preventDefault();const ok=Number($('entry').value)===data[index].total;$('msg').textContent=ok?'答對了！':'再數一次，可以從底層開始。';answer(ok)};
+$('reveal').onclick=()=>{answer($('solution').hidden);$('msg').textContent=''};
+$('sets').onchange=e=>go(data.findIndex(q=>q.set===Number(e.target.value)));
+$('jump').onchange=e=>go(Number(e.target.value));$('prev').onclick=()=>go(index-1);$('next').onclick=()=>go(index+1);
+$('reset').onclick=()=>{yaw=45;pitch=30;model()};
+for(const b of document.querySelectorAll('[data-yaw],[data-pitch]'))b.onclick=()=>{yaw=(yaw+Number(b.dataset.yaw||0))%360;pitch=(pitch+Number(b.dataset.pitch||0))%360;model()};
+go(0);
+</script></body></html>

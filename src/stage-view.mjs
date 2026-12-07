@@ -44,7 +44,11 @@ export function createStageSnapshot(engine, rules, zones) {
     snapshot.layout.questionDisplayMode = 'player-only';
   }
   const door=zones.profilePlan?.questionPanelSlots?.['entrance-question'];
-  if(sourceGameId==='memory_poker'){
+  // CAD is rotated: physical Wall Right Big is face 4, shared with the entrance-side stations.
+  if (personalMaze && door) {
+    snapshot.questionPanels=[{...door,id:'right-maze-question',role:'maze-question'}];
+    snapshot.layout.questionDisplayMode='player-panels';
+  } else if(sourceGameId==='memory_poker'){
     snapshot.questionPanels=engine.state.phase==='round_results' && door ? [{...door,id:'poker-wall',role:'poker-standings'}] : [];
     snapshot.layout.questionDisplayMode='player-only';
   }else if(door && !snapshot.questionPanels?.length && snapshot.layout.questionDisplayMode==='floor' && ['zero_sum_grid','map_view','cube_count','solid_puzzle'].includes(sourceGameId)){
@@ -75,9 +79,11 @@ export function createStageSnapshot(engine, rules, zones) {
       error: player.lastError ?? null
     });
     if (gameId === 'minesweeper') {
+      view.lockRemainingMs = Math.max(0, (player.wrongUntilMs ?? 0) - elapsedMs);
+      const board = player.mineBoard ?? question;
       view.mine = {
         revealed: [...player.revealed], flags: [...player.flags], hits: [...player.hits],
-        numbers: Object.fromEntries(player.revealed.map((index) => [index, question.numbers[index]])),
+        numbers: Object.fromEntries(player.revealed.map((index) => [index, board.numbers[index]])),
         safeProgress: player.safeProgress, mode: player.mode, penaltyMs: player.penaltyMs
       };
     } else if (gameId === 'zero_sum_grid' || gameId === 'cube_count') {
@@ -117,15 +123,18 @@ export function createStageSnapshot(engine, rules, zones) {
   const questionVisible = engine.state.phase === 'playing' || resultPhase;
   if (!questionVisible) {
     publicQuestion = null;
-  } else if (question.imageSet === 'v1' && ['cube_count','solid_puzzle'].includes(gameId)) {
-    publicQuestion = {bankId:question.bankId, imageSet:'v1', difficulty:question.difficulty,
+  } else if (['v1','v2'].includes(question.imageSet) && ['cube_count','solid_puzzle'].includes(gameId)) {
+    publicQuestion = {bankId:question.bankId, imageSet:question.imageSet, difficulty:question.difficulty,
       ...(gameId==='solid_puzzle' && {kind:question.kind,choices:question.choices.map(({id})=>({id,bankId:question.bankId}))})};
   } else if (gameId === 'minesweeper') {
-    publicQuestion = resultPhase
-      ? { ...question }
-      : { cols: question.cols, rows: question.rows, anchor: question.anchor, mineCount: question.mines.length };
+    publicQuestion = { cols: question.cols, rows: question.rows, mineCount: question.mineCount ?? question.mines.length,
+      ...(question.anchor != null && { legacyStart: question.anchor }) };
   } else if (gameId === 'zero_sum_grid') {
-    publicQuestion = { cells: [...question.cells], cols: question.cols, rows: question.rows };
+    publicQuestion = question.kind === 'rectangle_detective'
+      ? {kind:question.kind, bankId:question.bankId, level:question.level, mapName:question.mapName, rows:question.rows, cols:question.cols,
+         horizontal:[...question.horizontal], vertical:[...question.vertical], ...(question.outline && {outline:question.outline})}
+      : {cells:[...question.cells], cols:question.cols, rows:question.rows,
+         ...(question.kind === 'target_sum_rectangles' && {kind:question.kind, bankId:question.bankId, targetSum:question.targetSum})};
   } else if (gameId === 'cube_count') {
     publicQuestion = { size: question.size, cols:question.cols, rows:question.rows, maxHeight: question.maxHeight, heights: [...question.heights] };
   } else if (gameId === 'solid_puzzle') {

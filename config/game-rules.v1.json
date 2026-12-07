@@ -1,7 +1,7 @@
 {
-  "rulesVersion": "1.0.27",
+  "rulesVersion": "1.0.34",
   "status": "prototype_in_progress",
-  "updatedAt": "2026-12-04",
+  "updatedAt": "2026-12-07",
   "common": {
     "sessionDurationSeconds": 2700,
     "countdownSeconds": 3,
@@ -106,94 +106,67 @@
   "games": {
     "minesweeper": {
       "displayName": "踩地雷",
-      "rounds": 5,
-      "boardColumns": 8,
-      "boardRows": 6,
-      "playSeconds": 120,
+      "rounds": 2,
+      "playSeconds": 300,
       "minesByRound": [
-        8,
-        10,
-        12,
-        14,
-        16
+        6,
+        8
       ],
-      "mandatoryStartCellOneBased": {
-        "column": 4,
-        "row": 3
-      },
       "boardRowNumbering": "top_to_bottom",
       "startSafeRadiusCells": 1,
-      "sameBoardForAllPlayers": true,
-      "penaltySecondsPerDistinctMine": 15,
-      "wrongAnswerLockSeconds": 0,
+      "sameBoardForAllPlayers": false,
+      "penaltySecondsPerDistinctMine": 3,
+      "wrongAnswerLockSeconds": 3,
       "zeroFloodReveal": true,
       "flagBlocksReveal": true,
       "maxFlags": "mine_count",
       "chordRevealEnabled": false,
       "completion": "all_safe_cells_revealed",
-      "endCondition": "all_finished_or_deadline",
+      "endCondition": "n_minus_one_correct_or_deadline_single_player_requires_completion",
       "ranking": "finished_adjusted_time_then_incomplete_safe_reveal_count",
       "zeroProgressPoints": 0,
       "boardRect": {
-        "x": 64,
+        "x": 96,
         "y": 192,
-        "width": 512,
-        "height": 384
+        "width": 448,
+        "height": 448
       },
       "toolbarRect": {
-        "x": 64,
+        "x": 96,
         "y": 128,
-        "width": 512,
+        "width": 448,
         "height": 64
       },
-      "maxInitialRevealCells": 14
+      "roundBoards": [
+        {
+          "size": 6,
+          "minOpening": 14,
+          "maxOpening": 18
+        },
+        {
+          "size": 10,
+          "minOpening": 9,
+          "maxOpening": 14
+        }
+      ],
+      "pointsPerCorrectFlag": 1
     },
     "zero_sum_grid": {
-      "displayName": "數字方格",
-      "rounds": 10,
-      "boardColumns": 5,
-      "boardRows": 5,
+      "displayName": "數方格",
+      "rounds": 5,
       "playSeconds": 60,
       "wrongAnswerLockSeconds": 5,
       "clearInputOnWrongAnswer": true,
       "numericInputMinimum": 0,
-      "numericInputMaximum": 16,
-      "targetSum": 0,
-      "subgridColumns": 2,
-      "subgridRows": 2,
-      "overlappingSubgridsCount": true,
+      "numericInputMaximum": 99,
       "endCondition": "n_minus_one_correct_or_deadline_single_player_requires_completion",
       "ranking": "correct_completion_time",
       "incompletePoints": 0,
-      "difficultyBands": [
-        {
-          "firstRound": 1,
-          "lastRound": 3,
-          "valueMin": -3,
-          "valueMax": 3,
-          "answerMin": 3,
-          "answerMax": 10
-        },
-        {
-          "firstRound": 4,
-          "lastRound": 7,
-          "valueMin": -5,
-          "valueMax": 5,
-          "answerMin": 2,
-          "answerMax": 8
-        },
-        {
-          "firstRound": 8,
-          "lastRound": 10,
-          "valueMin": -9,
-          "valueMax": 9,
-          "answerMin": 1,
-          "answerMax": 6
-        }
-      ]
+      "questionMode": "target_sum_rectangles",
+      "questionBank": "v1"
     },
     "cube_count": {
-      "imageBank": "v1",
+      "imageBank": "progressive_v2",
       "displayName": "3D 數方塊",
       "rounds": 10,
       "playSeconds": 60,
@@ -209,7 +182,7 @@
         165,
         285
       ],
-      "cameraElevationDegrees": 35,
+      "cameraElevationDegrees": 30,
       "modelRect": {
         "x": 0,
         "y": 128,
@@ -278,27 +251,83 @@
       "difficultyBands": [
         {
           "firstRound": 1,
-          "lastRound": 3,
+          "lastRound": 1,
+          "baseColumns": 3,
+          "baseRows": 2,
+          "heightMin": 0,
+          "heightMax": 2
+        },
+        {
+          "firstRound": 2,
+          "lastRound": 2,
           "baseColumns": 3,
           "baseRows": 3,
+          "heightMin": 0,
+          "heightMax": 2
+        },
+        {
+          "firstRound": 3,
+          "lastRound": 3,
+          "baseColumns": 4,
+          "baseRows": 3,
+          "heightMin": 0,
+          "heightMax": 2
+        },
+        {
+          "firstRound": 4,
+          "lastRound": 4,
+          "baseColumns": 4,
+          "baseRows": 4,
+          "heightMin": 0,
+          "heightMax": 2
+        },
+        {
+          "firstRound": 5,
+          "lastRound": 5,
+          "baseColumns": 4,
+          "baseRows": 4,
           "heightMin": 0,
           "heightMax": 3
         },
         {
-          "firstRound": 4,
-          "lastRound": 7,
-          "baseColumns": 4,
+          "firstRound": 6,
+          "lastRound": 6,
+          "baseColumns": 5,
           "baseRows": 4,
+          "heightMin": 0,
+          "heightMax": 3
+        },
+        {
+          "firstRound": 7,
+          "lastRound": 7,
+          "baseColumns": 5,
+          "baseRows": 5,
+          "heightMin": 0,
+          "heightMax": 3
+        },
+        {
+          "firstRound": 8,
+          "lastRound": 8,
+          "baseColumns": 6,
+          "baseRows": 5,
+          "heightMin": 0,
+          "heightMax": 3
+        },
+        {
+          "firstRound": 9,
+          "lastRound": 9,
+          "baseColumns": 6,
+          "baseRows": 5,
           "heightMin": 0,
           "heightMax": 4
         },
         {
-          "firstRound": 8,
+          "firstRound": 10,
           "lastRound": 10,
-          "baseColumns": 5,
-          "baseRows": 5,
+          "baseColumns": 6,
+          "baseRows": 6,
           "heightMin": 0,
-          "heightMax": 6
+          "heightMax": 4
         }
       ],
       "answerRevealSeconds": 5,
@@ -322,10 +351,10 @@
       ]
     },
     "solid_puzzle": {
-      "imageBank": "v1",
+      "imageBank": "progressive_v2",
       "questionMode": "rotatable_notch",
       "displayName": "立體拼圖",
-      "rounds": 20,
+      "rounds": 10,
       "playSeconds": 30,
       "optionCount": 6,
       "choiceGridRect": {
@@ -401,36 +430,113 @@
       "difficultyBands": [
         {
           "firstRound": 1,
-          "lastRound": 6,
+          "lastRound": 1,
           "targetDimensions": [
             3,
-            3,
+            2,
             2
           ],
           "missingCubesMin": 4,
           "missingCubesMax": 4
         },
         {
-          "firstRound": 7,
-          "lastRound": 14,
+          "firstRound": 2,
+          "lastRound": 2,
+          "targetDimensions": [
+            4,
+            2,
+            2
+          ],
+          "missingCubesMin": 5,
+          "missingCubesMax": 5
+        },
+        {
+          "firstRound": 3,
+          "lastRound": 3,
+          "targetDimensions": [
+            3,
+            3,
+            2
+          ],
+          "missingCubesMin": 6,
+          "missingCubesMax": 6
+        },
+        {
+          "firstRound": 4,
+          "lastRound": 4,
+          "targetDimensions": [
+            4,
+            2,
+            3
+          ],
+          "missingCubesMin": 7,
+          "missingCubesMax": 7
+        },
+        {
+          "firstRound": 5,
+          "lastRound": 5,
           "targetDimensions": [
             3,
             3,
             3
           ],
-          "missingCubesMin": 4,
-          "missingCubesMax": 5
+          "missingCubesMin": 8,
+          "missingCubesMax": 8
         },
         {
-          "firstRound": 15,
-          "lastRound": 20,
+          "firstRound": 6,
+          "lastRound": 6,
           "targetDimensions": [
             4,
             3,
             3
           ],
-          "missingCubesMin": 5,
-          "missingCubesMax": 6
+          "missingCubesMin": 9,
+          "missingCubesMax": 9
+        },
+        {
+          "firstRound": 7,
+          "lastRound": 7,
+          "targetDimensions": [
+            4,
+            4,
+            3
+          ],
+          "missingCubesMin": 10,
+          "missingCubesMax": 10
+        },
+        {
+          "firstRound": 8,
+          "lastRound": 8,
+          "targetDimensions": [
+            4,
+            4,
+            4
+          ],
+          "missingCubesMin": 11,
+          "missingCubesMax": 11
+        },
+        {
+          "firstRound": 9,
+          "lastRound": 9,
+          "targetDimensions": [
+            4,
+            4,
+            4
+          ],
+          "missingCubesMin": 12,
+          "missingCubesMax": 12
+        },
+        {
+          "firstRound": 10,
+          "lastRound": 10,
+          "targetDimensions": [
+            4,
+            4,
+            4
+          ],
+          "missingCubesMin": 13,
+          "missingCubesMax": 13
         }
       ],
       "answerRevealSeconds": 5
@@ -441,8 +547,8 @@
       "deckSize": 52,
       "jokers": 0,
       "memoryCards": 16,
-      "memoryGridColumns": 8,
-      "memoryGridRows": 2,
+      "memoryGridColumns": 4,
+      "memoryGridRows": 4,
       "memorySeconds": 20,
       "selectionSeconds": 10,
       "revealCountdownSeconds": 3,
@@ -451,16 +557,16 @@
       "selectedCardsRequired": 2,
       "uniqueCardsAcrossMemoryAndCommunity": true,
       "cardGridRect": {
-        "x": 8,
-        "y": 208,
-        "width": 624,
-        "height": 224
+        "x": 160,
+        "y": 320,
+        "width": 320,
+        "height": 320
       },
       "selectionInfoRect": {
         "x": 12,
-        "y": 442,
+        "y": 200,
         "width": 616,
-        "height": 184
+        "height": 116
       },
       "confirmRect": {
         "x": 0,
@@ -615,34 +721,35 @@
     },
     "memory_sequence": {
       "displayName": "數字速記",
+      "sequenceMode": "progressive",
       "rounds": 10,
       "boardColumns": 10,
       "boardRows": 8,
       "numberCountByRound": [
         4,
-        4,
-        5,
         5,
         6,
-        6,
-        7,
         7,
         8,
-        8
+        9,
+        10,
+        11,
+        12,
+        13
       ],
       "memorySecondsByRound": [
         6,
         6,
         5,
         5,
-        4,
-        4,
-        3,
-        3,
-        2,
-        2
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
       ],
-      "answerSeconds": 18,
+      "answerSeconds": 6,
       "heartsPerRound": 3,
       "heartDisplayRowsOneBased": [
         9,
@@ -661,10 +768,12 @@
       "endCondition": "all_finished_or_eliminated_or_deadline",
       "ranking": "finished_time_then_best_prefix_desc_then_first_reached_time",
       "remainingHeartsBreakTies": false,
-      "zeroProgressPoints": 0
+      "zeroProgressPoints": 0,
+      "minimumLaterMemorySeconds": 5
     },
     "slitherlink": {
       "displayName": "數迴",
+      "questionBank": "v1",
       "rounds": 3,
       "playSeconds": 180,
       "boardColumns": 5,
@@ -688,7 +797,7 @@
         "width": 128,
         "height": 112
       },
-      "completion": "lines_match_unique_solution",
+      "completion": "single_loop_matching_clues",
       "sameBoardForAllPlayers": true,
       "crossMarksAffectCompletion": false,
       "endCondition": "n_minus_one_correct_or_deadline_single_player_requires_completion",

@@ -34,7 +34,9 @@ for (const required of [
   'public/exit-control.mjs', 'public/solid-views.mjs', 'public/object-views.mjs', 'public/player-feedback.mjs',
   'public/stage-dom.mjs', 'public/stage-maze.mjs', 'public/stage-update-keys.mjs', 'public/stage-rendering.mjs',
   'public/tutorial-control.mjs', 'public/idle-scene.mjs', 'public/idle-model.mjs', 'public/session-opening.mjs', 'public/icons/logo-704.png', 'src/idle-input.mjs',
-  'src/slitherlink.mjs', 'public/slitherlink-board.mjs',
+  'config/rectangle-bank.v1.json', 'config/rectangle-bank.v2.json', 'src/rectangle-detective.mjs', 'public/rectangle-board.mjs', 'public/icons/02_rectangle_detective.png',
+  'config/sum-grid-bank.v1.json', 'src/sum-grid.mjs', 'public/sum-grid-board.mjs', 'public/icons/02_sum_grid.png',
+  'config/slitherlink-bank.v1.json', 'src/slitherlink-bank.mjs', 'src/slitherlink.mjs', 'public/slitherlink-board.mjs',
   'src/maze-bank.mjs', 'config/maze-locate.v1.json',
   'public/maze-locate/maze-map.mjs', 'public/maze-locate/render.mjs',
   'src/poker-deal.mjs', 'src/server.mjs', 'src/game-engine.mjs', 'src/cube-visibility.mjs', 'src/player-layouts.mjs', 'src/player-zone-geometry.mjs',
@@ -42,6 +44,7 @@ for (const required of [
   'src/desktop/operation-manual.mjs', 'src/desktop/touch-service-manager.mjs', 'src/desktop/preload.cjs', 'src/touch-service-status.mjs',
   'public/stage.html', 'public/stage.js', 'public/voxel-guides.mjs', 'src/desktop/shutdown.mjs', 'public/stage.css', 'public/map-scene.mjs', 'public/tutorial-content.mjs', 'public/projection-layout.mjs', 'public/staff.js',
   'config/venue-704.json', 'config/player-zones.704.json', 'config/player-layouts.704.json',
+  'config/spatial-bank/cube_count.v2.json', 'config/spatial-bank/solid_puzzle.v2.json',
   'config/game-rules.v1.json', 'node_modules/ws/package.json'
 ]) {
   if (!included(required)) throw new Error(`桌面 package 缺少執行所需檔案：${required}`);

@@ -1,3 +1,6 @@
+import { sumGridBoardSvg } from './sum-grid-board.mjs';
+import { mineModeIcon } from './mine-controls.mjs';
+import { slitherlinkBoardSvg } from './slitherlink-board.mjs';
 import { generateObjectQuestion, objectOrthographicSvg, objectPerspectiveSvg } from './object-views.mjs';
 
 /** Group adjacent fixed menu regions into one shared tutorial per physical wall. */
@@ -31,17 +34,39 @@ function grid(values,cols,{x=145,y=28,size=70,colors=[],highlight=[]}={}) {
   return values.map((value,i)=>{const cx=x+i%cols*size,cy=y+Math.floor(i/cols)*size;return rect(cx,cy,size-4,size-4,colors[i]??'#edf3fa',highlight.includes(i)?'#ffcf4f':'#647995')+text(cx+(size-4)/2,cy+(size-4)/2,value,28,colors[i]==='#000'?'#fff':'#142338');}).join('');
 }
 function mine(step) {
-  const values=step===0?['起','','','','','','','','']:['0','0','0','0','1','1','0','1','flag'];
+  const values=step===0?Array(9).fill(''):['','','','','1',step===1?'':'1','','1','flag'];
+  const cellSize=102, pitch=cellSize+4;
   const board=values.map((value,index)=>{
-    const x=163+(index%3)*106,y=76+Math.floor(index/3)*106;
-    const flagged=value==='flag',covered=step===0||flagged;
-    const cell=rect(x,y,102,102,flagged?'#ffce3a':covered?'#26384f':'#edf3fa','#8ba4bf');
+    const x=163+(index%3)*pitch,y=76+Math.floor(index/3)*pitch;
+    const flagged=value==='flag',covered=step===0||flagged||(step===1&&index===5);
+    const cell=rect(x,y,cellSize,cellSize,flagged?'#ffce3a':covered?'#26384f':'#edf3fa','#8ba4bf');
     const mark=flagged
       ? `<path d="M${x+36} ${y+78}V${y+23}L${x+77} ${y+37}L${x+36} ${y+51}M${x+24} ${y+79}H${x+50}" fill="#172536" stroke="#172536" stroke-width="5" stroke-linejoin="round"/>`
-      : text(x+51,y+51,value,48,covered?'#fff':'#142338');
+      : text(x+cellSize/2,y+cellSize/2,value,cellSize*0.75,covered?'#fff':'#142338');
     return cell+mark;
   }).join('');
-  return svg(rect(140,10,360,54,step===1?'#ffce3a':step===2?'#147d70':'#1262b5')+text(320,38,step===1?'標記模式':step===2?'安全格完成 ✓':'揭露模式',34,step===1?'#182536':'#fff')+board+(step<2?pointer(step===0?214:426,step===0?127:339):''));
+  const tools = [['reveal','揭露','#1262b5'], ['flag','標記','#bb9124']].map(([mode,label,color],i)=>{
+    const x=139+i*185, selected=i===(step===1?1:0);
+    return rect(x,10,176,54,selected?color:'#223248',selected?'#fff':'#73879c')+
+      `<g transform="translate(${x+12} 20) scale(1.4)" color="white">${mineModeIcon(mode).replace('<svg ', '<svg width="24" height="24" ')}</g>`+text(x+109,37,label,30);
+  }).join('');
+  return svg(tools+board+(step<2?pointer(step===0?214:426,step===0?127:339):''));
+}
+// Two adjacent squares teach the combined rectangle without giving away round one.
+function rectangleLesson(step) {
+  const outline = '<path d="M160 115H480V275H160ZM320 115V275" fill="none" stroke="#91f5e2" stroke-width="9" stroke-linejoin="round"/>';
+  const highlight = step === 0
+    ? '<g fill="#36b69a" opacity=".35"><rect x="165" y="120" width="150" height="150"/><rect x="325" y="120" width="150" height="150"/></g>'
+    : '<rect x="160" y="115" width="320" height="160" fill="none" stroke="#ffcf53" stroke-width="12"/>';
+  return svg(outline + highlight + (step === 2 ? confirm('輸入 3 → 確定') :
+    text(320,355,step === 0 ? '先數出 2 個正方形' : '外框也是 1 個矩形',30,'#ffdf70')));
+}
+function sumGridLesson(step) {
+  const board = {cols:3, rows:2, cells:[1,2,6,2,5,3]};
+  const boxes = [[0,0,2,1], [0,0,1,2], [2,1,3,2]].slice(0,step+1);
+  const graphic = sumGridBoardSvg(board,boxes).replace('<svg ', '<svg x="137" y="59" width="366" height="247" ');
+  return svg(text(320,31,'目標數：3',34,'#ffdf70') + graphic + (step === 2 ? confirm('共 3 個 → 輸入 3') :
+    text(320,362,step === 0 ? '橫向：1＋2＝3' : '縱向也有 1＋2；共用同一格也算',30,'#ffdf70')));
 }
 function zero(step) {
   const values=Array(25).fill(9);Object.assign(values,{6:1,7:-1,11:-1,12:1});
@@ -58,10 +83,13 @@ function poker(step, config = {}) {
     content+=hand.map((v,i)=>rect(75+i*100,145,90,100,'#fff7e9')+text(120+i*100,195,v,29,'#b12c49')).join('');
     content+=text(320,290,'3 張公共牌 ＋ 2 張自選牌',28)+text(320,355,'同花順・依牌型與點數比較',27,'#ffdf70');
   } else {
-    content+=grid(pending?cards:cards.map((_,i)=>String.fromCharCode(65+i)),8,{x:64,y:18,size:64,highlight:pending?[]:[0,1]});
-    content+=text(320,190,pending?'【即將揭曉公共牌】':'公共牌',26);
-    content+=community.map((v,i)=>rect(183+i*94,217,86,78,pending?'#53616f':'#fff7e9')+
-      (pending?'':text(226+i*94,256,v,30,'#b12c49'))).join('');
+    const legacy = config.memoryGridColumns === 8;
+    content+=grid(pending?cards:cards.map((_,i)=>String.fromCharCode(65+i)),legacy?8:4,
+      legacy?{x:64,y:18,size:64,highlight:pending?[]:[0,1]}:{x:218,y:122,size:52,highlight:pending?[]:[0,1]});
+    content+=text(320,legacy?190:18,pending?'【即將揭曉公共牌】':'公共牌',26);
+    const top=legacy?217:40;
+    content+=community.map((v,i)=>rect(226+i*70,top,48,72,pending?'#53616f':'#fff7e9')+
+      (pending?'':text(250+i*70,top+36,v,23,'#b12c49'))).join('');
     content+=pending?text(320,365,'先記憶牌面與位置',26):confirm('選 '+count+' 張 → 確定');
   }
   return svg(content);
@@ -98,20 +126,17 @@ function maze(step) {
   return svg(content);
 }
 function slither(step) {
-  const x=210,y=40,size=110;
-  let content='';
-  for(let r=0;r<2;r++)for(let c=0;c<2;c++)content+=text(x+c*size+55,y+r*size+55,'2',42);
-  const line=(x1,y1,x2,y2)=>`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" stroke="#70e4ce" stroke-width="9"/>`;
-  if(step>0)content+=line(x,y,x+size*2,y)+line(x,y,x,y+size*2);
-  if(step===2)content+=line(x,y+size*2,x+size*2,y+size*2)+line(x+size*2,y,x+size*2,y+size*2);
-  if(step===1)content+=text(x+size,y+size/2,'×',32,'#e2aa88');
-  for(let r=0;r<3;r++)for(let c=0;c<3;c++)content+=`<circle cx="${x+c*size}" cy="${y+r*size}" r="7" fill="#f5f8ff"/>`;
-  content+=text(320,345,step===0?'數字 2：周圍要有兩條線':step===1?'選模式，再點邊填寫':'連成一個封閉圈 ✓',28);
-  return svg(content);
+  const edges=Array(24).fill(0), clues=[null,3,null,3,2,0,null,null,null];
+  for(const i of (step===2?[0,1,4,6,12,14,16,17]:[1,4,14])) edges[i]=1;
+  if(step===1) edges[5]=2; // Top edge of the zero.
+  const board=slitherlinkBoardSvg({cols:3,rows:3,clues,edges,rect:{x:182,y:20,width:276,height:276},viewBox:'0 0 640 420'});
+  return board.replace('</svg>',text(320,353,[
+    '3 的四邊，剛好畫三條','0 的四邊都不畫；叉可不打','數字全對，所有線剛好連成一圈'
+  ][step],28)+'</svg>');
 }
 const stories={
-  minesweeper:{steps:['先踩「起」','切換模式插旗','翻開所有安全格'],draw:mine},
-  zero_sum_grid:{steps:['找 2×2 方格','四個數字相加為 0','輸入總數，按確定'],draw:zero},
+  minesweeper:{steps:['任選一格，首揭安全','按旗子標記地雷','翻開所有安全格'],draw:mine},
+  zero_sum_grid:{steps:['找總和符合的長方形','換個位置，重疊也算','單格 3 也算，輸入總數'],draw:sumGridLesson},
   cube_count:{steps:['四向按鈕，每次轉 90°','觀察實心柱，數全部方塊','輸入總數，按確定']},
   solid_puzzle:{steps:['旋轉牆上的 3D 題目','比對六個 3D 零件','點選答案，按確定']},
   memory_poker:{steps:['先記憶 16 張牌','公開三張，再選兩張','五張比牌型，多輪累積'],draw:poker},
@@ -120,8 +145,12 @@ const stories={
   slitherlink:{steps:['看數字決定邊數','切換畫線或打叉','連成一個封閉圈'],draw:slither}
 };
 export function illustratedTutorial(gameId, config = {}) {
-  const story = gameId === 'map_view' && config.questionMode === 'maze_locate'
-    ? {steps:[config.mazeViewRect?'看自己牆上方的走廊':'看走廊畫面','點地圖位置並選朝向','按確定送出答案'],draw:maze}
+  const story = gameId === 'zero_sum_grid' && config.boardColumns && !config.questionMode
+    ? {steps:['找 2×2 方格','四個數字相加為 0','輸入總數，按確定'],draw:zero}
+    : gameId === 'zero_sum_grid' && config.questionMode === 'rectangle_detective'
+    ? {steps:['先數小框','合起來的大框也算','輸入總數，按確定'],draw:rectangleLesson}
+    : gameId === 'map_view' && config.questionMode === 'maze_locate'
+    ? {steps:[config.mazeViewRect?'看右大牆或自己的走廊':'看走廊畫面','點地圖位置並選朝向','按確定送出答案'],draw:maze}
     : gameId === 'map_view' && config.questionMode === 'object_views'
     ? {steps:['看 L 型三視圖','比對六個立體物件','點選答案，按確定'],draw:objectViews} : stories[gameId];
   if(!story)throw new Error(`沒有圖解教學：${gameId}`);

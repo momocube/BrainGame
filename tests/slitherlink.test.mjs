@@ -4,12 +4,13 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { GameEngine } from '../src/game-engine.mjs';
-import { validateGameRules } from '../src/game-rules.mjs';
+import { applySavedRuleSettings, getEditableRuleSettings, validateGameRules } from '../src/game-rules.mjs';
+import { auditLoopGrid } from '../scripts/audit-slitherlink.mjs';
 import { createStageSnapshot } from '../src/stage-view.mjs';
 import {
   EDGE_BLANK, EDGE_CROSS, EDGE_LINE, cellEdges, clueCountsForLoop, countSolutions, edgeCount, edgeEndpoints,
   generateSlitherlinkPuzzle, horizontalEdge, isSingleLoop, linesMatchSolution, nextEdgeState,
-  regionIsValid, slitherlinkEdgeAt, solveByDeduction, verticalEdge
+  isSlitherlinkComplete, regionIsValid, slitherlinkEdgeAt, solveByDeduction, verticalEdge
 } from '../src/slitherlink.mjs';
 import { slitherlinkBoardSvg, slitherlinkEdgeEndpoints } from '../public/slitherlink-board.mjs';
 import { getGameTutorial } from '../public/tutorial-content.mjs';
@@ -154,7 +155,7 @@ test('taps map to the nearest edge and ignore clue centres, dots and far-away to
   assert.equal(slitherlinkEdgeAt(5, 5, rect, 5, 5), null);
 });
 
-test('each tap cycles line → cross → blank and crosses never block completion', () => {
+test('the selected mark toggles or replaces a mark; crosses never block completion', () => {
   assert.equal(nextEdgeState(EDGE_BLANK), EDGE_LINE);
   assert.equal(nextEdgeState(EDGE_LINE), EDGE_CROSS);
   assert.equal(nextEdgeState(EDGE_CROSS), EDGE_BLANK);
@@ -163,17 +164,22 @@ test('each tap cycles line → cross → blank and crosses never block completio
   const round = engine.state.currentRound;
   const { solution } = round.question;
   const wrongEdge = [...Array(60).keys()].find((edge) => !solution.includes(edge));
-  engine.act('P1', { type: 'cycle_edge', index: wrongEdge });
+  engine.act('P1', { type: 'mark_edge', index: wrongEdge });
   assert.equal(round.players.P1.edges[wrongEdge], EDGE_LINE);
-  engine.act('P1', { type: 'cycle_edge', index: wrongEdge });
-  assert.equal(round.players.P1.edges[wrongEdge], EDGE_CROSS, 'second tap places an X');
-  for (const edge of solution.slice(0, -1)) engine.act('P1', { type: 'cycle_edge', index: edge });
+  engine.act('P1', { type: 'mark_edge', index: wrongEdge });
+  assert.equal(round.players.P1.edges[wrongEdge], EDGE_BLANK, 'same mark erases');
+  engine.act('P1', { type: 'mark_edge', index: wrongEdge });
+  engine.act('P1', { type: 'set_edge_mode', mode: 'cross' });
+  engine.act('P1', { type: 'mark_edge', index: wrongEdge });
+  assert.equal(round.players.P1.edges[wrongEdge], EDGE_CROSS, 'an X replaces the line');
+  engine.act('P1', { type: 'set_edge_mode', mode: 'line' });
+  for (const edge of solution.slice(0, -1)) engine.act('P1', { type: 'mark_edge', index: edge });
   assert.equal(round.players.P1.doneAtMs, null, 'an unfinished loop is not complete');
   assert.equal(round.players.P2.edges.every((state) => state === EDGE_BLANK), true, 'players have separate boards');
-  engine.act('P1', { type: 'cycle_edge', index: solution.at(-1) });
+  engine.act('P1', { type: 'mark_edge', index: solution.at(-1) });
   assert.equal(engine.state.phase, 'round_results', 'N−1 rule: one of two players finishing ends the round');
   const result = engine.state.results[0];
-  assert.equal(result.rows.find((row) => row.zoneId === 'P1').score, 1);
+  assert.equal(result.rows.find((row) => row.zoneId === 'P1').score, 2);
   assert.equal(result.rows.find((row) => row.zoneId === 'P2').score, 0);
   assert.deepEqual(result.answer.solution, solution);
 });
@@ -295,8 +301,72 @@ test('board SVG draws lines, crosses, clues and marks wrong lines against the so
 
 test('the 數迴 tutorial explains the selected mark and erase gesture and uses the configured timing', () => {
   const guide = getGameTutorial('slitherlink', config);
-  assert.match(guide.steps[0], /畫線.*打叉.*再點一次可擦除/);
+  assert.match(guide.steps[0], /0.*3.*共用.*空白/);
+  assert.match(guide.steps[1], /畫線.*打叉.*再點一次可擦除/);
+  assert.match(guide.steps[2], /所有數字都符合.*所有線連成一圈/);
   assert.equal(guide.schedule, '每輪 180 秒・共 3 輪');
+});
+
+test('every released grid has exactly its recorded answer and works through actual wall taps', () => {
+  const bank = JSON.parse(fs.readFileSync(path.join(ROOT,'config/slitherlink-bank.v1.json'))).questions;
+  const catalog = new Map(bank.map(q=>[q.id,q])), visited = new Set();
+  assert.equal(catalog.size,30);
+  for (let round=1; round<=3; round++) {
+    for (let seed=0; seed<200 && visited.size<round*10; seed++) {
+      const engine=slitherEngine({round,seed}), q=engine.state.currentRound.question;
+      if (visited.has(q.bankId)) continue;
+      const entry=catalog.get(q.bankId);
+      assert.equal(entry.round,round);
+      assert.equal(entry.grid.join(''),q.clues.map(v=>v??'.').join(''));
+      assert.deepEqual(auditLoopGrid(entry.grid),[q.solution],q.bankId);
+      for (const edge of q.solution) {
+        const {x,y}=edgeMidpoint(edge);
+        assert.equal(engine.state.phase,'playing',q.bankId+' cannot finish with an open chain');
+        engine.coordinateAction('P1',x/640,y/640);
+      }
+      assert.equal(engine.state.phase,'round_results',q.bankId);
+      assert.equal(engine.state.results[0].answer.bankId,q.bankId);
+      assert.equal(engine.state.results[0].rows[0].completed,true);
+      visited.add(q.bankId);
+    }
+    assert.equal(visited.size,round*10,'all ten boards can be drawn in round '+round);
+  }
+});
+
+test('the independent enumerator detects impossible and ambiguous puzzles; the judge checks every clue and a single loop', () => {
+  assert.equal(auditLoopGrid(['0']).length,0);
+  assert.equal(auditLoopGrid(['..','..']).length,2);
+  assert.deepEqual(auditLoopGrid(['22','22']),[[0,1,4,5,6,8,9,11]]);
+  const question={cols:5,rows:5,clues:Array(25).fill(null)};
+  const square=cellEdges(0,5,5);
+  const check=lines=>isSlitherlinkComplete(Array.from({length:60},(_,i)=>lines.includes(i)?EDGE_LINE:EDGE_CROSS),question);
+  assert.equal(check([]),false);
+  assert.equal(check(square),true,'unused dots and crosses do not prevent success');
+  assert.equal(check([...square,...cellEdges(24,5,5)]),false,'two separate loops');
+  assert.equal(check([...square,...cellEdges(6,5,5)]),false,'loops meet at a point');
+  assert.equal(check(square.slice(1)),false,'open chain');
+  assert.equal(check([...square,1]),false,'branch');
+  question.clues[1]=1;
+  assert.equal(check(square),true,'shared side counts for the neighbouring cell');
+  question.clues[1]=0;
+  assert.equal(check(square),false,'closed loop contradicts a clue');
+});
+
+test('new sessions keep compatible staff settings and older rules retain their generator', () => {
+  const restored=applySavedRuleSettings(rules,{rulesVersion:'1.0.29',games:{
+    slitherlink:{enabled:false,rounds:6,difficultyBands:[],playSeconds:90},
+    zero_sum_grid:{playSeconds:42}
+  }});
+  assert.deepEqual(getEditableRuleSettings(restored).games.slitherlink,{enabled:false,playSeconds:90});
+  assert.equal(restored.games.zero_sum_grid.playSeconds,42);
+  const legacy=structuredClone(rules);
+  delete legacy.games.slitherlink.questionBank;
+  legacy.rulesVersion='1.0.29'; legacy.games.slitherlink.completion='lines_match_unique_solution';
+  const engine=new GameEngine({rules:validateGameRules(legacy),zones,seedFactory:()=>558758987});
+  engine.startSession({initialPlayerCount:1}); engine.selectGame('slitherlink'); engine.confirmGameSelection(); engine.startAfterTutorial();
+  const q=engine.state.currentRound.question;
+  assert.equal(q.bankId,undefined);
+  assert.equal(q.clues.map(v=>v??'.').join(''),'..0..0.23..212..113..113.');
 });
 
 test('the smaller player board preserves its centre and rejects touches on the old perimeter', () => {
@@ -306,5 +376,24 @@ test('the smaller player board preserves its centre and rejects touches on the o
   assert.equal(config.boardRect.y + config.boardRect.height / 2, 384);
   for(const [x,y] of [[128,144],[80,192],[560,192],[128,624]]) {
     assert.equal(slitherlinkEdgeAt(x,y,config.boardRect,5,5),null);
+  }
+});
+
+test('the visible clues and line geometry in all three illustrated frames agree with the loop judge',async()=>{
+  const {illustratedTutorial}=await import('../public/tutorial-presentation.mjs');
+  const {auditLoopGrid}=await import('../scripts/audit-slitherlink.mjs');
+  for(const [step,{svg}] of illustratedTutorial('slitherlink',config).frames.entries()){
+    const grid=['...','...','...'].map(r=>[...r]), edges=[];
+    for(const tag of svg.match(/<text [^>]*class="slither-clue">[0-3]<\/text>/g)){
+      const [x,y]=['x','y'].map(k=>Number(tag.match(new RegExp(' '+k+'="([^"]+)"'))[1]));
+      grid[Math.floor((y-20)/92)][Math.floor((x-182)/92)]=tag.match(/>([0-3])</)[1];
+    }
+    for(const tag of svg.match(/<line [^>]*class="slither-line"\/>/g)){
+      const [x1,y1,x2]=['x1','y1','x2'].map(k=>Number(tag.match(new RegExp(' '+k+'="([^"]+)"'))[1]));
+      const x=(x1-182)/92,y=(y1-20)/92;edges.push(x1===x2?12+y*4+x:y*3+x);
+    }
+    const solutions=auditLoopGrid(grid.map(r=>r.join('')));assert.equal(solutions.length,1);
+    assert.ok(edges.every(i=>solutions[0].includes(i)));
+    if(step===2)assert.deepEqual(edges,solutions[0]);
   }
 });

@@ -58,7 +58,7 @@ export function slitherlinkBoardSvg({
   });
 
   clues.forEach((clue, index) => {
-    if (!Number.isInteger(clue) || clue < 0 || clue > 4) return;
+    if (!Number.isInteger(clue) || clue < 0 || clue > 3) return;
     const [x, y] = point([index % cols_ + 0.5, Math.floor(index / cols_) + 0.5]);
     parts.push(`<text x="${x}" y="${y}" text-anchor="middle" dominant-baseline="central" font-size="${round(cell * 0.56)}" font-weight="900" fill="#f5f8ff" class="slither-clue">${clue}</text>`);
   });

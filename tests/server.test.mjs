@@ -304,8 +304,8 @@ test('HTTP service starts a session, handles random selection, and reports stage
     const preflightPayload = await preflightResponse.json();
     assert.equal(preflightPayload.ok, true, JSON.stringify(preflightPayload.result.games.flatMap((game) => game.failures.map((failure) => ({ gameId: game.gameId, ...failure })))));
     assert.equal(preflightPayload.result.gameCount, 8);
-    assert.equal(preflightPayload.result.totalRounds, 83);
-    assert.equal(preflightPayload.result.checkedRounds, 83);
+    assert.equal(preflightPayload.result.totalRounds, 65);
+    assert.equal(preflightPayload.result.checkedRounds, 65);
     assert.equal(preflightPayload.result.failedRounds, 0);
     assert.deepEqual(Object.keys(preflightPayload.result.games[0]).sort(), ['checkedRounds', 'failures', 'gameId', 'gameName', 'rounds']);
     const editableRules = await fetch(`${baseUrl}/api/rules`).then((response) => response.json());
@@ -318,7 +318,7 @@ test('HTTP service starts a session, handles random selection, and reports stage
     assert.equal(editedPreflight.status, 200);
     assert.equal(editedPreflightPayload.ok, true);
     assert.equal(editedPreflightPayload.result.gameCount, 7);
-    assert.equal(editedPreflightPayload.result.totalRounds, 73);
+    assert.equal(editedPreflightPayload.result.totalRounds, 55);
     assert.equal((await fetch(`${baseUrl}/api/rules`).then((response) => response.json())).settings.games.memory_sequence.enabled, true,
       'preflight checks draft settings without saving them');
     const badDraft = structuredClone(editableRules.settings);

@@ -36,7 +36,7 @@ let diagnosticsStream = null;
 let lastDiagnosticsData = null;
 
 const gameLabels = {
-  minesweeper: '踩地雷', zero_sum_grid: '數字方格', cube_count: '3D 數方塊',
+  minesweeper: '踩地雷', zero_sum_grid: '數方格', cube_count: '3D 數方塊',
   solid_puzzle: '立體拼圖', memory_poker: '記憶撲克', map_view: '2D／3D 地圖定位',
   memory_sequence: '數字速記', slitherlink: '數迴'
 };
@@ -48,7 +48,7 @@ const ruleFieldLabels = {
   revealCountdownSeconds: '揭曉倒數（秒）', answerSeconds: '作答時間（秒）',
   heartsPerRound: '每輪心數', optionCount: '選項數',
   minimumDistinctVisibleClues: '至少可見線索數',
-  minesByRound: '每輪地雷數', numberCountByRound: '每輪數字數',
+  minesByRound: '每輪地雷數（1–8 顆）', numberCountByRound: '每輪數字數',
   memorySecondsByRound: '每輪記憶秒數', difficultyBands: '難度級距'
 };
 

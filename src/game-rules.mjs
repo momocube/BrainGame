@@ -1,3 +1,7 @@
+import { SUM_GRID_ROUNDS } from './sum-grid.mjs';
+import { RECTANGLE_ROUNDS } from './rectangle-detective.mjs';
+import { validateSlitherlinkBankRules } from './slitherlink-bank.mjs';
+
 const EDITABLE_GAME_FIELDS = new Set([
   'rounds', 'playSeconds', 'wrongAnswerLockSeconds', 'penaltySecondsPerDistinctMine',
   'memorySeconds', 'selectionSeconds', 'revealCountdownSeconds', 'answerSeconds',
@@ -13,7 +17,7 @@ const SUPPORTED_GAME_IDS = new Set([
 const GAME_ENUM_FIELDS = {
   minesweeper: {
     boardRowNumbering: ['top_to_bottom'], maxFlags: ['mine_count'],
-    completion: ['all_safe_cells_revealed'], endCondition: ['all_finished_or_deadline'],
+    completion: ['all_safe_cells_revealed'], endCondition: ['all_finished_or_deadline','n_minus_one_correct_or_deadline_single_player_requires_completion'],
     ranking: ['finished_adjusted_time_then_incomplete_safe_reveal_count']
   },
   zero_sum_grid: {
@@ -42,7 +46,7 @@ const GAME_ENUM_FIELDS = {
     ranking: ['finished_time_then_best_prefix_desc_then_first_reached_time']
   },
   slitherlink: {
-    tapCycle: ['line_cross_blank','selected_mark_toggle'], completion: ['lines_match_unique_solution'],
+    tapCycle: ['line_cross_blank','selected_mark_toggle'], completion: ['lines_match_unique_solution','single_loop_matching_clues'],
     endCondition: ['n_minus_one_correct_or_deadline_single_player_requires_completion'],
     ranking: ['correct_completion_time']
   }
@@ -67,6 +71,8 @@ const ADDITIONAL_NUMBER_BOUNDS = {
 function isRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
+
+const fixedSequenceFields = ['rounds','numberCountByRound','answerSeconds'];
 
 function assertInteger(value, name, min, max) {
   if (!Number.isInteger(value) || value < min || value > max) {
@@ -274,9 +280,15 @@ function validateGameStructure(gameId, config) {
     if (!supportedValues.includes(config[field])) throw new Error(`${gameId}.${field} 設定不支援`);
   }
 
+  const sumGrid = gameId === 'zero_sum_grid' && config.questionMode === 'target_sum_rectangles';
+  if (sumGrid && (config.rounds !== SUM_GRID_ROUNDS || config.questionBank !== 'v1')) throw new Error('數方格使用五輪 v1 題庫');
+  const rectangles = gameId === 'zero_sum_grid' && config.questionMode === 'rectangle_detective';
+  if (gameId === 'zero_sum_grid' && config.questionMode !== undefined && !rectangles && !sumGrid) throw new Error('未知的矩形題目模式');
+  if (rectangles && config.rounds !== RECTANGLE_ROUNDS) throw new Error('矩形偵探固定五輪');
+  if (rectangles && !['v1','v2'].includes(config.questionBank ?? 'v1')) throw new Error('未知矩形題庫版本');
   const numericBounds = {
-    minesweeper: ['boardColumns', 'boardRows', 'playSeconds', 'startSafeRadiusCells', 'penaltySecondsPerDistinctMine', 'wrongAnswerLockSeconds'],
-    zero_sum_grid: ['boardColumns', 'boardRows', 'playSeconds', 'wrongAnswerLockSeconds', 'numericInputMinimum', 'numericInputMaximum', 'targetSum', 'subgridColumns', 'subgridRows'],
+    minesweeper: ['playSeconds', 'startSafeRadiusCells', 'penaltySecondsPerDistinctMine', 'wrongAnswerLockSeconds'],
+    zero_sum_grid: (rectangles || sumGrid) ? ['playSeconds', 'wrongAnswerLockSeconds', 'numericInputMinimum', 'numericInputMaximum'] : ['boardColumns', 'boardRows', 'playSeconds', 'wrongAnswerLockSeconds', 'numericInputMinimum', 'numericInputMaximum', 'targetSum', 'subgridColumns', 'subgridRows'],
     cube_count: ['playSeconds', 'wrongAnswerLockSeconds', 'numericInputMinimum', 'numericInputMaximum', 'cameraElevationDegrees'],
     solid_puzzle: ['playSeconds', 'optionCount', 'wrongAnswerLockSeconds'],
     memory_poker: ['deckSize', 'jokers', 'memoryCards', 'memoryGridColumns', 'memoryGridRows', 'memorySeconds', 'selectionSeconds', 'revealCountdownSeconds', 'communityCards', 'selectedCardsRequired'],
@@ -286,7 +298,7 @@ function validateGameStructure(gameId, config) {
   }[gameId];
   const booleans = {
     minesweeper: ['sameBoardForAllPlayers', 'zeroFloodReveal', 'flagBlocksReveal', 'chordRevealEnabled'],
-    zero_sum_grid: ['clearInputOnWrongAnswer', 'overlappingSubgridsCount'],
+    zero_sum_grid: (rectangles || sumGrid) ? ['clearInputOnWrongAnswer'] : ['clearInputOnWrongAnswer', 'overlappingSubgridsCount'],
     cube_count: ['clearInputOnWrongAnswer', 'solidColumnsOnly', 'playerControlledCamera', 'fixedViewsVisibleFromStart'],
     solid_puzzle: ['confirmationRequired', 'removeWrongOptions', 'clearSelectionOnWrongAnswer', 'allOptionsSameCubeCount', 'allowRigidRotation', 'allowReflection', 'validateInsertionMotionPath'],
     memory_poker: ['communityCardsVisibleDuringMemory', 'uniqueCardsAcrossMemoryAndCommunity', 'sameCardMayBeSelectedByDifferentPlayers', 'samePositionTwiceForOnePlayer', 'confirmationLocksSelection', 'autoSubmitCompleteSelectionAtDeadline', 'replaceSelectionOnThirdCardTap', 'selectedCardsRemainHiddenUntilResults', 'suitsBreakTies', 'selectionSpeedBreaksTies', 'aceLowStraightAllowed', 'wrapAroundStraightAllowed'],
@@ -296,8 +308,8 @@ function validateGameStructure(gameId, config) {
   }[gameId];
   const commonRequired = ['rounds', ...(['memory_poker', 'memory_sequence'].includes(gameId) ? [] : ['playSeconds'])];
   const gameRequired = {
-    minesweeper: ['boardColumns', 'boardRows', 'minesByRound', 'mandatoryStartCellOneBased', 'startSafeRadiusCells', 'penaltySecondsPerDistinctMine', 'boardRect', 'toolbarRect'],
-    zero_sum_grid: ['boardColumns', 'boardRows', 'numericInputMinimum', 'numericInputMaximum', 'subgridColumns', 'subgridRows', 'difficultyBands'],
+    minesweeper: ['minesByRound', 'startSafeRadiusCells', 'penaltySecondsPerDistinctMine', 'boardRect', 'toolbarRect'],
+    zero_sum_grid: (rectangles || sumGrid) ? ['questionMode'] : ['boardColumns', 'boardRows', 'numericInputMinimum', 'numericInputMaximum', 'subgridColumns', 'subgridRows', 'difficultyBands'],
     cube_count: ['numericInputMinimum', 'numericInputMaximum', 'cameraAzimuthDegrees', 'difficultyBands'],
     solid_puzzle: ['optionCount', 'choiceGridRect', 'confirmRect', 'difficultyBands'],
     memory_poker: ['deckSize', 'jokers', 'memoryCards', 'memoryGridColumns', 'memoryGridRows', 'memorySeconds', 'selectionSeconds', 'revealCountdownSeconds', 'communityCards', 'selectedCardsRequired', 'cardGridRect', 'selectionInfoRect', 'confirmRect'],
@@ -329,7 +341,9 @@ function validateGameStructure(gameId, config) {
   if (['zero_sum_grid', 'cube_count'].includes(gameId)) {
     assertInteger(config.numericInputMinimum, `${gameId}.numericInputMinimum`, 0, 9999);
     assertInteger(config.numericInputMaximum, `${gameId}.numericInputMaximum`, config.numericInputMinimum, 9999);
-    if (gameId === 'zero_sum_grid' && (config.numericInputMinimum !== 0 || config.numericInputMaximum > 63)) {
+    if ((rectangles || sumGrid) && (config.numericInputMinimum !== 0 || config.numericInputMaximum !== 99))
+      throw new Error(config.displayName + '數字輸入範圍固定為 0–99');
+    if (gameId === 'zero_sum_grid' && !rectangles && !sumGrid && (config.numericInputMinimum !== 0 || config.numericInputMaximum > 63)) {
       throw new Error('數字方格數字輸入範圍必須包含 0 且不可超過 63');
     }
     if (gameId === 'cube_count' && (config.numericInputMinimum < 1 || config.numericInputMaximum > 150)) {
@@ -340,7 +354,18 @@ function validateGameStructure(gameId, config) {
     throw new Error('solid_puzzle.questionMode 不支援此題目模式');
   }
   if (gameId === 'solid_puzzle') validateModelControls(config, gameId);
-  if (gameId === 'minesweeper') {
+  if (gameId === 'minesweeper' && config.roundBoards) {
+    if (!Array.isArray(config.roundBoards) || config.roundBoards.length !== 2 || config.rounds !== 2)
+      throw new Error('踩地雷必須設定兩輪棋盤');
+    if (config.minesByRound.some(n => n > 8)) throw new Error('踩地雷每輪最多 8 顆地雷');
+    if (config.sameBoardForAllPlayers || config.startSafeRadiusCells !== 1)
+      throw new Error('踩地雷必須依個人首次揭露保留安全區');
+    config.roundBoards.forEach((board, i) => {
+      if (board?.size !== [6, 10][i]) throw new Error('踩地雷兩輪棋盤必須依序為 6×6、10×10');
+      assertInteger(board.minOpening, 'minesweeper.minOpening', 1, board.size ** 2 - 9);
+      assertInteger(board.maxOpening, 'minesweeper.maxOpening', board.minOpening, board.size ** 2 - 9);
+    });
+  } else if (gameId === 'minesweeper') {
     assertInteger(config.boardColumns, `${gameId}.boardColumns`, 1, 100);
     assertInteger(config.boardRows, `${gameId}.boardRows`, 1, 100);
     if (![[8, 6], [10, 8]].some(([cols, rows]) => config.boardColumns === cols && config.boardRows === rows)) {
@@ -362,7 +387,14 @@ function validateGameStructure(gameId, config) {
       throw new Error('踩地雷的地雷數必須保留安全起點周圍空格');
     }
   }
+  if (gameId === 'minesweeper' && config.pointsPerCorrectFlag !== undefined)
+    assertInteger(config.pointsPerCorrectFlag, 'minesweeper.pointsPerCorrectFlag', 1, 1);
   if (gameId === 'memory_sequence') {
+    if (config.minimumLaterMemorySeconds !== undefined) {
+      assertInteger(config.minimumLaterMemorySeconds, 'memory_sequence.minimumLaterMemorySeconds', 5, 5);
+      if (config.memorySecondsByRound.slice(4).some(s=>s<config.minimumLaterMemorySeconds))
+        throw new Error('數字速記第 5–10 輪至少需要 5 秒記憶時間');
+    }
     assertInteger(config.boardColumns, `${gameId}.boardColumns`, 1, 100);
     assertInteger(config.boardRows, `${gameId}.boardRows`, 1, 100);
     if (config.boardColumns !== 10 || config.boardRows !== 8) throw new Error('數字速記操作盤必須是 10 欄×8 排');
@@ -371,6 +403,10 @@ function validateGameStructure(gameId, config) {
     }
     if (config.memorySecondsByRound.some((seconds) => seconds > 600)) {
       throw new Error('數字速記記憶時間不可超過 600 秒');
+    }
+    if (config.sequenceMode === 'progressive' && (config.rounds !== 10 || config.answerSeconds !== 6 ||
+        config.numberCountByRound.some((n,i,a) => i>0 && n<=a[i-1]))) {
+      throw new Error('數字速記固定十輪，每輪數量遞增，蓋牌後作答六秒');
     }
     if (!Array.isArray(config.heartDisplayRowsOneBased) || config.heartDisplayRowsOneBased.length !== 2 ||
         config.heartDisplayRowsOneBased[0] !== 9 || config.heartDisplayRowsOneBased[1] !== 10) {
@@ -558,6 +594,10 @@ export function validateGameRules(rules) {
       if (Object.hasOwn(config, field)) assertInteger(config[field], `${gameId}.${field}`, min, max);
     }
     if (Object.hasOwn(config, 'difficultyBands') && !(gameId === 'map_view' && config.questionMode === 'object_views')) assertBands(gameId, config);
+    if (gameId === 'slitherlink' && config.questionBank !== undefined) {
+      if (config.questionBank !== 'v1') throw new Error('未知數迴題庫版本');
+      validateSlitherlinkBankRules(config);
+    }
     if (Object.hasOwn(config, 'optionCount')) {
       const choiceCount = config.optionCount;
       if (choiceCount > 26) throw new Error(`${gameId} 選項數不可超過 26`);
@@ -576,13 +616,54 @@ export function getEditableRuleSettings(rules) {
   for (const [gameId, config] of Object.entries(rules.games)) {
     const settings = { enabled: config.enabled !== false };
     for (const field of EDITABLE_GAME_FIELDS) {
-      if (field === 'wrongAnswerLockSeconds') continue;
+      if (config.sequenceMode === 'progressive' && fixedSequenceFields.includes(field)) continue;
+      if (config.imageBank === 'progressive_v2' && ['rounds','difficultyBands'].includes(field)) continue;
+      if (config.questionBank === 'v1' && gameId === 'slitherlink' && ['rounds','difficultyBands'].includes(field)) continue;
+      if (field === 'wrongAnswerLockSeconds' || (['rectangle_detective','target_sum_rectangles'].includes(config.questionMode) && field === 'rounds')) continue;
       if (gameId === 'map_view' && ['object_views', 'maze_locate'].includes(config.questionMode) && ['difficultyBands', 'minimumDistinctVisibleClues'].includes(field)) continue;
       if (Object.hasOwn(config, field)) settings[field] = structuredClone(config[field]);
     }
     games[gameId] = settings;
   }
   return { rulesVersion: rules.rulesVersion, games };
+}
+
+// Preserve compatible staff preferences when upgrading the old mine and grid schedules.
+export function applySavedRuleSettings(rules, settings) {
+  const versions = ['1.0.27','1.0.28','1.0.29','1.0.30','1.0.31','1.0.32','1.0.33','1.0.34'];
+  const from = versions.indexOf(settings?.rulesVersion), to = versions.indexOf(rules.rulesVersion);
+  if (to >= 2 && from >= 0 && from < to && isRecord(settings.games)) {
+    const games = { ...settings.games };
+    if (settings.rulesVersion === '1.0.27' && isRecord(games.minesweeper)) {
+      const {enabled} = games.minesweeper;
+      games.minesweeper = enabled === undefined ? {} : {enabled};
+    }
+    if (['1.0.27','1.0.28'].includes(settings.rulesVersion) && isRecord(games.zero_sum_grid)) {
+      const old = games.zero_sum_grid;
+      games.zero_sum_grid = Object.fromEntries(['enabled','playSeconds'].filter(key => Object.hasOwn(old,key)).map(key => [key,old[key]]));
+    }
+    for (const id of ['cube_count','solid_puzzle']) {
+      if (rules.games[id].imageBank === 'progressive_v2' && isRecord(games[id])) {
+        const {rounds,difficultyBands,...retained}=games[id];
+        games[id]=retained;
+      }
+    }
+    if (rules.games.slitherlink.questionBank === 'v1' && isRecord(games.slitherlink)) {
+      const { rounds, difficultyBands, ...retained } = games.slitherlink;
+      games.slitherlink = retained;
+    }
+    if (rules.games.memory_sequence.sequenceMode === 'progressive' && isRecord(games.memory_sequence)) {
+      games.memory_sequence = { ...games.memory_sequence };
+      for (const field of fixedSequenceFields) delete games.memory_sequence[field];
+      // A shorter legacy schedule cannot time all ten new rounds.
+      if (games.memory_sequence.memorySecondsByRound?.length !== 10) delete games.memory_sequence.memorySecondsByRound;
+      else if (rules.games.memory_sequence.minimumLaterMemorySeconds)
+        games.memory_sequence.memorySecondsByRound = games.memory_sequence.memorySecondsByRound.map((s,i)=>
+          i>=4 && Number.isInteger(s) ? Math.max(rules.games.memory_sequence.minimumLaterMemorySeconds,s) : s);
+    }
+    settings = {rulesVersion:rules.rulesVersion, games};
+  }
+  return applyEditableRuleSettings(rules, settings);
 }
 
 export function applyEditableRuleSettings(rules, settings) {
@@ -603,7 +684,10 @@ export function applyEditableRuleSettings(rules, settings) {
         config.enabled = value;
         continue;
       }
-      if (!EDITABLE_GAME_FIELDS.has(field) || !Object.hasOwn(config, field) ||
+      if ((config.sequenceMode === 'progressive' && fixedSequenceFields.includes(field)) ||
+          (config.imageBank === 'progressive_v2' && ['rounds','difficultyBands'].includes(field)) ||
+          (gameId === 'slitherlink' && config.questionBank === 'v1' && ['rounds','difficultyBands'].includes(field)) ||
+          (['rectangle_detective','target_sum_rectangles'].includes(config.questionMode) && field === 'rounds') || !EDITABLE_GAME_FIELDS.has(field) || !Object.hasOwn(config, field) ||
           (gameId === 'map_view' && ['object_views', 'maze_locate'].includes(config.questionMode) && ['difficultyBands', 'minimumDistinctVisibleClues'].includes(field))) {
         throw new Error(`${gameId}.${field} 不允許從後台修改`);
       }

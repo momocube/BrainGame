@@ -1,15 +1,20 @@
+import {rankScores} from './standings.mjs';
 /** One settled total per player; round awards never decide the current leader. */
 export function cumulativeStandings(data) {
-  const totals = new Map((data.finalRankings ?? []).map(row => [row.zoneId, row.score]));
-  const ids = data.participantIds ?? [...totals.keys()];
-  const rows = ids.map(zoneId => ({
-    zoneId,
-    score: totals.get(zoneId) ?? data.playerViews?.[zoneId]?.score ?? (data.participants?.[zoneId]?.totalHalfPoints ?? 0) / 2
-  })).sort((a, b) => b.score - a.score);
-  const highest = rows[0]?.score;
-  const tied = rows.filter(row => row.score === highest).length > 1;
-  return rows.map(row => ({ ...row, leading: row.score === highest,
-    label: row.score === highest ? (tied ? '並列領先' : '目前領先') : '累積總分' }));
+  const rows = stageStandings(data);
+  const tied=rows.filter(row=>row.rank===1).length>1;
+  return rows.map(({zoneId,score,rank})=>({zoneId,score,rank,leading:rank===1,
+    label:rank===1 ? (tied?'並列領先':'目前領先') : '累積總分'}));
+}
+
+// The same settled score/rank pair feeds the orbit, fixed seats and final walls.
+export function stageStandings(data) {
+  const totals=new Map((data.finalRankings??[]).map(row=>[row.zoneId,row]));
+  return rankScores((data.participantIds??[...totals.keys()]).map(zoneId=>{
+    const row=totals.get(zoneId), player=data.participants?.[zoneId];
+    return {zoneId,score:row?.score??data.playerViews?.[zoneId]?.score??(player?.totalHalfPoints??0)/2,
+      roundsPlayed:row?.roundsPlayed??player?.roundsPlayed??0};
+  }));
 }
 
 /** Physical left = 0°, top = 90°, bottom = 270°, right = 180° in the CAD scene. */

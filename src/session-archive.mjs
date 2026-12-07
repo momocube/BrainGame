@@ -1,3 +1,4 @@
+import {settledStandings} from '../public/standings.mjs';
 import fs from 'node:fs';
 import path from 'node:path';
 
@@ -7,26 +8,6 @@ function atomicWrite(file, contents) {
   const temp = `${file}.${process.pid}.tmp`;
   fs.writeFileSync(temp, contents, 'utf8');
   fs.renameSync(temp, file);
-}
-
-function rankingsFor(state) {
-  const ids = Array.isArray(state.participantIds) ? state.participantIds : [];
-  const ordered = ids.map((zoneId, order) => ({
-    zoneId,
-    order,
-    totalHalfPoints: Number(state.participants?.[zoneId]?.totalHalfPoints ?? 0),
-    roundsPlayed: Number(state.participants?.[zoneId]?.roundsPlayed ?? 0)
-  })).sort((a, b) => b.totalHalfPoints - a.totalHalfPoints || a.order - b.order);
-  let rank = 1;
-  return ordered.map((player, index) => {
-    if (index && player.totalHalfPoints !== ordered[index - 1].totalHalfPoints) rank = index + 1;
-    return {
-      zoneId: player.zoneId,
-      rank,
-      score: player.totalHalfPoints / 2,
-      roundsPlayed: player.roundsPlayed
-    };
-  });
 }
 
 function archiveFromState(state, zoneNames, rulesSnapshot, previous) {
@@ -71,7 +52,7 @@ function archiveFromState(state, zoneNames, rulesSnapshot, previous) {
     elapsedMs: Number(state.sessionElapsedMs ?? 0),
     sessionExpired: Boolean(state.sessionExpired),
     participants,
-    finalRankings: rankingsFor(state),
+    finalRankings: settledStandings(state),
     roundSnapshots: [...questionSnapshots.values()],
     results: structuredClone(Array.isArray(state.results) ? state.results : [])
   };

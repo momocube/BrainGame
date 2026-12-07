@@ -12,7 +12,7 @@ import { createIdleInput } from './idle-input.mjs';
 import { createOperationalLog } from './operational-log.mjs';
 import { createSessionArchiveStore } from './session-archive.mjs';
 import { readTouchInteractionEnabled } from './touch-service-status.mjs';
-import { applyEditableRuleSettings, getEditableRuleSettings, validateGameRules } from './game-rules.mjs';
+import { applyEditableRuleSettings, applySavedRuleSettings, getEditableRuleSettings, validateGameRules } from './game-rules.mjs';
 import { validatePlayerZoneConfig } from './player-zone-geometry.mjs';
 import { AUDIO_DEFAULTS, audioSettings as validateAudioSettings } from '../public/audio-policy.mjs';
 import { createAudioLease } from './audio-output.mjs';
@@ -53,7 +53,7 @@ let rules = defaultRules;
 try {
   if (fs.existsSync(rulesOverrideFile)) {
     const savedSettings = JSON.parse(fs.readFileSync(rulesOverrideFile, 'utf8'));
-    rules = applyEditableRuleSettings(defaultRules, savedSettings);
+    rules = applySavedRuleSettings(defaultRules, savedSettings);
   }
 } catch (error) {
   operationalLog.write({ level: 'error', type: 'game-rules', action: 'override-rejected', details: { message: error.message } });
