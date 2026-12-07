@@ -35,7 +35,7 @@ const tutorials = {
       "題目呈現現有物件；從六個 3D 零件中找出能補滿外框的形狀，可旋轉、不能鏡像或拆開。",
       `點選 A–F 再按零件選區右上方的確定；確認前可改選。答錯清除選取、鎖答 ${number(config, "wrongAnswerLockSeconds", 5)} 秒，選項保留。`
     ],
-    schedule: `每輪 ${number(config, "playSeconds", 30)} 秒・共 ${number(config, "rounds", 20)} 輪`
+    schedule: `每輪 ${number(config, "playSeconds", 30)} 秒・共 ${number(config, "rounds", 10)} 輪`
   }),
   memory_poker: (config) => ({
     goal: `記住 ${number(config, "memoryCards", 16)} 張牌的位置，選 ${number(config, "selectedCardsRequired", 2)} 張與 ${number(config, "communityCards", 3)} 張公共牌合併，以德州撲克五張牌型比較。`,

@@ -244,7 +244,7 @@ test('difficulty boundaries generate valid questions for every round band', () =
     minesweeper: [1, 2, 3, 4, 5],
     zero_sum_grid: Array.from({ length: 10 }, (_, index) => index + 1),
     cube_count: [1, 4, 8],
-    solid_puzzle: [1, 7, 15],
+    solid_puzzle: Array.from({length:10},(_,i)=>i+1),
     memory_poker: [1, 3, 5],
     map_view: [1, 7, 15],
     memory_sequence: Array.from({ length: 10 }, (_, index) => index + 1)
@@ -331,10 +331,10 @@ test('question preflight verifies every configured round without returning answe
   const failures = report.games.flatMap((game) => game.failures.map((failure) => ({ gameId: game.gameId, ...failure })));
   assert.equal(report.passed, true, JSON.stringify(failures));
   assert.equal(report.gameCount, 8);
-  assert.equal(report.totalRounds, 83);
-  assert.equal(report.checkedRounds, 83);
+  assert.equal(report.totalRounds, 73);
+  assert.equal(report.checkedRounds, 73);
   assert.equal(report.failedRounds, 0);
-  assert.deepEqual(report.games.map((game) => game.checkedRounds), [5, 10, 10, 20, 5, 20, 10, 3]);
+  assert.deepEqual(report.games.map((game) => game.checkedRounds), [5, 10, 10, 10, 5, 20, 10, 3]);
 
   const privateKeys = new Set(['question', 'answer', 'seed', 'correctId', 'solution']);
   const foundPrivateKeys = [];
@@ -1045,7 +1045,10 @@ test('pausing during the resume countdown preserves the original resume target',
 });
 
 test('an accelerated 45-minute session survives a long pause and finishes its active round before final results', () => {
-  const engine = new GameEngine({ rules, zones, onSave() {} });
+  const sessionRules = structuredClone(rules);
+  // Offset the fixture so 45:00 lands inside play rather than between rounds.
+  sessionRules.games.solid_puzzle.playSeconds = 31;
+  const engine = new GameEngine({ rules: sessionRules, zones, onSave() {} });
   startReadySession(engine);
   engine.join('P1');
 
@@ -2303,9 +2306,21 @@ test('slitherlink cannot undo after completion or deadline', () => {
 });
 
 
+// These projection modes predate the ten-stage, rotatable image bank.
+function legacyPuzzleRules() {
+  const gameRules = structuredClone(rules);
+  Object.assign(gameRules.games.solid_puzzle, {rounds:20, difficultyBands:[
+    {firstRound:1,lastRound:6,targetDimensions:[3,3,2],missingCubesMin:4,missingCubesMax:4},
+    {firstRound:7,lastRound:14,targetDimensions:[3,3,3],missingCubesMin:4,missingCubesMax:5},
+    {firstRound:15,lastRound:20,targetDimensions:[4,3,3],missingCubesMin:5,missingCubesMax:6}
+  ]});
+  delete gameRules.games.solid_puzzle.imageBank;
+  return gameRules;
+}
+
 test('legacy solid puzzles avoid distractors with identical orthographic views', async () => {
   const {orthographicSignature} = await import('../public/solid-views.mjs');
-  const gameRules = structuredClone(rules);
+  const gameRules = legacyPuzzleRules();
   delete gameRules.games.solid_puzzle.questionMode;
   for (const round of [1,7,14,20]) for (const seed of [1,2,3,4,5]) {
     const engine = createEngine('solid_puzzle', {round,seed,gameRules});
@@ -2360,7 +2375,7 @@ function solidTestMatchingIds(q, remainingSolidCells) {
 
 test('remaining-solid questions expose every missing voxel and have one solution over all rotations/translations', async () => {
   const {remainingSolidCells} = await import('../public/solid-views.mjs');
-  const gameRules = structuredClone(rules);
+  const gameRules = legacyPuzzleRules();
   gameRules.games.solid_puzzle.questionMode = 'remaining_solid_views';
   const volumes = new Set();
   for (const round of [1,7,15,20]) for (let seed=1; seed<=12; seed++) {

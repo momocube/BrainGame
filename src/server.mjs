@@ -53,6 +53,14 @@ let rules = defaultRules;
 try {
   if (fs.existsSync(rulesOverrideFile)) {
     const savedSettings = JSON.parse(fs.readFileSync(rulesOverrideFile, 'utf8'));
+    if (savedSettings.rulesVersion === '1.0.27' && defaultRules.rulesVersion === '1.0.28') {
+      savedSettings.rulesVersion = defaultRules.rulesVersion;
+      const puzzle = savedSettings.games?.solid_puzzle;
+      if (puzzle) {
+        delete puzzle.rounds;
+        delete puzzle.difficultyBands;
+      }
+    }
     rules = applyEditableRuleSettings(defaultRules, savedSettings);
   }
 } catch (error) {

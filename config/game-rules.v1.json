@@ -1,7 +1,7 @@
 {
-  "rulesVersion": "1.0.27",
+  "rulesVersion": "1.0.28",
   "status": "prototype_in_progress",
-  "updatedAt": "2026-12-04",
+  "updatedAt": "2026-12-07",
   "common": {
     "sessionDurationSeconds": 2700,
     "countdownSeconds": 3,
@@ -322,10 +322,10 @@
       ]
     },
     "solid_puzzle": {
-      "imageBank": "v1",
+      "imageBank": "progressive_v2",
       "questionMode": "rotatable_notch",
       "displayName": "立體拼圖",
-      "rounds": 20,
+      "rounds": 10,
       "playSeconds": 30,
       "optionCount": 6,
       "choiceGridRect": {
@@ -401,36 +401,113 @@
       "difficultyBands": [
         {
           "firstRound": 1,
-          "lastRound": 6,
+          "lastRound": 1,
           "targetDimensions": [
             3,
-            3,
+            2,
             2
           ],
           "missingCubesMin": 4,
           "missingCubesMax": 4
         },
         {
-          "firstRound": 7,
-          "lastRound": 14,
+          "firstRound": 2,
+          "lastRound": 2,
+          "targetDimensions": [
+            4,
+            2,
+            2
+          ],
+          "missingCubesMin": 5,
+          "missingCubesMax": 5
+        },
+        {
+          "firstRound": 3,
+          "lastRound": 3,
+          "targetDimensions": [
+            3,
+            3,
+            2
+          ],
+          "missingCubesMin": 6,
+          "missingCubesMax": 6
+        },
+        {
+          "firstRound": 4,
+          "lastRound": 4,
+          "targetDimensions": [
+            4,
+            2,
+            3
+          ],
+          "missingCubesMin": 7,
+          "missingCubesMax": 7
+        },
+        {
+          "firstRound": 5,
+          "lastRound": 5,
           "targetDimensions": [
             3,
             3,
             3
           ],
-          "missingCubesMin": 4,
-          "missingCubesMax": 5
+          "missingCubesMin": 8,
+          "missingCubesMax": 8
         },
         {
-          "firstRound": 15,
-          "lastRound": 20,
+          "firstRound": 6,
+          "lastRound": 6,
           "targetDimensions": [
             4,
             3,
             3
           ],
-          "missingCubesMin": 5,
-          "missingCubesMax": 6
+          "missingCubesMin": 9,
+          "missingCubesMax": 9
+        },
+        {
+          "firstRound": 7,
+          "lastRound": 7,
+          "targetDimensions": [
+            4,
+            4,
+            3
+          ],
+          "missingCubesMin": 10,
+          "missingCubesMax": 10
+        },
+        {
+          "firstRound": 8,
+          "lastRound": 8,
+          "targetDimensions": [
+            4,
+            4,
+            4
+          ],
+          "missingCubesMin": 11,
+          "missingCubesMax": 11
+        },
+        {
+          "firstRound": 9,
+          "lastRound": 9,
+          "targetDimensions": [
+            4,
+            4,
+            4
+          ],
+          "missingCubesMin": 12,
+          "missingCubesMax": 12
+        },
+        {
+          "firstRound": 10,
+          "lastRound": 10,
+          "targetDimensions": [
+            4,
+            4,
+            4
+          ],
+          "missingCubesMin": 13,
+          "missingCubesMax": 13
         }
       ],
       "answerRevealSeconds": 5

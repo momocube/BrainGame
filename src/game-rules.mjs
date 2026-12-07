@@ -571,6 +571,7 @@ export function getEditableRuleSettings(rules) {
     const settings = { enabled: config.enabled !== false };
     for (const field of EDITABLE_GAME_FIELDS) {
       if (field === 'wrongAnswerLockSeconds') continue;
+      if (config.imageBank === 'progressive_v2' && ['rounds', 'difficultyBands'].includes(field)) continue;
       if (gameId === 'map_view' && ['object_views', 'maze_locate'].includes(config.questionMode) && ['difficultyBands', 'minimumDistinctVisibleClues'].includes(field)) continue;
       if (Object.hasOwn(config, field)) settings[field] = structuredClone(config[field]);
     }
@@ -598,6 +599,7 @@ export function applyEditableRuleSettings(rules, settings) {
         continue;
       }
       if (!EDITABLE_GAME_FIELDS.has(field) || !Object.hasOwn(config, field) ||
+          (config.imageBank === 'progressive_v2' && ['rounds', 'difficultyBands'].includes(field)) ||
           (gameId === 'map_view' && ['object_views', 'maze_locate'].includes(config.questionMode) && ['difficultyBands', 'minimumDistinctVisibleClues'].includes(field))) {
         throw new Error(`${gameId}.${field} 不允許從後台修改`);
       }

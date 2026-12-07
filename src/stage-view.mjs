@@ -113,7 +113,7 @@ export function createStageSnapshot(engine, rules, zones) {
   const questionVisible = engine.state.phase === 'playing' || resultPhase;
   if (!questionVisible) {
     publicQuestion = null;
-  } else if (question.imageSet === 'v1' && (gameId==='cube_count' || (gameId==='solid_puzzle' && question.reviewId))) {
+  } else if (question.imageSet === 'v1' && (gameId==='cube_count' || (gameId==='solid_puzzle' && question.progressionVersion===2))) {
     publicQuestion = {bankId:question.bankId, imageSet:'v1', difficulty:question.difficulty,
       ...(gameId==='solid_puzzle' && {kind:question.kind,choices:question.choices.map(({id})=>({id,bankId:question.bankId}))})};
   } else if (gameId === 'minesweeper') {

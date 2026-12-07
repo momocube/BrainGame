@@ -12,16 +12,16 @@ const start=(game,seed=704)=>{const e=new GameEngine({rules,zones,seedFactory:()
 test('ten complete sets pass model, solid-layer, unique-choice and maze audits, even with repeated starting seeds',()=>{
   for(let i=1;i<=10;i++){
     const r=preflightGameQuestions(rules,{gameIds:['solid_puzzle','cube_count','map_view'],seedFactory:()=>704*i});
-    assert.equal(r.checkedRounds,50,JSON.stringify(r.games));
+    assert.equal(r.checkedRounds,40,JSON.stringify(r.games));
   }
   assert.equal(solidLayers([2,2,2,2,1,2,2,2,2],3,3),false);
   assert.equal(solidLayers([1,0,1],3,1),false);
 });
-test('all twenty actual puzzle models are distinct and no adjacent correct piece repeats',()=>{
+test('all ten actual puzzle models are distinct and no adjacent correct piece repeats',()=>{
   const e=start('solid_puzzle'), seen=new Set();let last;
-  for(let i=0;i<20;i++){
+  for(let i=0;i<10;i++){
     const r=e.state.currentRound;assert.ok(!seen.has(r.modelKey));assert.notEqual(r.pieceKey,last);last=r.pieceKey;seen.add(r.modelKey);
-    e.finishRound('time');e.tick(5000);if(i<19)e.tick(3000);
+    e.finishRound('time');e.tick(5000);if(i<9)e.tick(3000);
   }
 });
 test('rendered maze walls identify just one position and heading in both sizes',()=>{

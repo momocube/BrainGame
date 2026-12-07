@@ -239,7 +239,7 @@ function renderTutorialSolid(gameId, step, config = {}) {
   } else {
     const missing = [[0,0,1],[0,1,1],[0,0,2],[0,1,2]];
     const views = el('div', 'tutorial-orthographic');
-    if(config.imageBank==='v1') views.append(step===0?spatialImage('P001',45,35):spatialImage('P001',45,35,'piece-A','piece-svg'));
+    if(config.imageBank==='progressive_v2') views.append(step===0?spatialImage('P001',45,35):spatialImage('P001',45,35,'piece-A','piece-svg'));
     else if (step === 0) views.append(createIsometricSvg(remainingSolidCells([2,2,3], missing), { bounds:[2,2,3], viewWidth:640, viewHeight:310, margin:30, outlineBounds:true, label:'現有物件與完整外框的 3D 示範' }));
     else views.append(renderShapeCells(missing));
     box.append(views);

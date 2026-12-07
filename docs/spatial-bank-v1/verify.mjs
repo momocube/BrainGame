@@ -16,16 +16,33 @@ function inBox(p,d){return p.length===3&&p.every((v,i)=>Number.isInteger(v)&&v>=
 for(const game of ['solid_puzzle','cube_count']){
  const bank=read(game+'.json'),seen=new Set();assert.equal(bank.questions.length,100);assert.deepEqual(bank.camera,{projection:'orthographic',azimuthDegrees:45,elevationDegrees:game==='solid_puzzle'?30:35,orbitStepDegrees:90});
  bank.questions.forEach((q,i)=>{
-   const l=game==='solid_puzzle'?(i%20<6?0:i%20<14?1:2):i<30?0:i<70?1:2,lv=['easy','medium','hard'][l],pz=game==='solid_puzzle';assert.equal(q.difficulty,lv);assert.equal(q.id,(pz?'P':'C')+String(i+1).padStart(3,'0'));let cells;
-   if(pz){const d=[[3,3,2],[3,3,3],[4,3,3]][l];assert.deepEqual(q.target,d);assert.equal(q.missing.length,q.volume);
-     assert.ok([[4],[4,5],[5,6]][l].includes(q.volume));assert.ok(q.missing.every(p=>inBox(p,d)));checkConnected(q.missing);
+   const l=game==='solid_puzzle'?(i%10<3?0:i%10<7?1:2):i<30?0:i<70?1:2,lv=['easy','medium','hard'][l],pz=game==='solid_puzzle';assert.equal(q.difficulty,lv);assert.equal(q.id,(pz?'P':'C')+String(i+1).padStart(3,'0'));let cells;
+   if(pz){const round=i%10+1, band=read('../../config/game-rules.v1.json').games.solid_puzzle.difficultyBands[round-1];
+     const d=band.targetDimensions, layers=[2,2,2,3,3,3,3,3,4,4][round-1];
+     assert.equal(q.set,Math.floor(i/10)+1); assert.equal(q.round,round);
+     assert.deepEqual(q.target,d); if(round>=8)assert.deepEqual(d,[4,4,4]);
+     assert.equal(q.missing.length,q.volume); assert.equal(q.volume,round+3);
+     assert.equal(q.volume,band.missingCubesMin); assert.equal(q.volume,band.missingCubesMax);
+     assert.equal(q.layers,layers); assert.equal(new Set(q.missing.map(p=>p[2])).size,layers);
+     assert.ok(q.missing.every(p=>inBox(p,d)));checkConnected(q.missing);
      const hole=new Set(q.missing.map(String));cells=box(d).filter(p=>!hole.has(String(p)));checkConnected(cells);
      assert.ok(q.missing.every(p=>directions.some(v=>{let t=p;while(inBox(t,d)){if(!hole.has(String(t)))return false;t=t.map((n,k)=>n+v[k]);}return true;})));
      const fits=[],choiceKinds=new Set(),h=normalize(q.missing);
      assert.deepEqual(q.choices.map(v=>v.id),[...'ABCDEF']);
-     for(const c of q.choices){assert.equal(c.cells.length,q.volume);assert.ok(c.cells.every(p=>inBox(p,d)));checkConnected(c.cells);
+     for(const c of q.choices){assert.equal(new Set(c.cells.map(p=>p[2])).size,q.layers);assert.equal(c.cells.length,q.volume);assert.ok(c.cells.every(p=>inBox(p,d)));checkConnected(c.cells);
        const os=orientations(c.cells);choiceKinds.add([...os].sort()[0]);if(os.has(h))fits.push(c.id);}
      assert.equal(choiceKinds.size,6);assert.deepEqual(fits,[q.correctId]);
+     const holeCells=new Set(h.split(';'));
+     const layerProfile=cells=>cells.reduce((counts,cell)=>{
+       const z=Number(cell.split(',')[2]); counts[z]=(counts[z]??0)+1; return counts;
+     },[]).join(',');
+     const profile=layerProfile([...holeCells]);
+     const lookalikes=q.choices.filter(c=>c.id!==q.correctId && [...orientations(c.cells)].some(view=>{
+       const cells=view.split(';');
+       return cells.filter(cell=>holeCells.has(cell)).length===q.volume-1 &&
+         (round!==10 || layerProfile(cells)===profile);
+     }));
+     assert.ok(lookalikes.length >= [0,0,1,1,2,2,3,3,4,5][round-1],q.id+' distractor similarity');
    }else{
      const n=l+3;assert.equal(q.rows,n);assert.equal(q.cols,n);assert.equal(q.heights.length,n*n);assert.equal(q.maxHeight,[3,4,6][l]);assert.ok(q.heights.every(v=>Number.isInteger(v)&&v>0&&v<=q.maxHeight));
      cells=box([n,n,q.maxHeight]).filter(([x,y,z])=>z<q.heights[y*n+x]);assert.equal(cells.length,q.total);assert.ok(q.total<=150);

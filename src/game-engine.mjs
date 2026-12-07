@@ -716,7 +716,10 @@ function generateQuestion(gameId, round, rules, randomInt, context = {}) {
     case 'minesweeper': return makeMineBoard(round, config, randomInt);
     case 'zero_sum_grid': return makeZeroGrid(round, config, randomInt);
     case 'cube_count': case 'solid_puzzle':
-      if(config.imageBank==='v1') return pickSpatialImageQuestion(gameId,difficultyBand(config,round),randomInt);
+      if (gameId === 'solid_puzzle' && config.imageBank === 'progressive_v2' && config.questionMode === 'rotatable_notch') {
+        return pickSpatialImageQuestion(gameId, difficultyBand(config,round), randomInt, {round, ...context});
+      }
+      if (gameId === 'cube_count' && config.imageBank === 'v1') return pickSpatialImageQuestion(gameId,difficultyBand(config,round),randomInt);
       return gameId==='cube_count'?makeCubeModel(round,config,randomInt):makeSolidPuzzle(round,config,randomInt);
     case 'memory_poker': return makePoker(round, config, randomInt);
     case 'map_view': return makeMapQuestion(round, config, randomInt, context);
@@ -739,8 +742,8 @@ function freshQuestion(gameId, round, rules, firstSeed, recent = [], context = {
       const cells=question.heights.flatMap((h,k)=>Array.from({length:h},(_,z)=>[k%question.cols,Math.floor(k/question.cols),z]));
       modelKey=canonicalShape(cells);
     }
-    if(modelKey && recent.some(a=>a?.modelKey===modelKey)) continue;
-    if(pieceKey && i<64 && recent.slice(0,4).some(a=>a?.pieceKey===pieceKey)) continue;
+    if(!question.progressionVersion && modelKey && recent.some(a=>a?.modelKey===modelKey)) continue;
+    if(!question.progressionVersion && pieceKey && i<64 && recent.slice(0,4).some(a=>a?.pieceKey===pieceKey)) continue;
     return {seed,randomInt,question,modelKey,pieceKey};
   }
   throw new Error('無法抽到未出過的模型');
@@ -984,12 +987,14 @@ export function preflightGameQuestions(rules, {
       throw new Error(`題目檢查收到無效遊戲：${String(gameId)}`);
     }
     const failures = [], recent = [];
+    let puzzleSet;
     let checkedRounds = 0;
     for (let round = 1; round <= config.rounds; round++) {
       try {
         const seed = seedFactory();
         if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffff_ffff) throw new Error('題目種子不是 32 位元無號整數');
-        const {question,modelKey,pieceKey} = freshQuestion(gameId,round,rules,seed,recent);
+        const {question,modelKey,pieceKey} = freshQuestion(gameId,round,rules,seed,recent,{puzzleSet});
+        if (question.progressionVersion) puzzleSet=question.set;
         recent.unshift({modelKey,pieceKey});
         validateGeneratedQuestion(gameId, round, question, rules);
         checkedRounds++;
@@ -1016,9 +1021,9 @@ export function preflightGameQuestions(rules, {
   };
 }
 
-function questionIdFor(gameId, round, seed, rules) {
+function questionIdFor(gameId, round, seed, rules, puzzleSet) {
   const identity = JSON.stringify({
-    gameId, round, seed,
+    gameId, round, seed, ...(puzzleSet && {puzzleSet}),
     generatorVersion: QUESTION_GENERATOR_VERSION,
     rngAlgorithm: RNG_ALGORITHM,
     rulesVersion: rules.rulesVersion ?? null,
@@ -1397,6 +1402,7 @@ export class GameEngine {
     if (!this.gameOrder.includes(gameId)) throw new Error('未知遊戲');
     if (!this.state.participantIds.length) throw new Error('請先讓玩家在大廳加入');
     this.state.selectedGame = gameId;
+    this.state.puzzleSet = null;
     this.state.gameRoundIndex = 0;
     this.state.participantIds.forEach((id) => {
       if (this.state.participants[id]) this.state.participants[id].ready = false;
@@ -1451,11 +1457,13 @@ export class GameEngine {
     if (!Number.isSafeInteger(firstSeed) || firstSeed < 0 || firstSeed > 0xffff_ffff) throw new Error('題目種子必須是 32 位元無號整數');
     const recent=this.state.results.filter(r=>r.gameId===gameId).slice(0,40);
     const {question,seed,randomInt,modelKey,pieceKey}=freshQuestion(gameId,round,this.rules,firstSeed,recent,
-      {usedMazeIds:this.mazeIdsUsedThisRun(gameId,round)});
+      {usedMazeIds:this.mazeIdsUsedThisRun(gameId,round), puzzleSet:this.state.puzzleSet,
+       recentSets:recent.map(r=>r.answer?.puzzleSet).filter(Boolean)});
+    if (question.progressionVersion) this.state.puzzleSet = question.set;
     const participantIds = [...this.state.participantIds];
     const sequenceVariantOrder = gameId === 'memory_sequence'
       ? shuffle(question.variantPositions.map((_, index) => index), randomInt) : null;
-    const questionId = questionIdFor(gameId, round, seed, this.rules);
+    const questionId = questionIdFor(gameId, round, seed, this.rules, question.progressionVersion && question.set);
     this.state.currentRound = {
       id: crypto.randomUUID(), questionId, seed, ...(modelKey && {modelKey}), ...(pieceKey && {pieceKey}), rngAlgorithm: RNG_ALGORITHM,
       generatorVersion: QUESTION_GENERATOR_VERSION, rulesVersion: this.rules.rulesVersion,
@@ -2420,7 +2428,7 @@ function answerForRound(round) {
   if (id === 'minesweeper') return { mineCount: q.mines.length, anchor: q.anchor };
   if (id === 'zero_sum_grid') return { count: q.answers.length, blocks: q.answers };
   if (id === 'cube_count') return { total: q.total, heights: q.heights, size: q.size, ...(q.bankId && {bankId:q.bankId}) };
-  if (id === 'solid_puzzle') return { correctId: q.correctId, missing: q.missing, ...(q.bankId && {bankId:q.bankId}) };
+  if (id === 'solid_puzzle') return { correctId: q.correctId, missing: q.missing, ...(q.progressionVersion && {puzzleSet:q.set}), ...(q.bankId && {bankId:q.bankId}) };
   if (id === 'memory_poker') return { community: q.community.map((c) => c.label) };
   if (id === 'map_view') return q.kind === 'maze_locate'
     ? { correctId: q.correctId, correct: q.correct, mazeId: q.mazeId }
