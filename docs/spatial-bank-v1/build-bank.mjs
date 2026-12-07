@@ -4,7 +4,8 @@ import {cubeColumnsAreReadable} from '../../src/cube-visibility.mjs';
 const dir=new URL('./',import.meta.url);
 const save=(f,v)=>fs.writeFileSync(new URL(f,dir),v);
 const N=(n)=>Array.from({length:n},(_,i)=>i);
-let seed=7041207;
+// RNG state at the start of the original cube-count bank.
+let seed=564316235;
 function rnd(n){seed=(Math.imul(seed,1664525)+1013904223)>>>0;return Math.floor(seed/4294967296*n);}
 const pick=a=>a[rnd(a.length)], sum=a=>a.reduce((x,y)=>x+y,0);
 const sub=(a,b)=>a.map((v,i)=>v-b[i]), add=(a,b)=>a.map((v,i)=>v+b[i]);
@@ -26,51 +27,8 @@ function connected(a){
   while(stack.length){const p=stack.pop();for(const d of dirs){const q=add(p,d);if(s.delete(String(q)))stack.push(q);}}
   return s.size===0;
 }
-const shapes={1:[[[0,0,0]]]}; 
-for(let n=2;n<=6;n++){
-  const bank=new Map();
-  for(const s of shapes[n-1]){const used=new Set(s.map(String));const tested=new Set();
-    for(const p of s)for(const d of dirs){const q=add(p,d);if(used.has(String(q))||tested.has(String(q)))continue;tested.add(String(q));
-      const a=norm([...s,q]),k=canon(a);if(!bank.has(k))bank.set(k,a);}}
-  shapes[n]=[...bank.values()];
-}
-const catalog=Object.fromEntries([4,5,6].map(n=>[n,shapes[n].map(a=>({k:canon(a),ori:forms(a)}))]));
-const bands=['easy','medium','hard'], qty=[30,40,30], D=[[3,3,2],[3,3,3],[4,3,3]];
-const camera={projection:'orthographic',azimuthDegrees:45,elevationDegrees:35,orbitStepDegrees:90};
-const cam=(az,el)=>{az*=Math.PI/180;el*=Math.PI/180;return [Math.cos(az)*Math.cos(el),Math.sin(az)*Math.cos(el),Math.sin(el)];};
-const eye=cam(45,35), orbit=[35,-55].flatMap(e=>[45,135,225,315].map(a=>cam(a,e)));
-function see(p,model,c){const o=p.map(x=>x+.5);return !model.some(b=>{const lo=[],hi=[];for(const k of axes){const t=(b[k]-o[k])/c[k],u=(b[k]+1-o[k])/c[k];lo.push(Math.min(t,u));hi.push(Math.max(t,u));}return Math.min(...hi)>Math.max(0,...lo)+1e-7;});}
-const holesSeen=new Set(),pieceUses=new Map(),puzzles=[];
-for(let level=0;level<3;level++)for(let i=0;i<qty[level];i++){
-  const target=D[level],full=box(target),volume=level===0?4:level===1?(i%4===0?4:5):(i%3===0?5:6);
-  const shapeType=level===0?['平面缺角','直立缺口','跨層轉折'][i%3]:level===1?['跨層轉折','直立缺口','平面缺角','跨層轉折'][i%4]:'跨層轉折';
-  const pool=catalog[volume].map(s=>({...s,usable:s.ori.filter(o=>dims(o).every((x,j)=>x<=target[j]))})).filter(s=>s.usable.length);
-  let best=null;
-  for(let attempt=0;attempt<2200;attempt++){
-    if(best && attempt===900)break;
-    const s=pick(pool),o=pick(s.usable),ds=dims(o),kind=ds[2]===1?'平面缺角':Math.min(...ds)===1?'直立缺口':'跨層轉折';if(kind!==shapeType&&(attempt<900||level===2))continue;
-    const delta=target.map((n,k)=>rnd(n-ds[k]+1)),missing=o.map(p=>add(p,delta)).sort(cmp),set=new Set(missing.map(String));
-    const remaining=full.filter(p=>!set.has(String(p)));if(!connected(remaining))continue;
-    if(!missing.every(p=>dirs.some(d=>{let q=p;while(q.every((n,k)=>n>=0&&n<target[k])){if(!set.has(String(q)))return false;q=add(q,d);}return true;})))continue;
-    const vis=missing.filter(p=>see(p,remaining,eye)).length;
-    if(vis<(level===0?(attempt<1850?volume-1:2):level===1?2:1)||!missing.every(p=>orbit.some(c=>see(p,remaining,c))))continue;
-    const mk=canon(remaining);if(holesSeen.has(mk))continue;
-    const score=(pieceUses.get(level+s.k)||0)*3+Math.abs(vis-(level===0?volume:level===1?volume-1:Math.ceil(volume/2)))+rnd(4)*.25;
-    if(!best||score<best.score)best={s,missing,mk,vis,score,kind};
-    if(score===0)break;
-  }
-  if(!best)throw Error('no puzzle '+level+'/'+i);
-  const {s,missing,mk}=best;holesSeen.add(mk);pieceUses.set(level+s.k,(pieceUses.get(level+s.k)||0)+1);
-  const orderedDims=o=>dims(o).sort((a,b)=>a-b),sd=orderedDims(norm(missing));
-  const mirrorKey=level===2?canon(missing.map(([x,y,z])=>[-x,y,z])):null;
-  const others=pool.filter(p=>p.k!==s.k).map(p=>({p,rank:(p.k===mirrorKey?-5:0)+sum(orderedDims(p.usable[0]).map((x,j)=>Math.abs(x-sd[j])))*(level===2?4:level)+rnd(100)/100})).sort((a,b)=>a.rank-b.rank).slice(0,5).map(t=>t.p);
-  const correctIndex=(puzzles.length*5+Math.floor(puzzles.length/6))%6;others.splice(correctIndex,0,s);
-  const id='P'+String(puzzles.length+1).padStart(3,'0'),choices=others.map((p,j)=>{
-    const scores=p.usable.map(o=>o.filter(cell=>see(cell,o.filter(v=>v!==cell),eye)).length),best=Math.max(...scores);
-    return {id:'ABCDEF'[j],cells:pick(p.usable.filter((o,i)=>scores[i]===best))};
-  });
-  puzzles.push({id,difficulty:bands[level],family:best.kind,kind:'rotatable_notch',target,volume,missing,choices,correctId:choices[correctIndex].id});
-}
+const bands=["easy","medium","hard"],qty=[30,40,30];
+const camera={projection:"orthographic",azimuthDegrees:45,elevationDegrees:35,orbitStepDegrees:90};
 function convex(indices,n){
   if(!indices.length)return false;
   for(const swap of [false,true]){const lines=new Map();
@@ -99,9 +57,9 @@ for(let level=0;level<3;level++)for(let i=0;i<qty[level];i++){
   }
   if(!q)throw Error('no count '+level+'/'+i);cubes.push(q);
 }
-for(const [gameId,questions] of [['solid_puzzle',puzzles],['cube_count',cubes]]){
+for(const [gameId,questions] of [['cube_count',cubes]]){
   const contents=JSON.stringify({bankVersion:1,gameId,camera,questions},null,0)
     .replace('"questions":[','"questions":[\n').replaceAll('},{"id":"P','},\n{"id":"P').replaceAll('},{"id":"C0','},\n{"id":"C0');
   save(gameId+'.json',contents+'\n');
 }
-console.log('Wrote',puzzles.length,cubes.length);
+console.log('Wrote',cubes.length,'cube-count questions.');

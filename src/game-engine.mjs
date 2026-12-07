@@ -569,7 +569,7 @@ function initialPlayerRound(gameId, question, rules, randomInt, sequenceVariantI
     wrongUntilMs: 0, doneAtMs: null, submissions: 0
   };
   if (gameId === 'solid_puzzle') return {
-    selection: null, camera: { azimuthDegrees: 45, elevationDegrees: question.imageSet ? 35 : 30 },
+    selection: null, camera: { azimuthDegrees: 45, elevationDegrees: question.imageSet && !question.reviewId ? 35 : 30 },
     choiceOrder: shuffle(question.choices.map(({ id }) => id), randomInt),
     wrongUntilMs: 0, doneAtMs: null, submissions: 0
   };

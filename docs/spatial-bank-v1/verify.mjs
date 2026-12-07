@@ -14,9 +14,9 @@ const box=d=>rng(d[0]).flatMap(x=>rng(d[1]).flatMap(y=>rng(d[2]).map(z=>[x,y,z])
 function checkConnected(a){const s=new Set(a.map(String)),st=[a[0]];assert.equal(s.size,a.length);s.delete(String(a[0]));while(st.length){const p=st.pop();for(const v of directions){const next=p.map((n,i)=>n+v[i]);if(s.delete(String(next)))st.push(next);}}assert.equal(s.size,0);}
 function inBox(p,d){return p.length===3&&p.every((v,i)=>Number.isInteger(v)&&v>=0&&v<d[i]);}
 for(const game of ['solid_puzzle','cube_count']){
- const bank=read(game+'.json'),seen=new Set();assert.equal(bank.questions.length,100);assert.deepEqual(bank.camera,{projection:'orthographic',azimuthDegrees:45,elevationDegrees:35,orbitStepDegrees:90});
+ const bank=read(game+'.json'),seen=new Set();assert.equal(bank.questions.length,100);assert.deepEqual(bank.camera,{projection:'orthographic',azimuthDegrees:45,elevationDegrees:game==='solid_puzzle'?30:35,orbitStepDegrees:90});
  bank.questions.forEach((q,i)=>{
-   const l=i<30?0:i<70?1:2,lv=['easy','medium','hard'][l],pz=game==='solid_puzzle';assert.equal(q.difficulty,lv);assert.equal(q.id,(pz?'P':'C')+String(i+1).padStart(3,'0'));let cells;
+   const l=game==='solid_puzzle'?(i%20<6?0:i%20<14?1:2):i<30?0:i<70?1:2,lv=['easy','medium','hard'][l],pz=game==='solid_puzzle';assert.equal(q.difficulty,lv);assert.equal(q.id,(pz?'P':'C')+String(i+1).padStart(3,'0'));let cells;
    if(pz){const d=[[3,3,2],[3,3,3],[4,3,3]][l];assert.deepEqual(q.target,d);assert.equal(q.missing.length,q.volume);
      assert.ok([[4],[4,5],[5,6]][l].includes(q.volume));assert.ok(q.missing.every(p=>inBox(p,d)));checkConnected(q.missing);
      const hole=new Set(q.missing.map(String));cells=box(d).filter(p=>!hole.has(String(p)));checkConnected(cells);
@@ -39,3 +39,14 @@ for(const game of ['solid_puzzle','cube_count']){
 const encoded=fs.readFileSync(new URL('題庫預覽.html',import.meta.url),'utf8').match(/<script type="application\/json" id="bank">([^<]+)<\/script>/);
 assert.deepEqual(JSON.parse(encoded[1]),['solid_puzzle','cube_count'].map(g=>read(g+'.json')));
 console.log('Offline viewer matches both source banks.');
+
+const review=fs.readFileSync(new URL('立體拼圖審題本.html',import.meta.url),'utf8');
+const {questions}=JSON.parse(review.match(/<script id="bank" type="application\/json">([^<]+)<\/script>/)[1]);
+const live=read('../../config/spatial-bank/solid_puzzle.v1.json');
+assert.deepEqual(live,read('solid_puzzle.json'));
+questions.forEach((q,i)=>{
+ const row=live.questions[i];
+ assert.equal(row.reviewId,q.id);
+ for(const field of ['set','round','kind','target','volume','missing','choices','correctId'])assert.deepEqual(row[field],q[field]);
+});
+console.log('All 100 live puzzles and solutions match the approved review.');

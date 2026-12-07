@@ -3,15 +3,15 @@
 const $=id=>document.getElementById(id), N=n=>Array.from({length:n},(_,i)=>i);
 const bank=JSON.parse($('bank').textContent),levels={easy:'簡單',medium:'中度',hard:'困難'};
 const state={game:0,level:'easy',index:0,az:45,el:35,reveal:false};
-function reset(){state.az=45;state.el=35;state.reveal=false;}
+function reset(){state.az=45;state.el=bank[state.game].camera.elevationDegrees;state.reveal=false;}
 function draw(){
  const list=bank[state.game].questions.filter(q=>q.difficulty===state.level),q=list[state.index],p=state.game===0;
  $('game').value=String(state.game);$('level').value=state.level;
  $('number').innerHTML=list.map((v,j)=>'<option value="'+j+'">'+v.id+'</option>').join('');$('number').value=state.index;
- $('dashLegend').hidden=!p;$('code').textContent=q.id;$('chip').textContent=levels[q.difficulty];$('ordinal').textContent=(state.index+1)+' / '+list.length;
+ $('frameLegend').hidden=!p;$('code').textContent=q.id;$('chip').textContent=levels[q.difficulty];$('ordinal').textContent=(state.index+1)+' / '+list.length;
  $('title').textContent=p?'哪個零件能補滿缺口？':'這個模型用了幾個方塊？';
  $('lead').textContent=p?'從六個零件中選一個。可以旋轉，不能翻成鏡像。':'每一柱都從底部堆實。看不全時可旋轉，再逐層計數。';
- const face='v'+(((state.az-45+360)%360)/90)+'-'+(((state.el-35+360)%360)/90);
+ const face='v'+(((state.az-45+360)%360)/90)+'-'+(((state.el-bank[state.game].camera.elevationDegrees+360)%360)/90);
  const root='../../public/spatial-bank/v1/'+bank[state.game].gameId+'/'+q.id+'/';
  const img=(file,alt)=>'<img src="'+root+file+'.png" alt="'+alt+'">';
  $('figure').innerHTML=img(face,q.id+' 題圖');$('az').textContent=state.az+'° / '+state.el+'°';
@@ -29,6 +29,6 @@ function draw(){
 for(const [name,step] of [['prev',-1],['next',1]])$(name).onclick=()=>{state.index+=step;reset();draw();};
 $('show').onclick=()=>{state.reveal=!state.reveal;draw();};
 for(const [name,key,mul] of [['left','az',-1],['right','az',1],['up','el',1],['down','el',-1]])$(name).onclick=()=>{state[key]=(state[key]+360+90*mul)%360;draw();};
-$('home').onclick=()=>{state.az=45;state.el=35;draw();};
-draw();
+$('home').onclick=()=>{state.az=45;state.el=bank[state.game].camera.elevationDegrees;draw();};
+reset();draw();
 })();

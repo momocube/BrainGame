@@ -4,6 +4,7 @@ from concurrent.futures import ProcessPoolExecutor
 import pymupdf as pdf
 from PIL import Image
 import io
+import sys
 root=Path(__file__).resolve().parents[2]
 src=root/'tmp/spatial-source'
 dest=root/'public/spatial-bank/v1'
@@ -20,7 +21,11 @@ def bake(folder):
     return count
 if __name__=='__main__':
     with ProcessPoolExecutor(max_workers=6) as pool:
-        groups=list(pool.map(bake, sorted(src.glob('*/*')),chunksize=2))
-    assert len(groups)==200 and sum(groups)==5400,(len(groups),sum(groups))
-    print('Rendered 5400 PNG files in 200 question folders.')
+        games=sys.argv[1:] or ['cube_count', 'solid_puzzle']
+        expected={'cube_count':16,'solid_puzzle':38}
+        for game in games:
+            folders=sorted((src/game).glob('*'))
+            groups=list(pool.map(bake,folders,chunksize=2))
+            assert len(groups)==100 and all(n==expected[game] for n in groups)
+            print(game, sum(groups), 'PNGs')
 
