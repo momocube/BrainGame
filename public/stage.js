@@ -720,7 +720,6 @@ function renderCommunityRow(row, labels, config) {
   const reveal = row.dataset.state === 'pending' && Boolean(labels?.length);
   row.dataset.state = labels?.length ? 'open' : 'pending';
   setTextIfChanged(row.firstElementChild, labels?.length ? '公共牌' : '【即將揭曉公共牌】');
-  strip.style.setProperty('--cards', count);
   while (strip.children.length > count) strip.lastElementChild.remove();
   for (let i = 0; i < count; i++) {
     const slot = strip.children[i] ?? strip.appendChild(el('div', 'community-slot'));

@@ -120,9 +120,19 @@ const probe=async function(){
     }
     renderNow(field.memory);
     const slots=[...byZone('P1','.poker-grid').children];
+    const communityCentered=row=>{
+      const strip=row.querySelector('.community-slots'), cards=Array.from(strip.children);
+      const box=n=>n.getBoundingClientRect(),mid=r=>[(r.left+r.right)/2,(r.top+r.bottom)/2];
+      const first=mid(box(cards[0])),last=mid(box(cards.at(-1))),center=mid(box(strip));
+      // Compare projected positions (walls may be rotated), and the strip's local center against the whole player wall.
+      return center.every((v,i)=>Math.abs(v-(first[i]+last[i])/2)<.5) &&
+        Math.abs(row.offsetLeft+(row.clientWidth/2)-row.closest('.zone-body').clientWidth/2)<1 &&
+        strip.clientWidth>=row.clientWidth-20 && row.firstElementChild.offsetTop<strip.offsetTop;
+    };
     check(slots.length===16 && new Set(slots.map(n=>n.offsetTop)).size===2 && new Set(slots.map(n=>n.offsetLeft)).size===8 && slots.every(n=>n.querySelector('svg')),'sixteen face cards in two rows of eight');
     check(!field.memory.currentRound.question.community && document.querySelectorAll('.personal-community[data-state="pending"]').length===8 &&
       [...document.querySelectorAll('.personal-community')].every(r=>r.textContent==='【即將揭曉公共牌】' && r.querySelectorAll('.community-slot:empty').length===3 && !r.querySelector('svg,[aria-label]')),'eight walls show three neutral placeholders without disclosing a card');
+    check([...document.querySelectorAll('.personal-community')].every(communityCentered),'gray cards center as a group below the centered prompt on all eight walls');
     renderNow(field.beforeReveal);
     const hiddenSlots=[...document.querySelectorAll('.community-slot')],boxes=hiddenSlots.map(s=>s.getBoundingClientRect());
     for(const stage of field.stages.slice(0,2)){
@@ -130,6 +140,7 @@ const probe=async function(){
       check(hands.length===4 && hands.every(h=>h.dataset.state==='open' && h.querySelectorAll('.public-card').length===3 &&
         [...h.querySelectorAll('.community-slot')].every((c,i)=>Math.abs(c.offsetWidth/c.offsetHeight-2/3)<.02 && c.dataset.card===stage.currentRound.question.community[i])) && !document.querySelector('#floor .public-card'),'three proportional community cards per player after memory');
       check([...document.querySelectorAll('.community-slot')].every((s,i)=>s===hiddenSlots[i] && contained(s.getBoundingClientRect(),boxes[i]) && contained(boxes[i],s.getBoundingClientRect())),'same twelve card slots and bounds through reveal and countdown');
+      check(hands.every(communityCentered),'revealed group remains centered on each wall: '+stage.currentRound.question.stage);
     }
     for(const f of field.floorGames){
       renderNow(f);const logo=document.querySelector('.floor-game-logo');await logo.decode();
@@ -147,6 +158,12 @@ const probe=async function(){
     const medals=['P1','P2','P3','P4','P5'].map(medalStyle);
     check(medals.slice(0,3).every(([font,glow],i)=>glow!=='none' && parseFloat(font)>parseFloat(medals[[1,2,4][i]][0])) &&
       new Set(medals.slice(0,3).map(m=>m[1])).size===3 && medals[2].join()===medals[3].join() && medals[4][1]==='none','podium glows and type distinguish all three ranks and preserve ties');
+    const rgb=s=>s.match(/[\d.]+/g).slice(0,3).map(Number);
+    const luminance=rgb=>rgb.map(n=>n/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4).reduce((sum,c,i)=>sum+c*[.2126,.7152,.0722][i],0);
+    const podium=['P1','P2','P3'].map(id=>getComputedStyle(document.querySelector('.roster-spoke[data-id="'+id+'"] .orbit-score')));
+    const [gold,ice,copper]=podium.map(p=>rgb(p.color));
+    check(gold[1]-gold[2]>100 && ice[2]-ice[0]>100 && copper[0]-copper[1]>100 && luminance(gold)>luminance(ice) && luminance(ice)>luminance(copper) &&
+      podium.every(p=>(luminance(rgb(p.color))+.05)/(luminance(rgb(p.backgroundColor))+.05)>4.5),'gold, ice silver and copper have distinct hues, ordered luminance and readable score plaques');
     for(const phase of ['round_results','paused','resume_countdown']){
       const f=field.rankedPoker;renderNow(phase==='round_results'?f:{...f,phase,resumeTarget:'playing',currentRound:null});
       check(document.querySelector('.floor-game-logo')?.dataset.game==='memory_poker' && f.finalRankings.every(r=>
