@@ -154,13 +154,13 @@ const probe=async function(){
           c.querySelector('strong').textContent===r.score+' 分' && c.querySelector('.station-player').textContent===zone.name;
       }),'fixed scores match total, position orientation and active roster: '+game+' / '+cards.length);
     }
-    const medalStyle=id=>{const spoke=document.querySelector('.roster-spoke[data-id="'+id+'"]');return [getComputedStyle(spoke.querySelector('.orbit-score')).fontSize,getComputedStyle(spoke.querySelector('img')).boxShadow];};
+    const medalStyle=id=>{const spoke=document.querySelector('.roster-spoke[data-id="'+id+'"]');return [getComputedStyle(spoke.querySelector('.orbit-rank')).fontSize,getComputedStyle(spoke.querySelector('img')).boxShadow];};
     const medals=['P1','P2','P3','P4','P5'].map(medalStyle);
     check(medals.slice(0,3).every(([font,glow],i)=>glow!=='none' && parseFloat(font)>parseFloat(medals[[1,2,4][i]][0])) &&
       new Set(medals.slice(0,3).map(m=>m[1])).size===3 && medals[2].join()===medals[3].join() && medals[4][1]==='none','podium glows and type distinguish all three ranks and preserve ties');
     const rgb=s=>s.match(/[\d.]+/g).slice(0,3).map(Number);
     const luminance=rgb=>rgb.map(n=>n/255).map(c=>c<=.04045?c/12.92:((c+.055)/1.055)**2.4).reduce((sum,c,i)=>sum+c*[.2126,.7152,.0722][i],0);
-    const podium=['P1','P2','P3'].map(id=>getComputedStyle(document.querySelector('.roster-spoke[data-id="'+id+'"] .orbit-score')));
+    const podium=['P1','P2','P3'].map(id=>getComputedStyle(document.querySelector('.roster-spoke[data-id="'+id+'"] .orbit-rank')));
     const [gold,ice,copper]=podium.map(p=>rgb(p.color));
     check(gold[1]-gold[2]>100 && ice[2]-ice[0]>100 && copper[0]-copper[1]>100 && luminance(gold)>luminance(ice) && luminance(ice)>luminance(copper) &&
       podium.every(p=>(luminance(rgb(p.color))+.05)/(luminance(rgb(p.backgroundColor))+.05)>4.5),'gold, ice silver and copper have distinct hues, ordered luminance and readable score plaques');
@@ -201,6 +201,7 @@ const probe=async function(){
     check(answered.playerViews.P1.done===true && !answered.playerViews.P2.done,'rendered maze cell, heading and confirm reach the engine for player one');
     renderNow(field.lobby);
     check(document.querySelectorAll('.roster-marker').length===8 && getComputedStyle(document.querySelector('.roster-orbit')).animationName!=='none' && !document.querySelector('.lobby-join-hint,.lobby-player-circles'),'eight avatars orbit without the old two lines');
+    check([...document.querySelectorAll('.roster-marker')].every(n=>n.querySelector('.orbit-rank')?.getClientRects().length===0 && !n.textContent.includes('分')),'unranked avatars have no rank badge or total');
     const tiles=[...document.querySelectorAll('.shared-game-tile')];
     check(tiles.length===9 && ['.shared-game-icon-glow','strong','small','.shared-game-prompt'].every(sel=>new Set(tiles.map(t=>t.querySelector(sel).offsetTop)).size===1),'icons, names and instructions align on all nine choices');
     const joinState=structuredClone(field.lobby);joinState.participantIds.pop();renderNow(joinState);
@@ -239,7 +240,9 @@ const probe=async function(){
     check(avatars.length===8 && Math.max(...avatars.map(r=>r.top))-Math.min(...avatars.map(r=>r.top))<1,'eight avatar centers line up independent of name width');
     for(const row of field.rankedPoker.finalRankings){
       const spoke=rotor.querySelector('[data-id="'+row.zoneId+'"]');
-      check(spoke.dataset.rank===String(row.rank) && spoke.textContent.includes(row.score+' 分'),'orbit score and competition rank: '+row.zoneId);
+      const label=spoke.querySelector('.orbit-rank'), style=getComputedStyle(label);
+      check(spoke.dataset.rank===String(row.rank) && label.textContent==='第 '+row.rank+' 名' && !spoke.textContent.includes('分') &&
+        style.borderBottomWidth==='0px' && !style.textDecorationLine.includes('underline'),'orbit shows rank only without an underline: '+row.zoneId);
     }
     const rows=field.rankedPoker.results[0].rows.slice().sort((a,b)=>(a.rank??99)-(b.rank??99));
     check([...document.querySelectorAll('.poker-standing')].every((r,i)=>r.dataset.player===rows[i].zoneId && r.querySelector('.poker-type').textContent===(rows[i].pokerHand?.name??'未選滿')) && document.querySelectorAll('.poker-standing').length===8,'eight door-wall hands in settled rank order, incomplete last');

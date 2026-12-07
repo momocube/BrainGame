@@ -200,11 +200,12 @@
 .roster-orbit,.orbit-identity{will-change:transform;animation-name:orbit-spin}
 @keyframes orbit-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
 .roster-spoke,.roster-marker{transition:transform .5s ease}
-.orbit-score{font-size:var(--rank-size,28px);font-weight:var(--rank-weight,600);line-height:1.15;white-space:nowrap;color:var(--medal,#defaf2);font-variant-numeric:tabular-nums}
+.orbit-rank{font-size:var(--rank-size,28px);font-weight:var(--rank-weight,600);line-height:1.15;white-space:nowrap;color:var(--medal,#defaf2);font-variant-numeric:tabular-nums}
+.orbit-rank:empty{display:none}
 .roster-spoke[data-rank="1"]{--medal:#ffe13c;--metal:#382900;--rank-size:42px;--rank-weight:900;--halo:0 0 13px 6px #ffe337,0 0 38px 16px #ffbd00ed,0 0 65px 20px #ffb00055}
 .roster-spoke[data-rank="2"]{--medal:#81d9ff;--metal:#0b2940;--rank-size:36px;--rank-weight:800;--halo:0 0 10px 4px #69d0ffe6,0 0 30px 12px #249bffc4}
 .roster-spoke[data-rank="3"]{--medal:#ff895c;--metal:#391e17;--rank-size:32px;--rank-weight:700;--halo:0 0 8px 2px #ff8a50bd,0 0 22px 7px #ed542a82}
-.roster-spoke:is([data-rank="1"],[data-rank="2"],[data-rank="3"]) .orbit-score{padding:2px 10px 3px;border-bottom:3px solid var(--medal);border-radius:8px;background:var(--metal)}
+.roster-spoke:is([data-rank="1"],[data-rank="2"],[data-rank="3"]) .orbit-rank{padding:2px 10px 3px;border-radius:8px;background:var(--metal)}
 .roster-marker .scientist-avatar{border:5px solid var(--medal,#80e3d8);background:var(--metal,#102735);border-radius:22%;box-shadow:var(--halo,none)}
 .floor-game-layer,.station-scores{position:absolute;inset:0;pointer-events:none}
 .floor-game-layer~.roster-orbit{--orbit-offset:-400px}

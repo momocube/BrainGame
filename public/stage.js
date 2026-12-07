@@ -919,13 +919,14 @@ function renderFloor(data) {
     let spoke=rotor.querySelector('[data-id="'+id+'"]');
     if(!spoke){
       spoke=el('div','roster-spoke');spoke.dataset.id=id;const marker=el('div','roster-marker');
-      const identity=playerIdentity(id,'portrait','orbit-identity');identity.prepend(el('strong','orbit-score'));
+      const identity=playerIdentity(id,'portrait','orbit-identity');identity.prepend(el('strong','orbit-rank'));
       marker.append(identity);spoke.append(marker);rotor.append(spoke);
       const t=rotor.getAnimations()[0]?.currentTime,spin=identity.getAnimations()[0];if(spin && t!=null)spin.currentTime=t;
     }
     spoke.style.setProperty('--angle',(i*360/ids.length)+'deg');
-    const row=ranks.get(id),rank=ranked?row?.rank:null;
-    spoke.dataset.rank=String(rank??0);setTextIfChanged(spoke.querySelector('.orbit-score'),(rank?'第 '+rank+' 名 ・ ':'')+(row?.score??0)+' 分');
+    const rank = ranked ? ranks.get(id)?.rank : null;
+    spoke.dataset.rank = String(rank ?? 0);
+    setTextIfChanged(spoke.querySelector('.orbit-rank'), rank ? '第 '+rank+' 名' : '');
   });
   let controls=floor.querySelector('.shared-tutorial-controls');
   if(data.phase!=='tutorial'){controls?.remove();return;}
