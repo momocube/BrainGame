@@ -5,7 +5,10 @@ const volatileStageFields = new Set([
 
 /** Keep stable stage content rendered while timers and lock countdowns advance. */
 export function stageStructureKey(snapshot) {
-  return JSON.stringify(snapshot, (key, value) => volatileStageFields.has(key) ? undefined : value);
+  // Only the latest result appears on the projection. The staff archive and saved rules
+  // can span an entire session; comparing them on every results tick would grow with play time.
+  const { rulesSnapshot, results, ...scene } = snapshot;
+  return JSON.stringify({ ...scene, result: results?.[0] }, (key, value) => volatileStageFields.has(key) ? undefined : value);
 }
 
 /** Compare server snapshots by their persisted update time to reject late responses. */

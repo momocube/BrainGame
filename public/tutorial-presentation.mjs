@@ -51,14 +51,18 @@ const community=['A♥','K♥','Q♥'];
 const cards=['J♥','10♥','3♣','4♦','5♠','6♥','7♣','8♦','9♠','2♥','3♦','4♠','5♣','6♦','7♠','8♣'];
 function poker(step, config = {}) {
   const count=config.selectedCardsRequired??2;
-  let content=step===0?text(320,42,'先記憶牌面與位置',28):community.map((v,i)=>rect(180+i*94,8,86,70,'#fff7e9')+text(223+i*94,43,v,30,'#b12c49')).join('');
+  const pending = step === 0;
+  let content = '';
   if(step===2) {
     const hand=['A♥','K♥','Q♥','J♥','10♥'];
     content+=hand.map((v,i)=>rect(75+i*100,145,90,100,'#fff7e9')+text(120+i*100,195,v,29,'#b12c49')).join('');
     content+=text(320,290,'3 張公共牌 ＋ 2 張自選牌',28)+text(320,355,'同花順・依牌型與點數比較',27,'#ffdf70');
   } else {
-    content+=grid(step===0?cards:cards.map((_,i)=>String.fromCharCode(65+i)),8,{x:64,y:125,size:64,highlight:step===1?[0,1]:[]});
-    content+=step===0?text(320,370,'公共牌稍後才公開',26):confirm('選 '+count+' 張 → 確定');
+    content+=grid(pending?cards:cards.map((_,i)=>String.fromCharCode(65+i)),8,{x:64,y:18,size:64,highlight:pending?[]:[0,1]});
+    content+=text(320,190,pending?'【即將揭曉公共牌】':'公共牌',26);
+    content+=community.map((v,i)=>rect(183+i*94,217,86,78,pending?'#53616f':'#fff7e9')+
+      (pending?'':text(226+i*94,256,v,30,'#b12c49'))).join('');
+    content+=pending?text(320,365,'先記憶牌面與位置',26):confirm('選 '+count+' 張 → 確定');
   }
   return svg(content);
 }
@@ -87,10 +91,10 @@ function maze(step) {
   let content='';
   cells.forEach((line,r)=>[...line].forEach((ch,c)=>{content+=`<rect x="${194+c*36}" y="${16+r*36}" width="36" height="36" fill="${ch==='#'?'#2b2f36':'#ffffff'}" stroke="#9aa3ad"/>`;}));
   content+='<circle cx="284" cy="142" r="14" fill="#087f8c" stroke="#fff" stroke-width="3"/><path d="M284 132L278 144H290Z" fill="#fff"/>';
-  const headings=['北 ↑','東 →','南 ↓','西 ←'];
-  headings.forEach((label,i)=>{const x=90+i*116;content+=rect(x,286,108,46,step>1&&i===0?'#147d70':'#183c4b','#63c9bc')+text(x+54,309,label,21);});
-  if(step===1)content+=pointer(284,142)+text(320,355,'點走道位置，再選面向',26,'#ffdf70');
-  else content+=confirm('確認位置與方向');
+  for(const [label,x,y] of [['北 ↑',64,24],['南 ↓',64,100],['東 →',456,24],['西 ←',456,100]])
+    content+=rect(x,y,116,58,step>1&&label==='北 ↑'?'#147d70':'#183c4b','#63c9bc')+text(x+58,y+29,label,24);
+  content+=rect(456,183,116,68,step===2?'#147d70':'#183c4b','#63c9bc')+text(514,217,'確定',26);
+  content+=step===1?pointer(284,142)+text(320,355,'點走道位置，再選面向',26,'#ffdf70'):pointer(514,217)+text(320,355,'按右側「確定」送出',26);
   return svg(content);
 }
 function slither(step) {
@@ -117,7 +121,7 @@ const stories={
 };
 export function illustratedTutorial(gameId, config = {}) {
   const story = gameId === 'map_view' && config.questionMode === 'maze_locate'
-    ? {steps:['看走廊畫面','點地圖位置並選朝向','按確認送出答案'],draw:maze}
+    ? {steps:[config.mazeViewRect?'看自己牆上方的走廊':'看走廊畫面','點地圖位置並選朝向','按確定送出答案'],draw:maze}
     : gameId === 'map_view' && config.questionMode === 'object_views'
     ? {steps:['看 L 型三視圖','比對六個立體物件','點選答案，按確定'],draw:objectViews} : stories[gameId];
   if(!story)throw new Error(`沒有圖解教學：${gameId}`);

@@ -42,7 +42,7 @@ test('varied deals have 19 unique cards, two-card solutions and the configured b
 });
 test('all eight tutorial rules are three complete steps and current memory-first poker is explicit',()=>{
  for(const [id,c]of Object.entries(rules.games))assert.equal(getGameTutorial(id,c).steps.length,3,id);
- const poker=getGameTutorial('memory_poker',rules.games.memory_poker).steps.join('');assert.match(poker,/不顯示公共牌/);assert.match(poker,/3 張公共牌/);assert.match(poker,/選 2 個位置/);
+ const poker=getGameTutorial('memory_poker',rules.games.memory_poker).steps.join('');assert.match(poker,/灰牌顯示【即將揭曉公共牌】/);assert.match(poker,/公共牌原地亮起/);assert.match(poker,/3 張公共牌/);assert.match(poker,/選 2 個位置/);
  for(const id of ['cube_count','solid_puzzle'])assert.match(getGameTutorial(id,rules.games[id]).steps.join(''),/90 度/);
 });
 

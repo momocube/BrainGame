@@ -1132,8 +1132,9 @@ export class GameEngine {
     }
   }
 
-  snapshot() {
-    const state = structuredClone(this.state);
+  snapshot({ includeRound = true } = {}) {
+    // The stage builds a public round from the engine; do not first clone private boards it discards.
+    const state = structuredClone(includeRound ? this.state : { ...this.state, currentRound: null });
     state.audio = this.audio.snapshot(this.state, this.rules);
     state.notice = characterText(state.notice);
     state.input = { ready: this.inputsReady, detail: this.inputDetail,
@@ -1416,7 +1417,7 @@ export class GameEngine {
     this.state.phase = 'tutorial';
     this.state.readyIds = [];
     this.state.participantIds.forEach((id) => { if (this.state.participants[id]) this.state.participants[id].ready = false; });
-    this.state.notice = `請閱讀「${this.gameNames[this.state.selectedGame]}」教學；長按「完成」後倒數 3 秒開始。`;
+    this.state.notice = `請閱讀「${this.gameNames[this.state.selectedGame]}」教學；按住地板中央「長按開始」${this.rules.common.readyHoldSeconds} 秒後進入倒數。`;
     this.save();
   }
 

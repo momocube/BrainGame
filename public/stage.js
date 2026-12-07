@@ -1,3 +1,6 @@
+import { el, positionPlayerRect, setTextIfChanged } from './stage-dom.mjs';
+import { appendMazeView, renderMazeLocatePlayer, updateMazeSelection } from './stage-maze.mjs';
+import { playingSceneKey, wallContentKey } from './stage-update-keys.mjs';
 import { displayHand } from './field-controls.mjs';
 import { guideRuns } from './voxel-guides.mjs';
 import { spatialImage } from './spatial-images.mjs';
@@ -112,6 +115,8 @@ function updatePlayerArrivals(data) {
   }
 }
 let lastRenderedStructureKey = null;
+const mountedWalls = new Map();
+const mazeSelectionKey = panel => (panel?.selection?.cell ?? '') + ':' + (panel?.selection?.heading ?? '');
 const lastSequenceWrongCount = new Map();
 const mineErrorFeedback = new Map();
 const feedbackTimeline = createFeedbackTimeline();
@@ -125,16 +130,26 @@ function paintTutorialProgress() {
   const elapsed = hold.active ? Math.min(hold.requiredMs, hold.heldMs + Math.min(250, performance.now() - hold.receivedAt)) : 0;
   const percent = Math.min(100, elapsed / Math.max(1, hold.requiredMs) * 100);
   button.style.setProperty('--hold-progress', `${percent}%`);
+  const hint = '按住 ' + hold.requiredMs / 1000 + ' 秒開始遊戲';
+  if (button.getAttribute('aria-label') !== hint) button.setAttribute('aria-label', hint);
+  setTextIfChanged(button.querySelector('small'), hint);
   button.setAttribute('aria-valuenow', String(Math.floor(percent)));
   setTextIfChanged(button.querySelector('.tutorial-hold-time'), `${(elapsed / 1000).toFixed(1)} / ${(hold.requiredMs / 1000).toFixed(1)} 秒`);
   setTextIfChanged(button.querySelector('.tutorial-hold-label'), percent >= 100 ? '開始遊戲' : '長按開始');
 }
-function animateTutorialProgress() {
-  paintTutorialProgress();
-  paintRandomSelection();
-  requestAnimationFrame(animateTutorialProgress);
+let controlFrame = null;
+function scheduleControlAnimation() {
+  const tutorial = state?.phase === 'tutorial';
+  const roulette = state?.phase === 'game_preview' && state.selectionWasRandom;
+  if (controlFrame !== null || (!tutorial && !roulette)) return;
+  controlFrame = requestAnimationFrame(() => {
+    controlFrame = null;
+    if (state?.phase === 'tutorial') paintTutorialProgress();
+    if (state?.phase === 'game_preview') paintRandomSelection();
+    if (tutorialProgress.active || (state?.phase === 'game_preview' && state.randomSelection?.spinning && !state.exitConfirmation))
+      scheduleControlAnimation();
+  });
 }
-requestAnimationFrame(animateTutorialProgress);
 
 function updateVenueScale() {
   const bounds = projectionCanvas.getBoundingClientRect();
@@ -147,21 +162,11 @@ function updateVenueScale() {
   venue.style.setProperty('--venue-scale', String(fit.scale));
 }
 
-function el(tag, className, text) {
-  const node = document.createElement(tag);
-  if (className) node.className = className;
-  if (text !== undefined) node.textContent = text;
-  return node;
-}
 function addText(parent, className, text) { parent.append(el('div', className, text)); }
 function secondsLeft(ms) { return `${Math.max(0, Math.ceil(ms / 1000))}s`; }
 function rectStyle(rect) {
   return `left:${rect.x / venueWidth * 100}%;top:${rect.y / venueHeight * 100}%;width:${rect.width / venueWidth * 100}%;height:${rect.height / venueHeight * 100}%`;
 }
-function setTextIfChanged(node, value) {
-  if (node && node.textContent !== value) node.textContent = value;
-}
-
 function sharedMenuTile(option, data, split) {
   const tile = el('div', `shared-game-tile${option.id === 'random' ? ' random-game' : ''}`);
   tile.dataset.gameId = option.id;
@@ -293,6 +298,10 @@ function renderPreviewMask(data, target) {
   controls.style.cssText = rectStyle(zone.rect);
   const content = el('div', 'shared-preview-actions');
   content.style.transform = `rotate(${zone.rotationDegrees}deg)`;
+  const guide = getGameTutorial(data.selectedGame, data.gameRules.games[data.selectedGame]);
+  const intro = el('div', 'shared-preview-intro');
+  intro.append(el('strong', '', gameNames[data.selectedGame]), el('p', '', guide.goal), el('small', '', guide.schedule));
+  content.append(intro);
   const confirm = el('div', 'shared-preview-wall-action shared-preview-wall-confirm');
   confirm.append(el('strong', '', '確定'), el('small', '', '進入教學'));
   const cancel = el('div', 'shared-preview-wall-action shared-preview-wall-cancel');
@@ -317,26 +326,6 @@ function renderZone(zone, view, data, communityRow) {
     return node;
   }
   if (data.phase !== 'round_results') header.append(playerIdentity(zone.id, 'icon', 'zone-player-identity'));
-  if (data.phase === 'lobby') {
-    header.append(el('div', 'zone-head', `累積 ${(panel.score ?? 0).toFixed(1)} 分`));
-    header.append(el('div', 'zone-detail', '全場共用選單・請共同決定一款'));
-    body.classList.add('zone-body-centered');
-    body.append(el('div', 'shared-menu-reminder', '本區遊戲選項與其他牆面選項共組一份全場選單。'));
-    return node;
-  }
-  if (data.phase === 'tutorial') {
-    header.append(el('div', 'zone-head', gameNames[data.selectedGame] ?? '小遊戲'));
-    const text = renderTutorial(data.selectedGame, data.gameRules?.games?.[data.selectedGame] ?? {});
-    body.classList.add('tutorial-body');
-    body.append(text, el('div', 'tutorial-shared-hint', '全體共用：請到地板中央長踩「完成教學」按鈕。'));
-    return node;
-  }
-  if (data.phase === 'game_preview') {
-    header.append(el('div', 'zone-head', gameNames[data.selectedGame] ?? '小遊戲'));
-    body.classList.add('game-preview-body');
-    body.append(el('div', 'game-preview-copy', '請在所選遊戲牆面觸碰圓形「確定」或「取消」按鈕。'));
-    return node;
-  }
   if (data.phase === 'countdown') {
     const number = Math.max(1, Math.ceil((data.currentRound?.countdownMs ?? 0) / 1000));
     header.classList.add('player-countdown-header');
@@ -566,9 +555,6 @@ function renderKeypad(body, layout = {}, entry = '', lockRemainingMs = 0, origin
 const MODEL_ROTATION_LABELS = {
   left: ['←', '左轉 90°'], right: ['→', '右轉 90°'], up: ['↑', '上轉 90°'], down: ['↓', '下轉 90°']
 };
-function positionPlayerRect(node, rect, originY = 128) {
-  node.style.cssText = `position:absolute;left:${rect.x}px;top:${rect.y - originY}px;width:${rect.width}px;height:${rect.height}px`;
-}
 function renderModelRotationControls(body, config) {
   for (const control of config.modelRotateButtons ?? []) {
     const [arrow, label] = MODEL_ROTATION_LABELS[control.direction] ?? ['', control.direction];
@@ -670,63 +656,6 @@ function renderMapPlayer(body, q = {}, selection = null, config = {}) {
   }
   layout.append(mapArea, choices);
   body.append(layout, el('div', 'ready-button confirm-button map-confirm', selection ? `已選 ${selection}・按此確認` : '選擇 A–F 後按確認'));
-}
-
-function appendMazeView(body, q, config) {
-  if (!config.mazeViewRect || !q.viewSvg) return;
-  const view = el('div', 'maze-personal-view');
-  positionPlayerRect(view, config.mazeViewRect);
-  view.innerHTML = q.viewSvg;
-  body.append(view);
-}
-
-function renderMazeLocatePlayer(body, q = {}, selection = null, config = {}, answer = null) {
-  body.classList.add('maze-locate-player-body');
-  appendMazeView(body, q, config);
-  const rect = config.mazeMapRect;
-  const size = q.layout.length;
-  const map = el('div', 'maze-select-map');
-  map.style.cssText = `position:absolute;left:${rect.x}px;top:${rect.y - 128}px;width:${rect.width}px;height:${rect.height}px;grid-template-columns:repeat(${size},minmax(0,1fr));grid-template-rows:repeat(${size},minmax(0,1fr))`;
-  const chosen = answer?.correct?.cell ?? selection?.cell;
-  const chosenHeading = answer?.correct?.heading ?? selection?.heading;
-  const headings = { north: ['北', '↑'], east: ['東', '→'], south: ['南', '↓'], west: ['西', '←'] };
-  for (let row = 0; row < size; row++) for (let column = 0; column < size; column++) {
-    const cellName = `${String.fromCharCode(65 + row)}${column + 1}`;
-    const open = q.layout[row][column] === '.';
-    const cell = el('div', `maze-select-cell${open ? ' open' : ''}${cellName === chosen ? ' selected' : ''}${answer && cellName === chosen ? ' solution' : ''}`);
-    cell.setAttribute('aria-label', `${cellName}，${open ? '走道' : '牆'}${cellName === chosen && chosenHeading ? `，朝${headings[chosenHeading]?.[0] ?? ''}${answer ? '，正確答案' : ''}` : ''}`);
-    if (cellName === chosen) cell.append(el('span', 'maze-select-marker', headings[chosenHeading]?.[1] ?? '•'));
-    map.append(cell);
-  }
-  body.append(map);
-  if (answer) {
-    const caption = el('div', 'maze-answer-caption');
-    const direction = `朝${headings[chosenHeading]?.[0] ?? ''} ${headings[chosenHeading]?.[1] ?? ''}`;
-    if (config.mazeViewRect) {
-      caption.classList.add('maze-personal-caption');
-      positionPlayerRect(caption, config.mazeConfirmRect);
-      caption.append(el('small', '', '正確位置'), el('strong', '', chosen), el('span', '', direction));
-    } else caption.textContent = `正確位置：${chosen}・${direction}`;
-    body.append(caption);
-    return;
-  }
-  for (const control of config.mazeHeadingButtons ?? []) {
-    const [name, arrow] = headings[control.heading] ?? [control.heading, ''];
-    const button = el('div', `maze-heading-button${selection?.heading === control.heading ? ' selected' : ''}`);
-    button.setAttribute('role', 'button');
-    button.setAttribute('aria-label', `選擇朝${name}`);
-    button.append(el('span', 'maze-heading-arrow', arrow), el('span', '', name));
-    positionPlayerRect(button, control.rect);
-    body.append(button);
-  }
-  const detail = chosen ? `${chosen}${chosenHeading ? `・朝${headings[chosenHeading]?.[0] ?? ''}` : '・選方向'}` : '選位置\n與方向';
-  const confirmRect = config.mazeConfirmRect;
-  const confirm = el('div', 'ready-button confirm-button maze-locate-confirm');
-  confirm.setAttribute('role', 'button');
-  confirm.setAttribute('aria-label', `確定迷宮答案：${detail}`);
-  confirm.append(el('strong', '', '確定'), el('span', 'maze-confirm-detail', detail));
-  positionPlayerRect(confirm, confirmRect);
-  body.append(confirm);
 }
 
 const shapeSvgCache = new Map();
@@ -927,10 +856,13 @@ function renderGameFloor(data, scene, ranks, ranked) {
       card.append(el('span', 'station-player', scientistForPlayer(id)?.name ?? id), el('span', 'station-total-label', '總分'), el('strong'));
       scores.append(card);
     }
-    card.style.cssText = `left:${seat.x}px;top:${seat.y}px;width:${seat.width}px;height:${seat.height}px;transform:translate(-50%,-50%) rotate(${seat.rotation}deg)`;
+    if (card.dataset.seat !== seat.x + ':' + seat.y + ':' + seat.rotation) {
+      card.dataset.seat = seat.x + ':' + seat.y + ':' + seat.rotation;
+      card.style.cssText = `left:${seat.x}px;top:${seat.y}px;width:${seat.width}px;height:${seat.height}px;transform:translate(-50%,-50%) rotate(${seat.rotation}deg)`;
+    }
     const standing = ranks.get(id);
     const rank = ranked ? standing?.rank : null;
-    card.dataset.rank = String(rank ?? 0);
+    if (card.dataset.rank !== String(rank ?? 0)) card.dataset.rank = String(rank ?? 0);
     setTextIfChanged(card.querySelector('.station-total-label'), rank ? `總分 · 第${rank}名` : '總分');
     const total = String(standing?.score ?? data.playerViews?.[id]?.score ?? 0);
     const value = card.lastElementChild;
@@ -956,19 +888,27 @@ function renderFloor(data) {
   const ranked=[...ranks.values()].some(r=>r.roundsPlayed>0 || r.score>0);
   renderGameFloor(data, rotor.parentElement, ranks, ranked);
   for(const spoke of [...rotor.children])if(!ids.includes(spoke.dataset.id))spoke.remove();
+  const newIdentities = [];
   ids.forEach((id,i)=>{
     let spoke=rotor.querySelector('[data-id="'+id+'"]');
     if(!spoke){
       spoke=el('div','roster-spoke');spoke.dataset.id=id;const marker=el('div','roster-marker');
       const identity=playerIdentity(id,'portrait','orbit-identity');identity.prepend(el('strong','orbit-rank'));
       marker.append(identity);spoke.append(marker);rotor.append(spoke);
-      const t=rotor.getAnimations()[0]?.currentTime,spin=identity.getAnimations()[0];if(spin && t!=null)spin.currentTime=t;
+      newIdentities.push(identity);
     }
     spoke.style.setProperty('--angle',(i*360/ids.length)+'deg');
     const rank = ranked ? ranks.get(id)?.rank : null;
-    spoke.dataset.rank = String(rank ?? 0);
+    if (spoke.dataset.rank !== String(rank ?? 0)) spoke.dataset.rank = String(rank ?? 0);
     setTextIfChanged(spoke.querySelector('.orbit-rank'), rank ? '第 '+rank+' 名' : '');
   });
+  if (newIdentities.length) {
+    const time = rotor.getAnimations()[0]?.currentTime;
+    if (time != null) for (const identity of newIdentities) {
+      const spin = identity.getAnimations()[0];
+      if (spin) spin.currentTime = time;
+    }
+  }
   let controls=floor.querySelector('.shared-tutorial-controls');
   if(data.phase!=='tutorial'){controls?.remove();return;}
   if(!controls){
@@ -985,22 +925,6 @@ function renderFloor(data) {
 
 function renderQuestionDisplay(data, target) {
   target.replaceChildren();
-  if (data.phase === 'idle') return showTitle('704 腦力競賽', '等待工作人員開始場次', target);
-  if (data.phase === 'lobby') {
-    const count = data.layout?.participantCount ?? 0;
-    const profile = data.layout?.profileCount ?? 4;
-    if (!count) return showTitle('等待玩家加入', '由工作人員在後台加入玩家；加入後顯示角色頭像與名字', target);
-    return showTitle(`${count} 位玩家・${profile} 人場域版型`, '版型已依人數更新；請依角色頭像與名字前往對應答題區。新增玩家由工作人員在後台加入。', target);
-  }
-  if (data.phase === 'game_preview') {
-    const gameId = data.selectedGame;
-    const guide = getGameTutorial(gameId, data.gameRules?.games?.[gameId] ?? {});
-    return showTitle(`${gameNames[gameId] ?? '小遊戲'}・遊戲介紹`, `${guide.goal}　${guide.schedule}　${data.notice ?? '確認後進入教學；取消返回選單。'}`, target);
-  }
-  if (data.phase === 'tutorial') {
-    const guide = getGameTutorial(data.selectedGame, data.gameRules?.games?.[data.selectedGame] ?? {});
-    return showTitle(gameNames[data.selectedGame] ?? '遊戲教學', `${guide.goal}　${guide.schedule}`, target);
-  }
   if (data.phase === 'paused' || data.phase === 'resume_countdown') return showTitle(data.phase === 'paused' ? '遊戲暫停' : '即將繼續', data.notice ?? '', target);
   if (data.phase === 'countdown') return renderCountdown(data, target);
   if (data.phase === 'round_results') {
@@ -1035,16 +959,6 @@ function showTitle(title, subtitle, target = floor) {
   const box = el('div', 'floor-stack'); box.append(el('div', 'floor-title', title), el('div', 'floor-subtitle', subtitle)); target.append(box);
 }
 
-function renderTutorial(gameId, config) {
-  const guide = getGameTutorial(gameId, config);
-  const card = el('div', 'tutorial-card');
-  card.append(el('div', 'tutorial-goal', guide.goal));
-  const steps = el('ol', 'tutorial-steps');
-  for (const step of guide.steps) steps.append(el('li', '', step));
-  card.append(steps, el('div', 'tutorial-schedule', guide.schedule));
-  return card;
-}
-
 function renderQuestionPanel(panel, data) {
   const node = el('section', 'question-panel'); node.style.cssText = rectStyle(panel.rect);
   const content = el('div', 'question-content');
@@ -1064,10 +978,6 @@ function renderQuestionPanel(panel, data) {
   }
   if (['paused', 'resume_countdown'].includes(data.phase)) {
     showTitle(data.phase === 'paused' ? '遊戲暫停' : '即將繼續', data.notice ?? '', content);
-  } else if (data.phase === 'lobby') {
-    showTitle('請選擇遊戲', '請在周圍牆面共同選擇一款遊戲', content);
-  } else if (data.phase === 'game_preview') {
-    showTitle(`${gameNames[data.selectedGame] ?? '小遊戲'}・遊戲介紹`, '請在所選遊戲牆面觸碰圓形「確定」或「取消」按鈕。', content);
   } else {
     renderQuestionDisplay(data, content);
   }
@@ -1605,7 +1515,10 @@ function renderNow(data) {
   data.notice = characterText(data.notice);
   updatePlayerArrivals(data);
   for (const game of data.availableGames ?? []) gameNames[game.id] = game.name;
-  const structureKey = stageStructureKey(data);
+  const playing = data.phase === 'playing' && data.currentRound;
+  const directMaze = playing && data.currentRound.gameId === 'map_view' &&
+    data.currentRound.question?.kind === 'maze_locate' && data.currentRound.question.directMapInput;
+  const structureKey = playing ? playingSceneKey(data) : stageStructureKey(data);
   if (data.phase === 'game_preview' && (state?.phase !== 'game_preview' || state?.selectedGame !== data.selectedGame)) selectionPaintElapsed = 0;
   const samePokerRound = data.phase === 'playing' && data.currentRound?.gameId === 'memory_poker' &&
     state?.phase === 'playing' && state.sessionId === data.sessionId && state.currentRound?.id === data.currentRound.id;
@@ -1619,16 +1532,31 @@ function renderNow(data) {
   venue.classList.toggle('lobby-background', data.phase === 'lobby');
   idleParticles.setActive(data.phase === 'idle' || data.phase === 'lobby' || (data.phase === 'opening' && data.openingElapsedMs < OPENING_FADE_MS), data.phase === 'lobby' ? 'lobby' : 'standby');
   venue.classList.toggle('exit-confirming', Boolean(data.exitConfirmation));
+  scheduleControlAnimation();
+  const views = data.playerViews ?? {};
   if (structureKey === lastRenderedStructureKey) {
+    if (playing) for (const zone of data.zones) {
+      const wall = mountedWalls.get(zone.id), panel = views[zone.id];
+      const key = wallContentKey(panel, directMaze);
+      const selection = directMaze && mazeSelectionKey(panel);
+      if (key !== wall.key) {
+        const node = renderZone(zone, views, data, wall.node.querySelector('.personal-community'));
+        wall.node.replaceWith(node);
+        Object.assign(wall, { key, node, selection });
+      } else if (directMaze && selection !== wall.selection) {
+        if (panel?.joined && !panel.done && !panel.eliminated) updateMazeSelection(wall.node, panel.selection);
+        wall.selection = selection;
+      }
+    }
     updateVolatileStageText(data);
     return;
   }
-  const views = data.playerViews ?? {};
-  const zones = $('#zones');
+  const container = $('#zones');
+  const zones = document.createDocumentFragment();
   // Keep the actual three slots when the walls redraw for a new selection or the public reveal.
-  const communityRows = new Map(samePokerRound ? [...zones.querySelectorAll('.personal-community')].map(row =>
+  const communityRows = new Map(samePokerRound ? [...container.querySelectorAll('.personal-community')].map(row =>
     [row.closest('[data-zone-id]').dataset.zoneId, row]) : []);
-  zones.replaceChildren();
+  mountedWalls.clear();
   if (data.phase === 'lobby' || data.phase === 'game_preview') {
     const options = [...(data.availableGames ?? []), { id: 'random', name: '隨機遊戲', rounds: null }];
     const optionById = new Map(options.map((option) => [option.id, option]));
@@ -1667,13 +1595,19 @@ function renderNow(data) {
         renderPokerStandings(data,face);wall.append(face);zones.append(wall);
       }else zones.append(renderQuestionPanel(panel,data));
     }
-    for (const zone of data.zones ?? []) zones.append(renderZone(zone, views, data, communityRows.get(zone.id)));
+    for (const zone of data.zones ?? []) {
+      const node = renderZone(zone, views, data, communityRows.get(zone.id));
+      zones.append(node);
+      if (playing) mountedWalls.set(zone.id, { node, key: wallContentKey(views[zone.id], directMaze),
+        selection: directMaze && mazeSelectionKey(views[zone.id]) });
+    }
   }
   if (!idle) {
     for (const area of data.reservedRects ?? []) zones.append(renderReservedArea(area));
     const exitControl = renderExitControl(data);
     if (exitControl) zones.append(exitControl);
   }
+  container.replaceChildren(zones);
   renderFloor(data);
   const overlay = $('#overlay');
   if (data.phase === 'paused' || data.phase === 'resume_countdown') {

@@ -32,6 +32,7 @@ for (const required of [
   ...['no-striking', 'no-liquids', 'no-stomping'].map(name => `public/icons/safety/${name}.png`),
   'src/mouse-input.mjs', 'public/mouse-input.mjs',
   'public/exit-control.mjs', 'public/solid-views.mjs', 'public/object-views.mjs', 'public/player-feedback.mjs',
+  'public/stage-dom.mjs', 'public/stage-maze.mjs', 'public/stage-update-keys.mjs', 'public/stage-rendering.mjs',
   'public/tutorial-control.mjs', 'public/idle-scene.mjs', 'public/idle-model.mjs', 'public/session-opening.mjs', 'public/icons/logo-704.png', 'src/idle-input.mjs',
   'src/slitherlink.mjs', 'public/slitherlink-board.mjs',
   'src/maze-bank.mjs', 'config/maze-locate.v1.json',

@@ -22,6 +22,14 @@ fieldPoker.tick(timing.revealCountdownSeconds*1000);
 stages.push(snap(fieldPoker));
 const field={stages,results:{},memory:snap(start('memory_poker',8)),maze8:snap(start('map_view',8)),grid8:snap(start('zero_sum_grid',8))};
 field.beforeReveal=beforeReveal;
+field.intros=Object.keys(rules.games).map(id=>{
+  const e=new GameEngine({rules,zones,seedFactory:()=>704});
+  e.startSession({initialPlayerCount:8});e.selectGame(id);
+  const preview=snap(e);e.confirmGameSelection();return [preview,snap(e)];
+});
+const batch=start('cube_count',8);field.wallBatch=[snap(batch)];
+for(const id of ['P2','P7']) batch.act(id,{type:'rotate_model',direction:'left'});
+field.wallBatch.push(snap(batch));
 const scoreEngine=start('slitherlink',8),scorePlayers=Object.values(scoreEngine.state.participants);
 field.scoreStates=[snap(scoreEngine)];
 for(const totals of [[2469,42,37,30,23,18,8,0],[12,42,37,37,23,18,8,2470]]){
@@ -34,7 +42,7 @@ while(maze9.state.currentRound.round<7){maze9.finishRound('deadline');maze9.tick
 const lockedMaze=start('map_view',4),target=lockedMaze.state.currentRound.question.correct;
 lockedMaze.act('P1',{type:'select_position',cell:target.cell});
 lockedMaze.act('P1',{type:'select_heading',heading:target.heading==='north'?'south':'north'});
-lockedMaze.act('P1',{type:'confirm'});field.lockedMaze=snap(lockedMaze);
+lockedMaze.act('P1',{type:'confirm'});field.lockedMaze=snap(lockedMaze);lockedMaze.tick(5000);field.unlockedMaze=snap(lockedMaze);
 field.maze9=snap(maze9);field.maze9Answer=maze9.state.currentRound.question.correct;field.maze1=snap(start('map_view',1));
 field.floorGames=Object.keys(rules.games).map((game,i)=>{
   const engine=start(game,i+1);
@@ -48,7 +56,7 @@ for(const game of ['cube_count','solid_puzzle','map_view']){
   field.results[game]=snap(engine);
 }
 const interactive=Object.fromEntries(['cube_count','solid_puzzle','map_view'].map(game=>[game,start(game,4)]));
-interactive.maze9=maze9;
+interactive.maze9=maze9;field.map_view=snap(interactive.map_view);
 const menu=new GameEngine({rules,zones,seedFactory:()=>704});
 menu.startSession({initialPlayerCount:8});field.lobby=snap(menu);menu.selectGame('cube_count');field.preview=snap(menu);
 const cancelMenu=new GameEngine({rules,zones});cancelMenu.startSession({initialPlayerCount:8});cancelMenu.selectGame('cube_count');interactive.menuCancel=cancelMenu;interactive.menu=menu;interactive.slither=start('slitherlink',8);interactive.selection=start('memory_poker',4);interactive.selection.tick(20000);
@@ -240,7 +248,8 @@ const probe=async function(){
     const apart=(a,b)=>a.right<=b.left+.5 || b.right<=a.left+.5 || a.bottom<=b.top+.5 || b.bottom<=a.top+.5;
     for(const d of [field.maze1,field.map_view,field.maze8,field.maze9,field.lockedMaze,field.results.map_view]){
       renderNow(d);
-      const pics=document.querySelectorAll('.maze-personal-view>svg');
+      const pics=[...document.querySelectorAll('.maze-personal-view>img')];
+      await Promise.all(pics.map(img=>img.decode()));
       check(!document.querySelector('.question-panel,#floor .maze-question') && pics.length===d.participantIds.length &&
         d.participantIds.every(id=>{const v=byZone(id,'.maze-personal-view'),m=byZone(id,'.maze-select-map');
           const h=byZone(id,'.zone-header'),vr=v.getBoundingClientRect();
@@ -248,12 +257,35 @@ const probe=async function(){
             [...h.querySelectorAll('.scientist-name,.player-game-title,.player-game-clock,.zone-result-heading,.zone-result-detail')].every(n=>{
               const range=document.createRange();range.selectNodeContents(n);
               return [...range.getClientRects()].every(r=>apart(r,vr) && contained(r,h.getBoundingClientRect()));
-            }) && v.querySelector('svg') && m.children.length===d.currentRound.question.layout.length**2 && v.offsetTop+v.offsetHeight<=m.offsetTop;}),
+            }) && v.querySelector('img').naturalWidth>0 && m.style.backgroundImage.includes('image/svg+xml') &&
+              m.children.length===(d.phase==='round_results'?1:d.currentRound.question.layout.join('').split('.').length-1) && v.offsetTop+v.offsetHeight<=m.offsetTop;}),
         d.participantIds.length+' individual maze views above maps without extra walls: '+d.currentRound.question.layout.length+'×'+d.currentRound.question.layout.length+' '+d.phase);
     }
     renderNow(field.lockedMaze);
     const lockedOverlay=byZone('P1','.answer-error-overlay');
     check(lockedOverlay && apart(lockedOverlay.getBoundingClientRect(),byZone('P1','.maze-personal-view').getBoundingClientRect()) && !byZone('P2','.answer-error-overlay'),'wrong-answer countdown covers only the answering area of the affected player');
+    renderNow(field.unlockedMaze);
+    check(!byZone('P1','.answer-error-overlay') && byZone('P1','.maze-locate-confirm'),'lock expires and the maze controls remain available');
+    for(const [preview,tutorial] of field.intros){
+      const id=preview.selectedGame, guide=getGameTutorial(id,preview.gameRules.games[id]);
+      renderNow(preview);
+      const intro=document.querySelector('.shared-preview-intro'), actions=document.querySelector('.shared-preview-actions');
+      const range=document.createRange();range.selectNodeContents(intro);
+      const textRects=[...range.getClientRects()].filter(r=>r.width&&r.height);
+      check(intro.querySelector('p').textContent===guide.goal && intro.querySelector('small').textContent===guide.schedule &&
+        textRects.every(r=>contained(r,actions.getBoundingClientRect()) &&
+          [...actions.querySelectorAll('.shared-preview-wall-action')].every(b=>apart(r,b.getBoundingClientRect()))), id+' preview shows objective and timing clear of both live buttons');
+      renderNow(tutorial);
+      check([...document.querySelectorAll('.tutorial-wall')].length===4 &&
+        [...document.querySelectorAll('.tutorial-wall')].every(w=>
+          [...w.querySelectorAll('.tutorial-step-copy>span')].every((span,i)=>span.textContent===guide.steps[i] &&
+            contained(span.getBoundingClientRect(),w.getBoundingClientRect())) &&
+          w.querySelector('.tutorial-schedule-label').textContent===guide.schedule),id+' tutorial displays matching rules on four walls');
+    }
+    renderNow(field.wallBatch[0]);const batchWalls=[...document.querySelectorAll('.zone[data-zone-id]')];
+    renderNow(field.wallBatch[1]);
+    check(batchWalls.length===8 && batchWalls.every(w=>w.isConnected!==['P2','P7'].includes(w.dataset.zoneId)) &&
+      ['P2','P7'].every(id=>byZone(id,'.cube-player-model img').src.endsWith('v3-0.png')),'simultaneous model rotations change only the two active walls');
     // Read the center of the button after the actual rotated wall and viewport transforms.
     const point=async(game,node)=>{
       const [b,v]=[node,document.querySelector('#venue')].map(n=>n.getBoundingClientRect());
@@ -278,7 +310,10 @@ const probe=async function(){
     check((await point('solid_puzzle',byZone('P1','.puzzle-confirm'))).playerViews.P1.done,'pressing the separate upper-right puzzle confirm submits the selected piece');
     renderNow(field.map_view);
     const correct=field.results.map_view.results[0].answer.correct;
-    await point('map_view',byZone('P1','.maze-select-cell[aria-label^="'+correct.cell+'，"]'));
+    const mapWall=byZone('P1','.maze-select-map'),neighbour=byZone('P2','.maze-select-map');
+    const picked=await point('map_view',byZone('P1','.maze-select-cell[aria-label^="'+correct.cell+'，"]'));
+    renderNow(picked);
+    check(mapWall===byZone('P1','.maze-select-map') && neighbour===byZone('P2','.maze-select-map') && mapWall.querySelector('.selected')?.dataset.cell===correct.cell,'picking a cell moves only the marker on the existing map');
     const headingIndex=field.map_view.gameRules.games.map_view.mazeHeadingButtons.findIndex(b=>b.heading===correct.heading);
     await point('map_view',document.querySelectorAll('[data-zone-id="P1"] .maze-heading-button')[headingIndex]);
     const answered=await point('map_view',byZone('P1','.maze-locate-confirm'));

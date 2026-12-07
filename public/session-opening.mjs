@@ -5,9 +5,9 @@ export const LOBBY_ARRIVAL_MS = 3000;
 export const OPENING_PAGES = [
   { id: 'welcome', start: 2000, end: 7000, eyebrow: '光域 704', title: '腦力競賽', subtitle: '一起觀察、記憶、推理，迎接你的腦力挑戰。' },
   { id: 'introduction', start: 7000, end: 17000, eyebrow: '遊戲介紹', title: '動動腦，也動動腳', lines: [
-    '一起選擇遊戲，在自己的玩家區觀察題目、完成挑戰。',
-    '依畫面提示，踩踏地板或輕觸牆面作答。',
-    '每款遊戲都有教學；看懂玩法，再一起挑戰高分！'
+    '一起在牆上選遊戲、看玩法，再到自己的站位作答。',
+    '看完教學，任一人按住地板中央的「長按開始」就能開始。',
+    '遊戲中，站位旁的地板顯示你的累積總分。'
   ] },
   { id: 'safety', start: 17000, end: 35000, eyebrow: '場地安全須知 1／2', title: '輕踩、輕觸，保護自己也保護設備', prohibitions: [
     { image: '/icons/safety/no-striking.png', label: '禁止拍打・拳打' },

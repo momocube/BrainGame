@@ -25,7 +25,7 @@ function mazeViewSvg(question) {
  * Keep answer keys and private player state inside the game engine until results.
  */
 export function createStageSnapshot(engine, rules, zones) {
-  const snapshot = engine.snapshot();
+  const snapshot = engine.snapshot({ includeRound: false });
   snapshot.finalRankings = engine.finalRankings();
   snapshot.gameRules = rules;
   snapshot.reservedRects = structuredClone(zones.reservedRects ?? []);

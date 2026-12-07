@@ -11,9 +11,9 @@ const tutorials = {
     schedule: `每輪 ${number(config, "playSeconds", 120)} 秒・共 ${number(config, "rounds", 5)} 輪`
   }),
   zero_sum_grid: (config) => ({
-    goal: "找出總和為 0 的所有相鄰 2×2 方格；重疊的方格也要分別計數。",
+    goal: "在題目牆找出總和為 0 的相鄰 2×2 方格，到自己的鍵盤輸入個數；重疊也要算。",
     steps: [
-      `觀察題目區的 ${number(config, "boardColumns", 5)}×${number(config, "boardRows", 5)} 數字盤，檢查每個相鄰 2×2 區塊；重疊也要計數。`,
+      `先看題目牆的 ${number(config, "boardColumns", 5)}×${number(config, "boardRows", 5)} 數字盤，檢查每個相鄰 2×2 區塊；重疊也要計數。`,
       "將每個 2×2 區塊的四個數字相加，計算總和為 0 的區塊有幾個。",
       `輸入區塊總數再確認；答錯清空輸入、鎖答 ${number(config, "wrongAnswerLockSeconds", 5)} 秒，倒數照常。`
     ],
@@ -23,7 +23,7 @@ const tutorials = {
     goal: "數出立體模型實際使用的小方塊總數。",
     steps: [
       "每位玩家的答題牆會顯示同一個可旋轉的 3D 方塊模型。",
-      "用模型上下左右的按鈕觀察，每按一次旋轉 90 度；每根柱子都是實心。",
+      "用模型右側的四向鍵觀察，每按一次旋轉 90 度；每根柱子都是實心。",
       `輸入小方塊總數，再按數字鍵盤右上方的確定；答錯清空輸入並鎖答 ${number(config, "wrongAnswerLockSeconds", 5)} 秒。`
     ],
     schedule: `每輪 ${number(config, "playSeconds", 60)} 秒・共 ${number(config, "rounds", 10)} 輪`
@@ -31,19 +31,19 @@ const tutorials = {
   solid_puzzle: (config) => ({
     goal: `轉動牆面上的 3D 立體題目，從 ${number(config, "optionCount", 6)} 個 3D 零件中找出能補滿缺口的形狀。`,
     steps: [
-      "用題目模型上下左右的按鈕旋轉，每按一次旋轉 90 度。",
+      "用題目模型右側的四向鍵旋轉，每按一次旋轉 90 度。",
       "題目呈現現有物件；從六個 3D 零件中找出能補滿外框的形狀，可旋轉、不能鏡像或拆開。",
       `點選 A–F 再按零件選區右上方的確定；確認前可改選。答錯清除選取、鎖答 ${number(config, "wrongAnswerLockSeconds", 5)} 秒，選項保留。`
     ],
     schedule: `每輪 ${number(config, "playSeconds", 30)} 秒・共 ${number(config, "rounds", 20)} 輪`
   }),
   memory_poker: (config) => ({
-    goal: `記住 ${number(config, "memoryCards", 16)} 張牌的位置，選 ${number(config, "selectedCardsRequired", 2)} 張與 ${number(config, "communityCards", 3)} 張公共牌合併，以德州撲克五張牌型比較。`,
+    goal: `在自己的牆上記住 ${number(config, "memoryCards", 16)} 張牌的位置；蓋牌後選 ${number(config, "selectedCardsRequired", 2)} 張，搭配 ${number(config, "communityCards", 3)} 張公共牌比牌型。`,
     steps: [
       number(config, 'communityRevealSeconds', 0) > 0
         ? `先看公共牌，再記憶 ${number(config, 'memoryCards', 16)} 張牌 ${number(config, 'memorySeconds', 20)} 秒。`
-        : `先記憶 ${number(config, 'memoryCards', 16)} 張牌 ${number(config, 'memorySeconds', 20)} 秒；此時不顯示公共牌，不能選牌。`,
-      `蓋牌後在自己的牆上公開 ${number(config, 'communityCards', 3)} 張公共牌；選 ${number(config, 'selectedCardsRequired', 2)} 個位置並確認鎖定，組成 ${number(config, 'communityCards', 3) + number(config, 'selectedCardsRequired', 2)} 張牌。不同玩家可選同張。`,
+        : `先記憶 ${number(config, 'memoryCards', 16)} 張牌 ${number(config, 'memorySeconds', 20)} 秒；下方灰牌顯示【即將揭曉公共牌】，此時不能選牌。`,
+      `蓋牌後，下方置中的 ${number(config, 'communityCards', 3)} 張公共牌原地亮起。選 ${number(config, 'selectedCardsRequired', 2)} 個位置並確認鎖定，組成 ${number(config, 'communityCards', 3) + number(config, 'selectedCardsRequired', 2)} 張牌。不同玩家可選同張。`,
       "選滿者到時自動提交；少選者得 0 分。依德州牌型、點數比大小；同分平手，不比花色或選牌速度。"
     ],
     schedule: `記憶 ${number(config, "memorySeconds", 20)} 秒・選牌 ${number(config, "selectionSeconds", 10)} 秒・揭曉 ${number(config, "revealCountdownSeconds", 3)} 秒・共 ${number(config, "rounds", 5)} 輪累積`
@@ -55,7 +55,7 @@ const tutorials = {
     steps: [
       '畫面中深色是牆、淺色是走道；牆上缺口是岔路，地板橫線一條代表一格，用來數距離。',
       config.answerMode === 'direct_map_cell'
-        ? '在答題牆點選一個走道格，再選北、東、南或西，最後按確認。'
+        ? (config.mazeViewRect ? '看自己牆面上方的走廊，在下方地圖點走道格，選方向，再按右側「確定」。' : '在答題牆點選走道格，再選北、東、南或西，最後按確定。')
         : '地圖上有 1–6 號選項，箭頭是面向的方向。點選號碼，再按上方確定。',
       config.answerMode === 'direct_map_cell'
         ? `位置或方向答錯會清除選取並鎖答 ${number(config, 'wrongAnswerLockSeconds', 5)} 秒。`

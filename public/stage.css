@@ -198,6 +198,10 @@
 .shared-preview-wall-action{width:224px;height:224px;border:4px solid;border-radius:50%;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:7px;text-align:center;box-shadow:0 8px 28px #0009}
 .shared-preview-wall-action strong{font-size:40px;line-height:1.35;font-weight:900}
 .shared-preview-wall-action small{font-size:18px;line-height:1.15;color:inherit}
+.shared-preview-intro{position:absolute;inset:12px 24px auto;height:246px;display:flex;flex-direction:column;justify-content:center;align-items:center;gap:8px;text-align:center;color:#f4fcff;pointer-events:none}
+.shared-preview-intro strong{font-size:38px;line-height:1.2}
+.shared-preview-intro p{margin:0;font-size:27px;line-height:1.35;font-weight:700;text-wrap:pretty}
+.shared-preview-intro small{font-size:21px;line-height:1.3;color:#bde6eb}
 .shared-preview-wall-confirm{border-color:#8ce8dc;background:#147d70;color:#f3fffd}
 .shared-preview-wall-cancel{border-color:#d796a2;background:#62313e;color:#fff4f5}
 
@@ -439,7 +443,7 @@
 .player-results-content .zone-result-detail{font-size:22px;line-height:26px;color:#d4e2f3;white-space:nowrap}
 
 /* Clip transformed countdown glyphs and their shadows at each physical surface. */
-.floor,.zone,.question-panel{contain:paint;isolation:isolate;clip-path:inset(0)}
+.floor,.zone,.question-panel{contain:layout paint;isolation:isolate;clip-path:inset(0)}
 .zone-inner,.question-content{clip-path:inset(0)}
 
 .shared-lobby-heading{position:absolute;z-index:2;display:grid;place-items:center;font-size:88px;font-weight:900;line-height:1.1;color:#fff;text-align:center;pointer-events:none;overflow:hidden}
@@ -585,15 +589,15 @@
 
 /* The selected walkable cell and heading are individual touch controls. */
 .maze-personal-view{overflow:hidden;pointer-events:none}
-.maze-personal-view>svg{display:block;width:100%;height:100%}
+.maze-personal-view>img{display:block;width:100%;height:100%;object-fit:contain}
 .maze-complete-note,.maze-personal-caption{display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center}
 .maze-complete-note{gap:10px;font-size:26px}
 .maze-complete-note .floor-title{color:#8df2d7;font-size:44px}
 .maze-answer-caption.maze-personal-caption{right:auto;font-size:22px;line-height:1.25}
 .maze-personal-caption small{font-size:18px}
-.maze-select-map{display:grid;overflow:hidden;background:#1a2938;box-shadow:inset 0 0 0 5px #547086}
+.maze-select-map{display:grid;overflow:hidden;background:#1a2938 center / 100% 100% no-repeat}
 .maze-select-cell{position:relative;display:grid;place-items:center;min-width:0;min-height:0;border:1px solid #32465b;background:#1d2c3b}
-.maze-select-cell.open{background:#dce7ed;border-color:#91a6b4}
+.maze-select-cell.open{background:transparent;border:0}
 .maze-select-cell.selected{z-index:1;outline:3px solid #19a88f;outline-offset:-3px;background:#a9f0d9}
 .maze-select-marker{display:grid;place-items:center;width:75%;height:75%;border:2px solid #fff;border-radius:50%;background:#087f8c;color:#fff;font-size:clamp(14px,2.2vw,28px);font-weight:900;line-height:1;box-shadow:0 2px 8px #0008}
 .maze-heading-button{font-size:24px}
@@ -614,14 +618,14 @@
 .tutorial-step-copy>span{font-size:20px;line-height:1.3;color:#c3d5e9}
 
 .tutorial-four-way{position:relative;padding-bottom:64px}
-.tutorial-four-way>svg,.tutorial-four-way>.tutorial-orthographic{width:440px;height:220px;flex:none}
+.tutorial-four-way>svg,.tutorial-four-way>.tutorial-orthographic{position:absolute;left:4px;top:30px;width:400px;height:270px}
 .tutorial-four-way>.tutorial-orthographic>svg{width:100%;height:100%}
 .tutorial-four-way>.tutorial-demo-caption,.tutorial-four-way>.tutorial-demo-confirm{position:absolute;bottom:0;left:50%;transform:translateX(-50%);white-space:nowrap}
-.tutorial-rotate-demo{position:absolute;display:grid;place-items:center;border:2px solid #63c9bc;border-radius:8px;background:#183c4b;font-size:24px;font-weight:800;width:96px;height:48px}
-.tutorial-rotate-demo.rotate-up{top:4px;left:272px}
-.tutorial-rotate-demo.rotate-down{top:300px;left:272px}
-.tutorial-rotate-demo.rotate-left{left:8px;top:150px}
-.tutorial-rotate-demo.rotate-right{right:8px;top:150px}
+.tutorial-rotate-demo{position:absolute;display:grid;place-items:center;border:2px solid #63c9bc;border-radius:8px;background:#183c4b;font-size:20px;font-weight:800;width:68px;height:56px}
+.tutorial-rotate-demo.rotate-up{top:56px;left:476px}
+.tutorial-rotate-demo.rotate-down{top:184px;left:476px}
+.tutorial-rotate-demo.rotate-left{left:404px;top:120px}
+.tutorial-rotate-demo.rotate-right{left:548px;top:120px}
 
 /* Field-test revision: reachable controls and personal answer reveals. */
 .cube-player-body>.model-rotate-button,.solid-player-body>.model-rotate-button{flex-direction:column;gap:3px;overflow:hidden}
