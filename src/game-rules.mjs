@@ -131,6 +131,11 @@ function validateModelControls(config, name) {
     }
     rects.push(control.rect);
   }
+  if (config.modelAutoRotateRect) {
+    const rect = config.modelAutoRotateRect;
+    assertRect(rect, name + '.modelAutoRotateRect', 640, 640);
+    if (rect.y < 128 || [...rects, config.numericEntryRect, config.numericKeypadRect, config.numericConfirmRect, config.choiceGridRect, config.confirmRect].some(other => other && rectsOverlap(other,rect))) throw new Error(name + ' 自動旋轉與其他控制重疊');
+  }
 }
 
 function validateCommon(common) {
@@ -362,12 +367,14 @@ function validateGameStructure(gameId, config) {
   if (gameId === 'minesweeper' && config.roundBoards) {
     if (!Array.isArray(config.roundBoards) || config.roundBoards.length !== 2 || config.rounds !== 2)
       throw new Error('踩地雷必須設定兩輪棋盤');
-    if (config.minesByRound.some(n => n > 8)) throw new Error('踩地雷每輪最多 8 顆地雷');
+    if (config.minesByRound[0] > 8) throw new Error('踩地雷第一輪最多 8 顆地雷');
+    if (config.minesByRound[1] > 10) throw new Error('踩地雷第二輪最多 10 顆地雷');
     if (config.sameBoardForAllPlayers || config.startSafeRadiusCells !== 1)
       throw new Error('踩地雷必須依個人首次揭露保留安全區');
     config.roundBoards.forEach((board, i) => {
       if (board?.size !== [6, 10][i]) throw new Error('踩地雷兩輪棋盤必須依序為 6×6、10×10');
       assertInteger(board.minOpening, 'minesweeper.minOpening', 1, board.size ** 2 - 9);
+      if (board.maxRevealPerClick !== undefined) assertInteger(board.maxRevealPerClick, 'minesweeper.maxRevealPerClick', 1, board.size ** 2);
       assertInteger(board.maxOpening, 'minesweeper.maxOpening', board.minOpening, board.size ** 2 - 9);
     });
   } else if (gameId === 'minesweeper') {
@@ -636,10 +643,11 @@ export function getEditableRuleSettings(rules) {
 
 // Preserve compatible staff preferences when upgrading the old mine and grid schedules.
 export function applySavedRuleSettings(rules, settings) {
-  const versions = ['1.0.27','1.0.28','1.0.29','1.0.30','1.0.31','1.0.32','1.0.33','1.0.34','1.0.35'];
+  const versions = ['1.0.27','1.0.28','1.0.29','1.0.30','1.0.31','1.0.32','1.0.33','1.0.34','1.0.35','1.0.36'];
   const from = versions.indexOf(settings?.rulesVersion), to = versions.indexOf(rules.rulesVersion);
   if (to >= 2 && from >= 0 && from < to && isRecord(settings.games)) {
     const games = { ...settings.games };
+    if (rules.rulesVersion === '1.0.36' && JSON.stringify(games.minesweeper?.minesByRound) === '[6,8]') games.minesweeper = {...games.minesweeper,minesByRound:[...rules.games.minesweeper.minesByRound]};
     if (settings.rulesVersion === '1.0.27' && isRecord(games.minesweeper)) {
       const {enabled} = games.minesweeper;
       games.minesweeper = enabled === undefined ? {} : {enabled};

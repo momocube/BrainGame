@@ -1,3 +1,4 @@
+import {autoYawAt} from '../public/auto-rotation.mjs';
 import {rankScores,settledStandings} from '../public/standings.mjs';
 import { generateObjectQuestion, objectProjectionSignature } from '../public/object-views.mjs';
 import { matchingRectangles, sumGridQuestion } from './sum-grid.mjs';
@@ -159,6 +160,11 @@ function difficultyBand(config, round) {
   return band;
 }
 
+function autoControlHit(config, layout, u, v) {
+  const r = config?.modelAutoRotateRect, x = u * layout.localDesignWidth, y = v * layout.localDesignHeight;
+  return r && x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
+}
+
 function mineBoardWithMines(cols, rows, anchor, mines) {
   const mineSet = new Set(mines);
   const numbers = Array.from({ length: cols * rows }, (_, index) => mineSet.has(index) ? -1 :
@@ -179,7 +185,7 @@ function makeMineBoard(round, config, randomInt, firstCell = null) {
   const candidates = Array.from({ length: cols * rows }, (_, i) => i).filter(i =>
     Math.max(Math.abs(i % cols - x), Math.abs(Math.floor(i / cols) - y)) > config.startSafeRadiusCells);
   // Prefer a natural flood within the opening band. On a sparse board an oversized
-  // flood can be used with the first-click limit; all later blank cells flood normally.
+  // flood can be used with the opening cap; the solver uses the same per-tap limits as play.
   let spare = null;
   for (let attempt = 0; attempt < (spec ? 32 : 5000); attempt++) {
     const board = mineBoardWithMines(cols, rows, anchor, shuffle(candidates, randomInt).slice(0, mineCount));
@@ -188,7 +194,7 @@ function makeMineBoard(round, config, randomInt, firstCell = null) {
     if (opening.safeProgress < (spec?.minOpening ?? 0)) continue;
     const oversized = opening.safeProgress > (spec?.maxOpening ?? config.maxInitialRevealCells ?? Infinity);
     if (oversized && (!spec || spare)) continue;
-    if (!canSolveMinesWithoutGuessing(board, spec?.maxOpening)) continue;
+    if (!canSolveMinesWithoutGuessing(board, spec?.maxOpening, spec?.maxRevealPerClick)) continue;
     if (!oversized) return board;
     spare = board;
   }
@@ -627,8 +633,9 @@ function gridNeighbors(index, cols, rows) {
 
 function revealSafe(board, player, index, limit = Infinity) {
   if (player.flags.includes(index) || player.revealed.includes(index) || board.mines.includes(index)) return;
+  const end = player.revealed.length + limit;
   const queue = [index], seen = new Set();
-  while (queue.length && player.revealed.length < limit) {
+  while (queue.length && player.revealed.length < end) {
     const current = queue.shift();
     if (seen.has(current) || player.flags.includes(current) || player.revealed.includes(current) || board.mines.includes(current)) continue;
     seen.add(current); player.revealed.push(current);
@@ -637,7 +644,7 @@ function revealSafe(board, player, index, limit = Infinity) {
   player.safeProgress = player.revealed.length - (player.hits?.length ?? 0);
 }
 
-function canSolveMinesWithoutGuessing(board, openingLimit) {
+function canSolveMinesWithoutGuessing(board, openingLimit, laterLimit) {
   const player = { revealed: [], flags: [], safeProgress: 0 };
   const knownMines = new Set();
   revealSafe(board, player, board.anchor, openingLimit);
@@ -672,7 +679,7 @@ function canSolveMinesWithoutGuessing(board, openingLimit) {
     for (const cell of newMines) knownMines.add(cell);
     const safeCells = [...safe].filter((cell) => !player.revealed.includes(cell));
     if (!safeCells.length && !newMines.length) return false;
-    for (const cell of safeCells) revealSafe(board, player, cell);
+    for (const cell of safeCells) revealSafe(board, player, cell, laterLimit);
   }
   return player.safeProgress === target;
 }
@@ -833,7 +840,7 @@ function validateGeneratedQuestion(gameId, round, question, rules, seed) {
     if (opening.safeProgress < (spec?.minOpening ?? 0) || opening.safeProgress > (spec?.maxOpening ?? config.maxInitialRevealCells ?? Infinity)) {
       generatedQuestionError(`踩地雷第 ${round} 輪首揭格數不符規則`);
     }
-    if (!canSolveMinesWithoutGuessing(question, spec?.maxOpening)) generatedQuestionError(`踩地雷第 ${round} 輪無法依規則推理完成`);
+    if (!canSolveMinesWithoutGuessing(question, spec?.maxOpening, spec?.maxRevealPerClick)) generatedQuestionError(`踩地雷第 ${round} 輪無法依規則推理完成`);
     return;
   }
 
@@ -1612,7 +1619,12 @@ export class GameEngine {
     if (actionAtMs >= round.limitMs) return;
     const gameId = round.gameId;
     const audioBefore = structuredClone(player);
-    if (action.type === 'rotate_model' && ['cube_count', 'solid_puzzle'].includes(gameId)) this.rotateModelAction(player, action);
+    if (action.type === 'toggle_auto_rotate') {
+      if (!['cube_count','solid_puzzle'].includes(gameId) || !this.rules.games[gameId].modelAutoRotateRect || round.question.imageSet !== 'v2') return;
+      const previous = player.autoRotation;
+      player.autoRotation = {offset: autoYawAt(previous, actionAtMs), since: previous?.since == null ? actionAtMs : null};
+    }
+    else if (action.type === 'rotate_model' && ['cube_count', 'solid_puzzle'].includes(gameId)) this.rotateModelAction(player, action);
     else if (gameId === 'zero_sum_grid' || gameId === 'cube_count') this.numericAction(player, action, gameId, actionAtMs);
     else if (gameId === 'minesweeper') this.mineAction(player, action, actionAtMs);
     else if (gameId === 'solid_puzzle' || gameId === 'map_view') this.choiceAction(player, action, gameId, actionAtMs);
@@ -1713,7 +1725,7 @@ export class GameEngine {
       player.penaltyMs += this.rules.games.minesweeper.penaltySecondsPerDistinctMine * 1000;
       return;
     }
-    revealSafe(board, player, index, opening ? spec?.maxOpening : Infinity);
+    revealSafe(board, player, index, opening ? spec?.maxOpening : spec?.maxRevealPerClick);
     if (player.safeProgress === board.cols * board.rows - board.mines.length) player.doneAtMs = actionAtMs;
   }
 
@@ -1897,6 +1909,9 @@ export class GameEngine {
     }
     if (phase !== 'playing' || !player) return;
     const gameId = this.state.currentRound.gameId;
+    if (autoControlHit(this.rules.games[gameId],layout,u,v)) {
+      this.act(zoneId,{type:'toggle_auto_rotate'},eventElapsedMs); return;
+    }
     if (gameId==='cup_shuffle') {
       const action=cupTarget(this.state.currentRound.question.rows,x,y);
       if (action) this.act(zoneId,action,eventElapsedMs);
@@ -2101,8 +2116,13 @@ export class GameEngine {
                 c.phaseRevision===contact.phaseRevision && c.cupControl===contact.cupControl);
             }
           }
+          const current = this.state.currentRound;
+          contact.autoControl = source === 'touch' && this.state.phase === 'playing' && current &&
+            autoControlHit(this.rules.games[current.gameId], this.rules.common.layout, position.u, position.v);
+          const repeatedAuto = contact.autoControl && [...this.contacts.values()].some(c => c.autoControl && c.source === source &&
+            c.zoneId === contact.zoneId && c.phaseRevision === contact.phaseRevision);
           this.contacts.set(key, contact);
-          if (!contact.requiresHold && !repeatedCup) effects.push({ ...contact, edge: continuation ?? sample?.target, heldMs: 0 });
+          if (!contact.requiresHold && !repeatedCup && !repeatedAuto) effects.push({ ...contact, edge: continuation ?? sample?.target, heldMs: 0 });
         }
       } else if (event.phase === 'move') {
         const contact = this.contacts.get(String(event.id));

@@ -49,7 +49,7 @@ const ruleFieldLabels = {
   revealCountdownSeconds: '揭曉倒數（秒）', answerSeconds: '作答時間（秒）',
   heartsPerRound: '每輪心數', optionCount: '選項數',
   minimumDistinctVisibleClues: '至少可見線索數',
-  minesByRound: '每輪地雷數（1–8 顆）', numberCountByRound: '每輪數字數',
+  minesByRound: '每輪地雷數（第一輪最多 8 顆，第二輪最多 10 顆）', numberCountByRound: '每輪數字數',
   memorySecondsByRound: '每輪記憶秒數', difficultyBands: '難度級距'
 };
 

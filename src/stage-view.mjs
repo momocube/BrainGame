@@ -1,3 +1,4 @@
+import {autoYawAt} from '../public/auto-rotation.mjs';
 import { cupPublic } from './cup-shuffle.mjs';
 import { pokerTiming, pokerStage } from '../public/poker-timing.mjs';
 import { scientistForPlayer, playerName } from '../public/scientists.mjs';
@@ -81,6 +82,10 @@ export function createStageSnapshot(engine, rules, zones) {
       eliminated: player.eliminatedAtMs != null,
       error: player.lastError ?? null
     });
+    if (animatedModel && rules.games[gameId].modelAutoRotateRect) {
+      view.autoYaw = autoYawAt(player.autoRotation, player.doneAtMs ?? elapsedMs);
+      view.autoSpinning = player.autoRotation?.since != null && !view.done && !engine.state.exitConfirmation && engine.state.phase === 'playing';
+    }
     if (animatedModel && player.rotationAngles) {
       view.rotationAngles = {...player.rotationAngles};
       view.rotationTrail = structuredClone(player.rotationTrail ?? []);

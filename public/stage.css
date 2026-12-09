@@ -678,3 +678,5 @@
 .slither-rule-note{position:absolute;left:16px;right:16px;bottom:8px;text-align:center;font-size:22px;font-weight:700;line-height:1.23;color:#d3ebe7;pointer-events:none;text-wrap:balance}
 .right-maze-question.question-content-playing{grid-template-rows:76px minmax(0,1fr)}
 .right-maze-question .round-timer{font-size:56px;line-height:64px}
+
+.model-rotate-button.auto-rotate[aria-pressed="true"]{background:#176950;border-color:#8ff1c6}

@@ -16,6 +16,6 @@ export function wallContentKey(panel, directMaze, animatedModel = false) {
   if (!panel) return '';
   // The clock, lock countdown and numeric readout update in place. Only a direct maze
   // can update its selection marker without rebuilding controls; all other choices are structural.
-  const { lockRemainingMs, entry, selection, cups, camera, rotationAngles, rotationTrail, ...content } = panel;
+  const { lockRemainingMs, entry, selection, cups, camera, autoYaw, rotationAngles, rotationTrail, ...content } = panel;
   return JSON.stringify([content, !animatedModel && camera, !directMaze && selection, lockRemainingMs > 0]);
 }
