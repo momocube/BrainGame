@@ -139,8 +139,8 @@ test('game rules enforce playable bounds for map and mine settings', () => {
   assert.throws(() => applyEditableRuleSettings(defaults, noClues), /不允許從後台修改/);
 
   const tooManyMines = getEditableRuleSettings(defaults);
-  tooManyMines.games.minesweeper.minesByRound[1] = 9;
-  assert.throws(() => applyEditableRuleSettings(defaults, tooManyMines), /最多 8 顆/);
+  tooManyMines.games.minesweeper.minesByRound[1] = 11;
+  assert.throws(() => applyEditableRuleSettings(defaults, tooManyMines), /最多 10 顆/);
 });
 
 test('common timing, scoring, and input geometry reject malformed runtime settings', () => {
@@ -235,7 +235,7 @@ test('legacy 4+3 poker snapshots remain valid for recovery while new defaults us
 });
 
 test('mine opening limits cannot be fractional, inverted or exceed the available safe cells', () => {
-  for (const cap of [8,-1,14.5,'14',36]) {
+  for (const cap of [3,-1,4.5,'4',36]) {
     const r=changedRules(r=>{r.games.minesweeper.roundBoards[0].maxOpening=cap;});
     assert.throws(()=>validateGameRules(r),/maxOpening/);
   }
