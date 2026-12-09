@@ -1,6 +1,8 @@
 # 704 腦力競賽
 
-v56 網頁版：Windows 可攜包解壓後雙擊 **704-Brain-Game.exe**，會開啟控制台與遊戲兩個一般瀏覽器分頁。單螢幕切換分頁，雙螢幕可將遊戲分頁拖到第二台，以滑鼠點選遊玩。[網頁版操作說明](docs/現場測試包說明.md)
+[直接線上遊玩](https://momocube.github.io/BrainGame/)：不需安裝，按「開啟遊戲與控制台」。每個瀏覽器各自開場。重新產生靜態站台可執行 `node hosting/build-pages.mjs`，產物在 `out/pages`。
+
+v58 離線網頁版：Windows 可攜包解壓後雙擊 **704-Brain-Game.exe**，會開啟控制台與遊戲兩個一般瀏覽器分頁。單螢幕切換分頁，雙螢幕可將遊戲分頁拖到第二台，以滑鼠點選遊玩。[網頁版操作說明](docs/現場測試包說明.md)
 
 從原始碼啟動：使用 Node.js 22.13 或更新版本，在本目錄執行 `npm start`。控制台預設為 `http://127.0.0.1:7041/`，遊戲為 `/stage`；`npm start -- --no-open` 只開服務，Ctrl+C 關閉。網頁版資料在 `data/web`。
 
