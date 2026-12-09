@@ -15,6 +15,21 @@ function start(round=1,players=1){const e=new GameEngine({rules,zones,seedFactor
 const pub=e=>createStageSnapshot(e,rules,zones);
 const tap=(e,p,i)=>{const q=e.state.currentRound.question;const {x,y}=slotPoint(q.rows,i);e.coordinateAction(p,x/640,y/640);};
 const confirm=(e,p)=>e.coordinateAction(p,(confirmRect.x+confirmRect.width/2)/640,(confirmRect.y+30)/640);
+test('three equal right-wall columns cover the paired face 4 slots without touching the entrance',()=>{
+  for(const count of [1,4,8]){
+    const e=new GameEngine({rules,zones});e.startSession({initialPlayerCount:count});advance(e,3500);
+    const wall=e.menuZones.find(z=>z.id==='right-wall-menu');
+    assert.deepEqual(wall.rect,{x:1408,y:2048,width:1280,height:640});
+    const options=['slitherlink','cup_shuffle','random'];
+    for(let offset=0.5;offset<1280;offset+=1){
+      const pos=e.canvasPosition(4,[2304,3328-(2688-offset)]);
+      assert.equal(pos.zoneId,wall.id);
+      assert.equal(e.lobbyGameAt(pos.zoneId,pos.u,pos.v),options[Math.floor(offset*3/1280)]);
+    }
+    assert.equal(e.canvasPosition(4,[2304,3328-1407]),null);
+    assert.equal(zones.players.at(-1).rect.width,640);
+  }
+});
 test('five tiers conserve balls, separate lanes, and really carry each mixed-grid ball across a row',()=>{
   for(let round=1;round<=5;round++){
     const shapes=new Set(),destinations=new Set();
