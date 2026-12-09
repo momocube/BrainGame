@@ -1,0 +1,852 @@
+{
+  "rulesVersion": "1.0.35",
+  "status": "prototype_in_progress",
+  "updatedAt": "2026-12-08",
+  "common": {
+    "sessionDurationSeconds": 2700,
+    "countdownSeconds": 3,
+    "roundResultsSeconds": 5,
+    "resumeCountdownSeconds": 3,
+    "readyHoldSeconds": 1,
+    "joinAllowedState": "lobby",
+    "maxAnswerZones": 8,
+    "minimumParticipantsToPlay": 1,
+    "tutorialTimeoutSeconds": null,
+    "sessionClockIncludesLobbyTutorialAndResults": true,
+    "freezeAllClocksWhilePausedAndResuming": true,
+    "hideQuestionWhilePaused": true,
+    "sessionExpiryDuringRound": "finish_current_round_and_results",
+    "sessionExpiryBeforeRound": "final_results",
+    "sessionExpiryDuringRoundResults": "finish_results_then_final",
+    "participantRoster": "freeze_for_game_set",
+    "timedHintsEnabled": false,
+    "floorInputEnabled": true,
+    "inputTrigger": "down_once_then_release",
+    "sameZoneMultiControlBatch": "reject_without_penalty",
+    "deadlineComparison": "received_active_time_strictly_less_than_deadline",
+    "timingPrecisionMilliseconds": 1,
+    "earlyFinishEvaluation": "after_processing_entire_input_batch",
+    "scoring": {
+      "formula": "participant_count_minus_rank",
+      "ties": "average_occupied_rank_points",
+      "storageUnitsPerPoint": 2,
+      "normalizeAcrossGameTypes": false,
+      "gameSetBonusPoints": 0,
+      "unrankedIncompletePoints": 0,
+      "sessionScoreTies": "shared_rank"
+    },
+    "layout": {
+      "localDesignWidth": 640,
+      "localDesignHeight": 640,
+      "interactiveRowsOneBased": [
+        1,
+        8
+      ],
+      "statusRowsOneBased": [
+        9,
+        10
+      ],
+      "physicalRowNumbering": "bottom_to_top",
+      "localCoordinateOrigin": "top_left_y_down",
+      "interactiveRect": {
+        "x": 0,
+        "y": 128,
+        "width": 640,
+        "height": 512
+      },
+      "numericEntryRect": {
+        "x": 0,
+        "y": 128,
+        "width": 640,
+        "height": 144
+      },
+      "numericKeypadRect": {
+        "x": 0,
+        "y": 272,
+        "width": 640,
+        "height": 368
+      },
+      "statusRect": {
+        "x": 0,
+        "y": 0,
+        "width": 640,
+        "height": 128
+      },
+      "numericKeypadColumns": 4,
+      "numericKeypadRows": 4,
+      "numericKeypadKeys": [
+        "1",
+        "2",
+        "3",
+        "confirm",
+        "4",
+        "5",
+        "6",
+        "spacer",
+        "7",
+        "8",
+        "9",
+        "backspace",
+        "spacer",
+        "0",
+        "spacer",
+        "clear"
+      ],
+      "orientation": "per_zone_player_facing_view",
+      "geometrySource": "TouchService_704_profile",
+      "numericConfirmRect": {
+        "x": 480,
+        "y": 272,
+        "width": 160,
+        "height": 176
+      }
+    },
+    "joinHoldSeconds": 2
+  },
+  "games": {
+    "minesweeper": {
+      "displayName": "踩地雷",
+      "rounds": 2,
+      "playSeconds": 300,
+      "minesByRound": [
+        6,
+        8
+      ],
+      "boardRowNumbering": "top_to_bottom",
+      "startSafeRadiusCells": 1,
+      "sameBoardForAllPlayers": false,
+      "penaltySecondsPerDistinctMine": 3,
+      "wrongAnswerLockSeconds": 3,
+      "zeroFloodReveal": true,
+      "flagBlocksReveal": true,
+      "maxFlags": "mine_count",
+      "chordRevealEnabled": false,
+      "completion": "all_safe_cells_revealed",
+      "endCondition": "n_minus_one_correct_or_deadline_single_player_requires_completion",
+      "ranking": "finished_adjusted_time_then_incomplete_safe_reveal_count",
+      "zeroProgressPoints": 0,
+      "boardRect": {
+        "x": 96,
+        "y": 192,
+        "width": 448,
+        "height": 448
+      },
+      "toolbarRect": {
+        "x": 96,
+        "y": 128,
+        "width": 448,
+        "height": 64
+      },
+      "roundBoards": [
+        {
+          "size": 6,
+          "minOpening": 14,
+          "maxOpening": 18
+        },
+        {
+          "size": 10,
+          "minOpening": 9,
+          "maxOpening": 14
+        }
+      ],
+      "pointsPerCorrectFlag": 1
+    },
+    "zero_sum_grid": {
+      "displayName": "數方格",
+      "rounds": 5,
+      "playSeconds": 60,
+      "wrongAnswerLockSeconds": 5,
+      "clearInputOnWrongAnswer": true,
+      "numericInputMinimum": 0,
+      "numericInputMaximum": 99,
+      "endCondition": "n_minus_one_correct_or_deadline_single_player_requires_completion",
+      "ranking": "correct_completion_time",
+      "incompletePoints": 0,
+      "questionMode": "target_sum_rectangles",
+      "questionBank": "v1"
+    },
+    "cube_count": {
+      "imageBank": "progressive_v2",
+      "displayName": "3D 數方塊",
+      "rounds": 10,
+      "playSeconds": 60,
+      "wrongAnswerLockSeconds": 5,
+      "clearInputOnWrongAnswer": true,
+      "numericInputMinimum": 1,
+      "numericInputMaximum": 150,
+      "solidColumnsOnly": true,
+      "playerControlledCamera": true,
+      "fixedViewsVisibleFromStart": false,
+      "cameraAzimuthDegrees": [
+        45,
+        165,
+        285
+      ],
+      "cameraElevationDegrees": 30,
+      "modelRect": {
+        "x": 0,
+        "y": 128,
+        "width": 440,
+        "height": 288
+      },
+      "modelRotateButtons": [
+        {
+          "direction": "left",
+          "rect": {
+            "x": 445,
+            "y": 199,
+            "width": 62,
+            "height": 72
+          }
+        },
+        {
+          "direction": "right",
+          "rect": {
+            "x": 577,
+            "y": 199,
+            "width": 62,
+            "height": 72
+          }
+        },
+        {
+          "direction": "up",
+          "rect": {
+            "x": 511,
+            "y": 135,
+            "width": 62,
+            "height": 60
+          }
+        },
+        {
+          "direction": "down",
+          "rect": {
+            "x": 511,
+            "y": 275,
+            "width": 62,
+            "height": 60
+          }
+        }
+      ],
+      "numericEntryRect": {
+        "x": 352,
+        "y": 422,
+        "width": 180,
+        "height": 54
+      },
+      "numericKeypadRect": {
+        "x": 0,
+        "y": 484,
+        "width": 640,
+        "height": 156
+      },
+      "numericConfirmRect": {
+        "x": 540,
+        "y": 422,
+        "width": 96,
+        "height": 54
+      },
+      "endCondition": "n_minus_one_correct_or_deadline_single_player_requires_completion",
+      "ranking": "correct_completion_time",
+      "incompletePoints": 0,
+      "difficultyBands": [
+        {
+          "firstRound": 1,
+          "lastRound": 1,
+          "baseColumns": 3,
+          "baseRows": 2,
+          "heightMin": 0,
+          "heightMax": 2
+        },
+        {
+          "firstRound": 2,
+          "lastRound": 2,
+          "baseColumns": 3,
+          "baseRows": 3,
+          "heightMin": 0,
+          "heightMax": 2
+        },
+        {
+          "firstRound": 3,
+          "lastRound": 3,
+          "baseColumns": 4,
+          "baseRows": 3,
+          "heightMin": 0,
+          "heightMax": 2
+        },
+        {
+          "firstRound": 4,
+          "lastRound": 4,
+          "baseColumns": 4,
+          "baseRows": 4,
+          "heightMin": 0,
+          "heightMax": 2
+        },
+        {
+          "firstRound": 5,
+          "lastRound": 5,
+          "baseColumns": 4,
+          "baseRows": 4,
+          "heightMin": 0,
+          "heightMax": 3
+        },
+        {
+          "firstRound": 6,
+          "lastRound": 6,
+          "baseColumns": 5,
+          "baseRows": 4,
+          "heightMin": 0,
+          "heightMax": 3
+        },
+        {
+          "firstRound": 7,
+          "lastRound": 7,
+          "baseColumns": 5,
+          "baseRows": 5,
+          "heightMin": 0,
+          "heightMax": 3
+        },
+        {
+          "firstRound": 8,
+          "lastRound": 8,
+          "baseColumns": 6,
+          "baseRows": 5,
+          "heightMin": 0,
+          "heightMax": 3
+        },
+        {
+          "firstRound": 9,
+          "lastRound": 9,
+          "baseColumns": 6,
+          "baseRows": 5,
+          "heightMin": 0,
+          "heightMax": 4
+        },
+        {
+          "firstRound": 10,
+          "lastRound": 10,
+          "baseColumns": 6,
+          "baseRows": 6,
+          "heightMin": 0,
+          "heightMax": 4
+        }
+      ],
+      "answerRevealSeconds": 5,
+      "numericKeypadKeys": [
+        "1",
+        "2",
+        "3",
+        "backspace",
+        "4",
+        "5",
+        "6",
+        "clear",
+        "7",
+        "8",
+        "9",
+        "spacer",
+        "spacer",
+        "0",
+        "spacer",
+        "spacer"
+      ]
+    },
+    "solid_puzzle": {
+      "imageBank": "progressive_v2",
+      "questionMode": "rotatable_notch",
+      "displayName": "立體拼圖",
+      "rounds": 10,
+      "playSeconds": 30,
+      "optionCount": 6,
+      "choiceGridRect": {
+        "x": 0,
+        "y": 424,
+        "width": 640,
+        "height": 216
+      },
+      "choiceGridColumns": 3,
+      "choiceGridRows": 2,
+      "confirmRect": {
+        "x": 540,
+        "y": 342,
+        "width": 96,
+        "height": 76
+      },
+      "modelRect": {
+        "x": 0,
+        "y": 128,
+        "width": 440,
+        "height": 288
+      },
+      "modelRotateButtons": [
+        {
+          "direction": "left",
+          "rect": {
+            "x": 445,
+            "y": 199,
+            "width": 62,
+            "height": 72
+          }
+        },
+        {
+          "direction": "right",
+          "rect": {
+            "x": 577,
+            "y": 199,
+            "width": 62,
+            "height": 72
+          }
+        },
+        {
+          "direction": "up",
+          "rect": {
+            "x": 511,
+            "y": 135,
+            "width": 62,
+            "height": 60
+          }
+        },
+        {
+          "direction": "down",
+          "rect": {
+            "x": 511,
+            "y": 275,
+            "width": 62,
+            "height": 60
+          }
+        }
+      ],
+      "confirmationRequired": true,
+      "wrongAnswerLockSeconds": 5,
+      "removeWrongOptions": false,
+      "clearSelectionOnWrongAnswer": true,
+      "allOptionsSameCubeCount": true,
+      "allowRigidRotation": true,
+      "allowReflection": false,
+      "validateInsertionMotionPath": false,
+      "optionOrder": "seeded_per_player_fixed_for_round",
+      "endCondition": "n_minus_one_correct_or_deadline_single_player_requires_completion",
+      "ranking": "correct_completion_time",
+      "incompletePoints": 0,
+      "difficultyBands": [
+        {
+          "firstRound": 1,
+          "lastRound": 1,
+          "targetDimensions": [
+            3,
+            2,
+            2
+          ],
+          "missingCubesMin": 4,
+          "missingCubesMax": 4
+        },
+        {
+          "firstRound": 2,
+          "lastRound": 2,
+          "targetDimensions": [
+            4,
+            2,
+            2
+          ],
+          "missingCubesMin": 5,
+          "missingCubesMax": 5
+        },
+        {
+          "firstRound": 3,
+          "lastRound": 3,
+          "targetDimensions": [
+            3,
+            3,
+            2
+          ],
+          "missingCubesMin": 6,
+          "missingCubesMax": 6
+        },
+        {
+          "firstRound": 4,
+          "lastRound": 4,
+          "targetDimensions": [
+            4,
+            2,
+            3
+          ],
+          "missingCubesMin": 7,
+          "missingCubesMax": 7
+        },
+        {
+          "firstRound": 5,
+          "lastRound": 5,
+          "targetDimensions": [
+            3,
+            3,
+            3
+          ],
+          "missingCubesMin": 8,
+          "missingCubesMax": 8
+        },
+        {
+          "firstRound": 6,
+          "lastRound": 6,
+          "targetDimensions": [
+            4,
+            3,
+            3
+          ],
+          "missingCubesMin": 9,
+          "missingCubesMax": 9
+        },
+        {
+          "firstRound": 7,
+          "lastRound": 7,
+          "targetDimensions": [
+            4,
+            4,
+            3
+          ],
+          "missingCubesMin": 10,
+          "missingCubesMax": 10
+        },
+        {
+          "firstRound": 8,
+          "lastRound": 8,
+          "targetDimensions": [
+            4,
+            4,
+            4
+          ],
+          "missingCubesMin": 11,
+          "missingCubesMax": 11
+        },
+        {
+          "firstRound": 9,
+          "lastRound": 9,
+          "targetDimensions": [
+            4,
+            4,
+            4
+          ],
+          "missingCubesMin": 12,
+          "missingCubesMax": 12
+        },
+        {
+          "firstRound": 10,
+          "lastRound": 10,
+          "targetDimensions": [
+            4,
+            4,
+            4
+          ],
+          "missingCubesMin": 13,
+          "missingCubesMax": 13
+        }
+      ],
+      "answerRevealSeconds": 5
+    },
+    "memory_poker": {
+      "displayName": "記憶撲克",
+      "rounds": 5,
+      "deckSize": 52,
+      "jokers": 0,
+      "memoryCards": 16,
+      "memoryGridColumns": 4,
+      "memoryGridRows": 4,
+      "memorySeconds": 20,
+      "selectionSeconds": 10,
+      "revealCountdownSeconds": 3,
+      "communityCards": 3,
+      "communityCardsVisibleDuringMemory": false,
+      "selectedCardsRequired": 2,
+      "uniqueCardsAcrossMemoryAndCommunity": true,
+      "cardGridRect": {
+        "x": 160,
+        "y": 320,
+        "width": 320,
+        "height": 320
+      },
+      "selectionInfoRect": {
+        "x": 12,
+        "y": 200,
+        "width": 616,
+        "height": 116
+      },
+      "confirmRect": {
+        "x": 0,
+        "y": 128,
+        "width": 640,
+        "height": 68
+      },
+      "sameCardMayBeSelectedByDifferentPlayers": true,
+      "samePositionTwiceForOnePlayer": false,
+      "confirmationLocksSelection": true,
+      "autoSubmitCompleteSelectionAtDeadline": true,
+      "replaceSelectionOnThirdCardTap": false,
+      "selectedCardsRemainHiddenUntilResults": true,
+      "incompletePoints": 0,
+      "endCondition": "fixed_phase_schedule",
+      "ranking": "standard_five_card_high_hand_with_kickers",
+      "suitsBreakTies": false,
+      "selectionSpeedBreaksTies": false,
+      "aceLowStraightAllowed": true,
+      "wrapAroundStraightAllowed": false,
+      "communityRevealSeconds": 0,
+      "dealCategoryWeights": [
+        0,
+        0,
+        15,
+        10,
+        30,
+        25,
+        15,
+        3,
+        2
+      ]
+    },
+    "map_view": {
+      "displayName": "迷宮定位",
+      "rounds": 20,
+      "playSeconds": 30,
+      "optionCount": 6,
+      "mapPanelRect": {
+        "x": 0,
+        "y": 128,
+        "width": 640,
+        "height": 256
+      },
+      "choiceGridRect": {
+        "x": 0,
+        "y": 192,
+        "width": 640,
+        "height": 448
+      },
+      "choiceGridColumns": 2,
+      "choiceGridRows": 3,
+      "confirmRect": {
+        "x": 0,
+        "y": 128,
+        "width": 640,
+        "height": 64
+      },
+      "confirmationRequired": true,
+      "wrongAnswerLockSeconds": 5,
+      "clearSelectionOnWrongAnswer": true,
+      "removeWrongOptions": false,
+      "answerIncludesPositionAndHeading": true,
+      "headings": [
+        "north",
+        "east",
+        "south",
+        "west"
+      ],
+      "answerMode": "direct_map_cell",
+      "mazeViewRect": {
+        "x": 165,
+        "y": 152,
+        "width": 310,
+        "height": 186
+      },
+      "mazeMapRect": {
+        "x": 176,
+        "y": 346,
+        "width": 288,
+        "height": 288
+      },
+      "mazeHeadingButtons": [
+        {
+          "heading": "north",
+          "rect": {
+            "x": 36,
+            "y": 454,
+            "width": 124,
+            "height": 72
+          }
+        },
+        {
+          "heading": "south",
+          "rect": {
+            "x": 36,
+            "y": 542,
+            "width": 124,
+            "height": 72
+          }
+        },
+        {
+          "heading": "east",
+          "rect": {
+            "x": 480,
+            "y": 454,
+            "width": 124,
+            "height": 72
+          }
+        },
+        {
+          "heading": "west",
+          "rect": {
+            "x": 480,
+            "y": 542,
+            "width": 124,
+            "height": 72
+          }
+        }
+      ],
+      "mazeConfirmRect": {
+        "x": 480,
+        "y": 346,
+        "width": 124,
+        "height": 92
+      },
+      "playerControlledCamera": false,
+      "minimumDistinctVisibleClues": 2,
+      "sameLabelsForAllPlayers": true,
+      "endCondition": "n_minus_one_correct_or_deadline_single_player_requires_completion",
+      "ranking": "correct_completion_time",
+      "incompletePoints": 0,
+      "difficultyBands": [
+        {
+          "firstRound": 1,
+          "lastRound": 6,
+          "mapColumns": 7,
+          "mapRows": 7,
+          "landmarkTypes": 3,
+          "mazeDifficulty": "easy"
+        },
+        {
+          "firstRound": 7,
+          "lastRound": 20,
+          "mapColumns": 9,
+          "mapRows": 9,
+          "landmarkTypes": 4,
+          "mazeDifficulty": "medium"
+        }
+      ],
+      "questionMode": "maze_locate"
+    },
+    "memory_sequence": {
+      "displayName": "數字速記",
+      "sequenceMode": "progressive",
+      "rounds": 10,
+      "boardColumns": 10,
+      "boardRows": 8,
+      "numberCountByRound": [
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13
+      ],
+      "memorySecondsByRound": [
+        6,
+        6,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5,
+        5
+      ],
+      "answerSeconds": 6,
+      "heartsPerRound": 3,
+      "heartDisplayRowsOneBased": [
+        9,
+        10
+      ],
+      "wrongAnswerLockSeconds": 0,
+      "wrongAnswerPenaltySeconds": 0,
+      "resetToFirstNumberOnError": true,
+      "reshuffleOnError": false,
+      "revealMemoryAgainOnError": false,
+      "reconcealCompletedCellsOnError": true,
+      "emptyCellCountsAsError": false,
+      "previouslyCompletedCellCountsAsError": true,
+      "retainBestPrefixOnError": true,
+      "variantStrategy": "identity_horizontal_vertical_both_mirrors",
+      "endCondition": "all_finished_or_eliminated_or_deadline",
+      "ranking": "finished_time_then_best_prefix_desc_then_first_reached_time",
+      "remainingHeartsBreakTies": false,
+      "zeroProgressPoints": 0,
+      "minimumLaterMemorySeconds": 5
+    },
+    "slitherlink": {
+      "displayName": "數迴",
+      "questionBank": "v1",
+      "rounds": 3,
+      "playSeconds": 180,
+      "boardColumns": 5,
+      "boardRows": 5,
+      "boardRect": {
+        "x": 152,
+        "y": 216,
+        "width": 336,
+        "height": 336
+      },
+      "tapCycle": "selected_mark_toggle",
+      "modeRect": {
+        "x": 0,
+        "y": 128,
+        "width": 640,
+        "height": 64
+      },
+      "clearRect": {
+        "x": 0,
+        "y": 328,
+        "width": 128,
+        "height": 112
+      },
+      "completion": "single_loop_matching_clues",
+      "sameBoardForAllPlayers": true,
+      "crossMarksAffectCompletion": false,
+      "endCondition": "n_minus_one_correct_or_deadline_single_player_requires_completion",
+      "ranking": "correct_completion_time",
+      "incompletePoints": 0,
+      "difficultyBands": [
+        {
+          "firstRound": 1,
+          "lastRound": 1,
+          "cluesMin": 12,
+          "cluesMax": 14,
+          "regionCellsMin": 9,
+          "regionCellsMax": 14,
+          "deductionTrialDepth": 0
+        },
+        {
+          "firstRound": 2,
+          "lastRound": 2,
+          "cluesMin": 10,
+          "cluesMax": 12,
+          "regionCellsMin": 10,
+          "regionCellsMax": 16,
+          "deductionTrialDepth": 0
+        },
+        {
+          "firstRound": 3,
+          "lastRound": 3,
+          "cluesMin": 9,
+          "cluesMax": 11,
+          "regionCellsMin": 10,
+          "regionCellsMax": 16,
+          "deductionTrialDepth": 1
+        }
+      ],
+      "undoRect": {
+        "x": 512,
+        "y": 328,
+        "width": 112,
+        "height": 112
+      }
+    },
+    "cup_shuffle": {
+      "displayName": "杯球戲法",
+      "enabled": true,
+      "rounds": 5,
+      "playSeconds": 20,
+      "wrongAnswerLockSeconds": 5,
+      "endCondition": "all_correct_or_deadline",
+      "ranking": "correct_completion_time"
+    }
+  }
+}

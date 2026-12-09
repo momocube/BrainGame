@@ -1,0 +1,7 @@
+<!doctype html><html lang="zh-Hant"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>704 腦力競賽｜線上遊玩</title>
+<style>*{box-sizing:border-box}body{margin:0;min-height:100vh;display:grid;place-items:center;background:#09151f;color:#eaf4f5;font:18px/1.65 system-ui,sans-serif}main{max-width:620px;padding:36px}small{color:#7de6d4;letter-spacing:.15em}h1{margin:.35em 0;font-size:clamp(36px,7vw,64px)}button{font:inherit;font-weight:700;border:0;border-radius:9px;background:#78e3d0;color:#092321;padding:12px 26px;cursor:pointer}p{color:#c2d0db}a{color:#7de6d4}</style>
+<main><small>光域 704 · 九款遊戲</small><h1>腦力競賽</h1><p>用滑鼠挑戰九款遊戲。開始後會開啟「控制台」和「遊戲畫面」兩個一般分頁；使用雙螢幕時，可將遊戲分頁拖到第二個螢幕。</p><button id="play">開啟遊戲與控制台</button><p id="hint">每個瀏覽器各自開場，不必登入或安裝。</p></main>
+<script>
+if(!window.SharedWorker){document.getElementById('play').disabled=true;document.getElementById('hint').textContent='請改用支援共用工作執行緒的桌面 Chrome、Edge 或 Firefox 開啟。';}
+document.getElementById('play').onclick=()=>{window.open('./public/stage.html','704-stage');location.href='./public/staff.html';};
+</script></html>
