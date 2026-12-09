@@ -1,3 +1,4 @@
+import {autoDegreesPerMs} from './auto-rotation.mjs';
 const axes = [[1,2],[2,0],[0,1]];
 const square = [[0,0],[1,0],[1,1],[0,1]];
 const colors = ['#31869b','#24677f','#79ddd0'];
@@ -60,7 +61,9 @@ export function createRotationView(question, panel, rect) {
   const scale = (Math.min(width,height)-24)/Math.hypot(...question.rotationModel.bounds);
   const xs = new Float64Array(vertices.length), ys = new Float64Array(vertices.length);
   let previousOctant, visibleFaces, visibleEdges;
+  let spin = panel.autoSpinning, offset = panel.autoYaw ?? 0, sampleAt = performance.now(), spinFrame = 0;
   function draw(yaw,pitch) {
+    yaw += offset + (spin ? Math.max(0,performance.now()-sampleAt)*autoDegreesPerMs : 0);
     const az = yaw*Math.PI/180, el = pitch*Math.PI/180;
     const ca = Math.cos(az), sa = Math.sin(az), ce = Math.cos(el), se = Math.sin(el);
     const signs = [ce*ca,ce*sa,se].map(v => Math.abs(v)<1e-9 ? 0 : Math.sign(v));
@@ -95,6 +98,13 @@ export function createRotationView(question, panel, rect) {
   let sequence = panel.rotationTrail?.at(-1)?.sequence ?? 0, frame = 0;
   const waiting = [];
   draw(yaw,pitch);
+  function animateSpin() {
+    spinFrame = 0;
+    if (!spin || !canvas.isConnected) return;
+    if (!frame) draw(yaw,pitch);
+    spinFrame = requestAnimationFrame(animateSpin);
+  }
+  if (spin) spinFrame = requestAnimationFrame(animateSpin);
   function startTurn() {
     const target = waiting.shift();
     if (!target) return;
@@ -114,6 +124,12 @@ export function createRotationView(question, panel, rect) {
     frame = requestAnimationFrame(tick);
   }
   function update(next) {
+    if (spin || next.autoSpinning || offset !== (next.autoYaw ?? 0)) {
+      spin = next.autoSpinning; offset = next.autoYaw ?? 0; sampleAt = performance.now();
+      if (spin && !spinFrame) spinFrame = requestAnimationFrame(animateSpin);
+      if (!spin) { cancelAnimationFrame(spinFrame); spinFrame = 0; }
+      draw(yaw,pitch);
+    }
     const turns = next.rotationTrail;
     if (!turns?.length || turns.at(-1).sequence <= sequence) return;
     if (turns[0].sequence > sequence+1 || waiting.length >= 12) {

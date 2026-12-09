@@ -591,7 +591,7 @@ test('minesweeper protects each first reveal, charges once and locks only the pl
   e.tick(1); tap('P1',hit,3100); tap('P1',safe,3100);
   assert.deepEqual(p.hits,[hit]); assert.equal(p.penaltyMs,3000); assert.ok(p.revealed.includes(safe));
   assert.equal(p.safeProgress,p.revealed.length-1);
-  for (let i=0;i<before.numbers.length;i++) if (before.numbers[i]>=0) tap('P1',i,3101);
+  for (let i=0;i<before.numbers.length;i++) if (before.numbers[i]>=0 && !p.revealed.includes(i)) tap('P1',i,3101);
   assert.notEqual(p.doneAtMs,null); assert.equal(p.safeProgress,36-before.mines.length);
 });
 
@@ -1716,7 +1716,7 @@ test('lobby offers random selection and rejects conflicting choices from the sam
   startReadySession(empty);
   empty.handleTouchFrame(touchFrame([optionTouch(empty, 0, 70)], [70]));
   assert.equal(empty.state.phase, 'lobby', 'the shared menu waits for at least one staff-added player');
-  assert.equal(empty.snapshot().menuZones.length, 9, 'all fixed wall menu surfaces remain available as one room-wide menu');
+  assert.equal(empty.snapshot().menuZones.length, 8, 'all fixed wall menu surfaces remain available as one room-wide menu');
 
   const fixedMenu = createLobby();
   for (const [index, zone] of fixedMenu.menuZones.entries()) {
@@ -1786,11 +1786,11 @@ test('lobby offers random selection and rejects conflicting choices from the sam
   assert.equal(noPlayerLobby.state.phase, 'game_preview');
 
   const random = createLobby();
-  random.handleTouchFrame(touchFrame([optionTouch(random, 8, 77)], [77]));
+  random.handleTouchFrame(touchFrame([menuTouchEvent(77, 'down', 1.16, 0.6, random.menuSlots().at(-1).zoneId, random)], [77]));
   assert.equal(random.state.phase, 'game_preview');
   assert.ok(GAME_IDS.includes(random.state.selectedGame));
   assert.match(random.state.notice, /隨機抽中/);
-  const randomSelectionWall = random.menuZones[random.gameOrder.indexOf(random.state.selectedGame)];
+  const randomSelectionWall = random.menuZones.find(z=>random.menuSlots().find(s=>s.zoneId===z.id)?.optionIds.includes(random.state.selectedGame));
   assert.equal(random.state.randomSelection.spinning, true);
   random.coordinateAction(randomSelectionWall.id, 0.25, 0.6);
   assert.equal(random.state.phase, 'game_preview', 'touches cannot skip the roulette');
@@ -2529,8 +2529,8 @@ test('saved legacy solid sessions retain old generation rules when replaying int
   assert.equal(restored.state.currentRound.question.kind,undefined);
 });
 
-test('both five-minute rounds: every opening cell is safe, bounded, reproducible and carries at most eight mines', () => {
-  for (const [round,size,low,high] of [[1,6,14,18],[2,10,9,14]]) {
+test('both five-minute rounds: every opening cell is safe, bounded, reproducible and subsequent clicks are capped through completion', () => {
+  for (const [round,size,low,high] of [[1,6,4,7],[2,10,6,9]]) {
     for (let cell=0;cell<size*size;cell++) {
       const e=createEngine('minesweeper',{round,seed:100+cell,participants:['P1','P2']});
       assert.equal(e.state.currentRound.limitMs,300000);
@@ -2539,12 +2539,18 @@ test('both five-minute rounds: every opening cell is safe, bounded, reproducible
         const p=e.currentPlayer(id), b=p.mineBoard;
         assert.deepEqual([b.cols,b.rows],[size,size]);
         assert.equal(b.mines.length,rules.games.minesweeper.minesByRound[round-1]);
-        assert.ok(b.mines.length<=8 && new Set(b.mines).size===b.mines.length);
+        assert.ok(b.mines.length===(round===1?6:10) && new Set(b.mines).size===b.mines.length);
         assert.equal(b.numbers[cell],0); assert.ok(p.revealed.includes(cell));
         assert.ok(p.revealed.every(i=>!b.mines.includes(i)));
         assert.ok(p.safeProgress>=low && p.safeProgress<=high); assert.equal(p.wrongUntilMs,0);
       }
       assert.deepEqual(e.currentPlayer('P1').mineBoard,e.currentPlayer('P2').mineBoard);
+      const p=e.currentPlayer('P1'), b=p.mineBoard;
+      for(let i=0;i<size*size;i++) if(!p.revealed.includes(i) && !b.mines.includes(i)){
+        const before=p.safeProgress; e.act('P1',{type:'reveal',index:i});
+        assert.ok(p.safeProgress>before && p.safeProgress-before<=(round===1?4:6));
+      }
+      assert.equal(p.safeProgress,size*size-b.mines.length);
     }
   }
 });
@@ -2661,5 +2667,19 @@ test('mine completion waits for the solo player and preserves the previous all-f
     e.currentPlayer('P1').doneAtMs=100;e.checkRoundCompletion();
     if(old){assert.equal(e.state.phase,'playing');e.currentPlayer('P2').doneAtMs=200;e.checkRoundCompletion();}
     assert.equal(e.state.results[0].reason,expected);
+  }
+});
+
+test('each spatial model can loop, stop at its current angle, and resume independently', () => {
+  for (const id of ['cube_count','solid_puzzle']) {
+    const e=createEngine(id,{participants:['P1','P2']});
+    const r=rules.games[id].modelAutoRotateRect, tap=()=>e.coordinateAction('P1',(r.x+r.width/2)/640,(r.y+r.height/2)/640);
+    const view=()=>createStageSnapshot(e,rules,zones).playerViews;
+    tap(); advance(e,1000); let v=view();
+    assert.equal(v.P1.autoSpinning,true); assert.equal(v.P2.autoSpinning,false); assert.equal(v.P1.autoYaw,36);
+    tap(); advance(e,500); v=view(); assert.equal(v.P1.autoSpinning,false); assert.equal(v.P1.autoYaw,36);
+    e.act('P1',{type:'rotate_model',direction:'up'}); tap(); advance(e,1000);
+    assert.equal(view().P1.autoYaw,72); assert.equal(view().P2.autoYaw,0);
+    e.restartRound(); advance(e,3000); assert.equal(view().P1.autoSpinning,false); assert.equal(view().P1.autoYaw,0);
   }
 });

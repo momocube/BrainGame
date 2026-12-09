@@ -573,7 +573,14 @@ function renderKeypad(body, layout = {}, entry = '', lockRemainingMs = 0, origin
 const MODEL_ROTATION_LABELS = {
   left: ['←', '左轉 90°'], right: ['→', '右轉 90°'], up: ['↑', '上轉 90°'], down: ['↓', '下轉 90°']
 };
-function renderModelRotationControls(body, config) {
+function renderModelRotationControls(body, config, panel) {
+  if (panel.autoYaw !== undefined && config.modelAutoRotateRect) {
+    const active = panel.autoSpinning, button = el('div','model-rotate-button auto-rotate');
+    button.setAttribute('role','button'); button.setAttribute('aria-pressed',String(active));
+    button.setAttribute('aria-label',active ? '停止旋轉' : '自動旋轉');
+    button.append(el('span','model-rotate-arrow',active ? 'Ⅱ' : '↻'), el('span','model-rotate-label',active ? '停止旋轉' : '自動旋轉'));
+    positionPlayerRect(button,config.modelAutoRotateRect); body.append(button);
+  }
   for (const control of config.modelRotateButtons ?? []) {
     const [arrow, label] = MODEL_ROTATION_LABELS[control.direction] ?? ['', control.direction];
     const button = el('div', `model-rotate-button rotate-${control.direction}`);
@@ -592,7 +599,7 @@ function renderCubePlayer(body, q = {}, panel = {}, config = {}, commonLayout = 
   else model.append(createCubeViewSvg(q, panel.camera?.azimuthDegrees ?? 45,
     panel.camera?.elevationDegrees ?? config.cameraElevationDegrees ?? 35, { viewWidth: config.modelRect.width, viewHeight: config.modelRect.height, margin: 8 }));
   body.append(model);
-  renderModelRotationControls(body, config);
+  renderModelRotationControls(body, config, panel);
   renderKeypad(body, {
     ...commonLayout,
     numericEntryRect: config.numericEntryRect,
@@ -614,7 +621,7 @@ function renderSolidPuzzlePlayer(body, q = {}, panel = {}, config = {}, rotation
     label: '可旋轉的立體方塊題目模型'
   }));
   body.append(model);
-  renderModelRotationControls(body, config);
+  renderModelRotationControls(body, config, panel);
   renderChoices(body, q.choices ?? [], panel.selection, 'piece', panel.choiceOrder, config);
 }
 

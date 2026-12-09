@@ -1,5 +1,5 @@
 {
-  "rulesVersion": "1.0.35",
+  "rulesVersion": "1.0.36",
   "status": "prototype_in_progress",
   "updatedAt": "2026-12-08",
   "common": {
@@ -110,7 +110,7 @@
       "playSeconds": 300,
       "minesByRound": [
         6,
-        8
+        10
       ],
       "boardRowNumbering": "top_to_bottom",
       "startSafeRadiusCells": 1,
@@ -140,13 +140,15 @@
       "roundBoards": [
         {
           "size": 6,
-          "minOpening": 14,
-          "maxOpening": 18
+          "minOpening": 4,
+          "maxOpening": 7,
+          "maxRevealPerClick": 4
         },
         {
           "size": 10,
-          "minOpening": 9,
-          "maxOpening": 14
+          "minOpening": 6,
+          "maxOpening": 9,
+          "maxRevealPerClick": 6
         }
       ],
       "pointsPerCorrectFlag": 1
@@ -348,7 +350,13 @@
         "0",
         "spacer",
         "spacer"
-      ]
+      ],
+      "modelAutoRotateRect": {
+        "x": 444,
+        "y": 341,
+        "width": 92,
+        "height": 76
+      }
     },
     "solid_puzzle": {
       "imageBank": "progressive_v2",
@@ -539,7 +547,13 @@
           "missingCubesMax": 13
         }
       ],
-      "answerRevealSeconds": 5
+      "answerRevealSeconds": 5,
+      "modelAutoRotateRect": {
+        "x": 444,
+        "y": 341,
+        "width": 92,
+        "height": 76
+      }
     },
     "memory_poker": {
       "displayName": "記憶撲克",

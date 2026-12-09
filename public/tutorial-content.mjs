@@ -4,9 +4,9 @@ const tutorials = {
   minesweeper: (config) => {
     const seconds = number(config, 'playSeconds', 300);
     return {
-      goal: '翻開所有安全格。每人自選第一格，首揭一定安全；每盤最多 8 顆雷。'+(config.pointsPerCorrectFlag?'結算時每標對一顆雷加 1 分。':''),
+      goal: '翻開所有安全格。每人自選第一格，首揭一定安全。'+(config.minesByRound ? '兩輪地雷數：'+config.minesByRound.join('、')+' 顆。' : '')+(config.pointsPerCorrectFlag?'結算時每標對一顆雷加 1 分。':''),
       steps: [
-        '點任一格開始，第一輪首揭約四到五成。數字是周圍八格的地雷數。',
+        '點任一格開始，空白區會分次展開，可繼續點空白格旁未翻開的格子。數字是周圍八格的地雷數。',
         '按藍色眼睛「揭露」翻格；按黃色旗子「標記」插旗，再點同格可拔旗。'+(config.pointsPerCorrectFlag?'錯旗或拔掉的旗不加分。':''),
         `每踩到一顆新雷，成績加 ${number(config, 'penaltySecondsPerDistinctMine', 3)} 秒，紅色遮罩鎖定自己 ${number(config, 'wrongAnswerLockSeconds', 3)} 秒。`
       ],
@@ -41,7 +41,7 @@ const tutorials = {
   cube_count: (config) => ({
     goal: "數出立體模型實際使用的小方塊總數。",
     steps: [
-      "每位玩家的答題牆會顯示同一個可旋轉的 3D 方塊模型。",
+      "按「自動旋轉」可連續觀看模型，再按一次停在目前角度。",
       "用模型右側的四向鍵觀察，每按一次旋轉 90 度；每根柱子都是實心，空位不算。",
       `輸入小方塊總數，再按數字鍵盤右上方的確定；答錯清空輸入並鎖答 ${number(config, "wrongAnswerLockSeconds", 5)} 秒。`
     ],
@@ -50,7 +50,7 @@ const tutorials = {
   solid_puzzle: (config) => ({
     goal: `轉動牆面上的 3D 立體題目，從 ${number(config, "optionCount", 6)} 個 3D 零件中找出能補滿缺口的形狀。`,
     steps: [
-      "用題目模型右側的四向鍵旋轉，每按一次旋轉 90 度。",
+      "用題目模型右側的四向鍵旋轉，每按一次旋轉 90 度；也可按「自動旋轉」，再按一次停止。",
       "題目呈現現有物件；從六個 3D 零件中找出能補滿外框的形狀，可旋轉、不能鏡像或拆開。",
       `點選 A–F 再按零件選區右上方的確定；確認前可改選。答錯清除選取、鎖答 ${number(config, "wrongAnswerLockSeconds", 5)} 秒，選項保留。`
     ],
