@@ -497,12 +497,17 @@ function render(data) {
   $('#notice').textContent = characterText(data.notice);
   const touch = data.input ?? { ready: false, detail: '尚未連線' };
   const touchPill = $('#touch-status');
-  touchPill.textContent = touch.ready ? `TouchService 已連線｜${touch.detail}` : `TouchService 未就緒｜${touch.detail}；可直接使用滑鼠`;
-  touchPill.className = `status-pill ${touch.ready ? 'online' : 'offline'}`;
+  touchPill.textContent = data.webTabs ? '滑鼠遊玩' : touch.ready ? `TouchService 已連線｜${touch.detail}` : `TouchService 未就緒｜${touch.detail}；可直接使用滑鼠`;
+  touchPill.className = `status-pill ${data.webTabs || touch.ready ? 'online' : 'offline'}`;
   const stageConnections = data.output?.stageConnections ?? 0;
   const stageReady = Boolean(data.output?.stageReady);
+  if (data.webTabs) {
+    $('#touch-diagnostics-open').hidden = true;
+    $('#open-stage').disabled = stageConnections > 0;
+    $('#open-stage').textContent = stageConnections ? '遊戲分頁已開啟' : '開啟遊戲分頁';
+  }
   const stagePill = $('#stage-status');
-  stagePill.textContent = stageReady ? `遊戲畫面已繪製・${data.output?.stageReadyConnections ?? 0}`
+  stagePill.textContent = stageReady && data.webTabs ? '遊戲分頁已就緒' : stageReady ? `遊戲畫面已繪製・${data.output?.stageReadyConnections ?? 0}`
     : stageConnections ? '遊戲畫面載入中・等待完成繪製' : '遊戲畫面未連線';
   stagePill.className = `status-pill ${stageReady ? 'online' : stageConnections ? 'checking' : 'offline'}`;
   const pauseAlert = $('#pause-alert');
@@ -513,7 +518,7 @@ function render(data) {
     const source = pauseSourceNames[pauseInfo.source] ?? pauseSourceNames.unknown;
     const systemAnomaly = pauseInfo.source !== 'staff';
     const stageReadiness = stageReady ? '投影畫面已恢復' : '等待投影畫面回報';
-    const touchReadiness = touch.ready ? 'TouchService 已連線' : `TouchService 未就緒：${touch.detail}`;
+    const touchReadiness = data.webTabs ? '使用滑鼠操作' : touch.ready ? 'TouchService 已連線' : `TouchService 未就緒：${touch.detail}`;
     const parsedPauseTime = Date.parse(pauseInfo.since);
     const pauseTime = Number.isFinite(parsedPauseTime) ? `${new Date(parsedPauseTime).toLocaleTimeString()}｜` : '';
     const status = data.phase === 'paused' ? '場次已自動暫停' : '工作人員已啟動恢復倒數';
@@ -538,6 +543,7 @@ function render(data) {
   startSession.title = !stageReady ? '遊戲畫面尚未完成繪製或回報逾時' : '開始 45 分鐘場次';
   $('#start-session-help').textContent = !stageReady
     ? '遊戲畫面尚未完成繪製或回報逾時，請確認第二螢幕後再開始場次。'
+    : data.webTabs ? '用滑鼠左鍵點選遊戲及作答，教學按住約 1 秒開始。雙螢幕時可將遊戲分頁拖到第二個螢幕。'
     : '可直接用滑鼠點擊第二螢幕的遊戲畫面；教學按住約 1 秒即開始，無需切換模式。';
   $('#pause-session').disabled = !active || data.phase === 'paused';
   const resumeSession = $('#resume-session');
@@ -575,7 +581,7 @@ $('#restart-round').addEventListener('click', () => control('restart-round'));
 $('#cancel-round').addEventListener('click', () => control('cancel-round'));
 $('#open-stage').addEventListener('click', () => {
   if (window.desktop?.isDesktop) window.desktop.focusStage();
-  else window.open('/stage', '704-stage', 'popup,width=1600,height=1000');
+  else window.open('/stage', '704-stage');
 });
 $('#touch-diagnostics-open').addEventListener('click', () => openTouchDiagnostics());
 $('#touch-diagnostics-close').addEventListener('click', () => $('#touch-diagnostics').close());

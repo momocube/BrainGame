@@ -5,9 +5,10 @@
   "description": "704 brain game and TouchService companion",
   "productName": "704 腦力競賽",
   "type": "module",
-  "main": "src/desktop/main.mjs",
+  "main": "src/desktop/web-launcher.mjs",
   "scripts": {
-    "start": "node src/server.mjs",
+    "start": "node src/web-start.mjs",
+    "web": "node src/web-start.mjs",
     "start:dev": "node --watch src/server.mjs",
     "desktop": "electron .",
     "package:desktop": "electron-forge package",

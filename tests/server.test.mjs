@@ -918,12 +918,14 @@ test('normal stage mouse input works without TouchService and the lobby API pres
       (s) => s.phase === 'playing', 'mouse-only countdown', 120);
     const rules = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/game-rules.v1.json'), 'utf8'));
     for (const zone of state.zones.filter(z => ['P1','P2','P3'].includes(z.id))) {
-    const rect = rules.common.layout.numericKeypadRect;
+    const { numericKeypadRect: rect, numericConfirmRect: confirmRect, numericKeypadKeys } = rules.games.cube_count;
     const layout = rules.common.layout;
     for (const key of [...String(state.currentRound.question.total), 'confirm']) {
-      const index = layout.numericKeypadKeys.indexOf(key);
-      const x = rect.x + (index % layout.numericKeypadColumns + 0.5) * rect.width / layout.numericKeypadColumns;
-      const y = rect.y + (Math.floor(index / layout.numericKeypadColumns) + 0.5) * rect.height / layout.numericKeypadRows;
+      const index = numericKeypadKeys.indexOf(key);
+      const x = key === 'confirm' ? confirmRect.x + confirmRect.width / 2
+        : rect.x + (index % layout.numericKeypadColumns + 0.5) * rect.width / layout.numericKeypadColumns;
+      const y = key === 'confirm' ? confirmRect.y + confirmRect.height / 2
+        : rect.y + (Math.floor(index / layout.numericKeypadColumns) + 0.5) * rect.height / layout.numericKeypadRows;
       const angle = zone.rotationDegrees * Math.PI / 180;
       const cadX = zone.rect.x + zone.rect.width / 2 + (x - 320) * Math.cos(angle) - (y - 320) * Math.sin(angle);
       const cadY = zone.rect.y + zone.rect.height / 2 + (x - 320) * Math.sin(angle) + (y - 320) * Math.cos(angle);

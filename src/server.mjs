@@ -23,6 +23,7 @@ const PUBLIC_DIR = path.join(ROOT, 'public');
 const STATE_FILE = path.join(DATA_DIR, 'session-state.json');
 const HOST = process.env.GAME_HOST ?? '127.0.0.1';
 const PORT = Number(process.env.GAME_PORT ?? 7040);
+const webTabs = process.env.GAME_MODE === 'web-tabs';
 const TOUCH_URL = process.env.TOUCH_SERVICE_URL ?? 'ws://127.0.0.1:20111/';
 const MIME = {
   '.html': 'text/html; charset=utf-8', '.css': 'text/css; charset=utf-8',
@@ -67,7 +68,8 @@ let savedSessionId = restoredState?.sessionId ?? null;
 let savedSessionPhase = restoredState?.phase ?? 'idle';
 // Every app launch starts in standby. Archive the previous session before replacing
 // its active snapshot, keeping settled scores while discarding unfinished play.
-if (restoredState?.sessionId) {
+function archivePriorSession() {
+  if (!restoredState?.sessionId) return;
   sessionArchive.save(restoredState);
   if (restoredState.phase !== 'final_results') {
     sessionArchive.save({ ...restoredState, phase: 'final_results', currentRound: null,
@@ -133,7 +135,6 @@ const touchDiagnostics = new TouchDiagnostics({
       engine.state.currentRound?.gameId === 'slitherlink' ? engine.rules.games.slitherlink : null)
   })
 });
-persist(engine.state);
 
 function viewForStage() {
   return createStageSnapshot(engine, engine.rules, zones);
@@ -143,13 +144,20 @@ function stageConnectionCount() {
   return [...subscribers].filter((client) => client.view === 'stage').length;
 }
 
+function isStageReady(client, now) {
+  // Browsers suspend painting in background tabs. A successful DOM render and
+  // an open stream suffice for mouse play; venue projections still require paint.
+  return client.lastPaintAt && (now - client.lastPaintAt <= STAGE_RENDER_TIMEOUT_MS ||
+    (webTabs && client.lastVisibilityState === 'hidden'));
+}
+
 function stageReadyClients(now = Date.now()) {
   return [...subscribers].filter((client) => client.view === 'stage' &&
-    client.lastPaintAt && now - client.lastPaintAt <= STAGE_RENDER_TIMEOUT_MS);
+    isStageReady(client, now));
 }
 
 function stateFor(view = 'staff') {
-  if (view === 'stage') return { ...viewForStage(), audioSettings };
+  if (view === 'stage') return { ...viewForStage(), webTabs, audioSettings };
   if (view === 'diagnostics') {
     touchDiagnostics.updateLayout({
       zones: engine.zones,
@@ -167,7 +175,7 @@ function stateFor(view = 'staff') {
   const snapshot = engine.snapshot();
   snapshot.input.interactionEnabled = touchInteractionEnabled;
   return {
-    ...snapshot, finalRankings: engine.finalRankings(),
+    ...snapshot, webTabs, finalRankings: engine.finalRankings(),
     audioSettings,
     output: {
       audioStatus: [...subscribers].find(client => client.id === audioLease.owner(Date.now()))?.audioStatus ?? 'standby',
@@ -507,7 +515,7 @@ function updateTouchReadiness() {
 }
 
 async function refreshTouchServiceConfig(socket = touchSocket, { forceFresh = false } = {}) {
-  if (shuttingDown) return;
+  if (shuttingDown || webTabs) return;
   if (socket !== touchSocket) {
     if (forceFresh) return refreshTouchServiceConfig(touchSocket, { forceFresh: true });
     return;
@@ -727,7 +735,7 @@ const stageOutputWatch = setInterval(() => {
     ? Math.max(...connections.map((client) => client.lastPaintAt || client.connectedAt))
     : 0;
   if (connections.length) {
-    if (now - latestOutputAt < STAGE_DISCONNECT_GRACE_MS) {
+    if (connections.some(client => isStageReady(client, now)) || now - latestOutputAt < STAGE_DISCONNECT_GRACE_MS) {
       stageDisconnectedAt = null;
       return;
     }
@@ -766,10 +774,13 @@ export const serverReady = new Promise((resolve, reject) => {
   server.listen(PORT, HOST, () => {
     server.off('error', onError);
     const address = server.address();
+    // Only replace the active snapshot once this process owns the port.
+    archivePriorSession();
+    persist(engine.state);
     console.log(`704 腦力競賽服務：http://${HOST}:${address.port}`);
-    console.log(`TouchService：${TOUCH_URL}`);
-    operationalLog.write({ type: 'server', action: 'started', details: { host: HOST, port: address.port, touchServiceUrl: TOUCH_URL } });
-    connectTouchService();
+    if (!webTabs) console.log(`TouchService：${TOUCH_URL}`);
+    operationalLog.write({ type: 'server', action: 'started', details: { host: HOST, port: address.port, touchServiceUrl: webTabs ? null : TOUCH_URL } });
+    if (!webTabs) connectTouchService();
     resolve(address);
   });
 });
