@@ -1,4 +1,5 @@
 import { sumGridBoardSvg } from './sum-grid-board.mjs';
+import { cupArt,ballArt } from './cup-board.mjs';
 import { mineModeIcon } from './mine-controls.mjs';
 import { slitherlinkBoardSvg } from './slitherlink-board.mjs';
 import { generateObjectQuestion, objectOrthographicSvg, objectPerspectiveSvg } from './object-views.mjs';
@@ -142,7 +143,14 @@ const stories={
   memory_poker:{steps:['先記憶 16 張牌','公開三張，再選兩張','五張比牌型，多輪累積'],draw:poker},
   map_view:{steps:['記住前方景象','比對位置與朝向','點選答案，按確定'],draw:map},
   memory_sequence:{steps:['記住數字與位置','蓋牌後從 1 開始','依序點完全部數字'],draw:sequence},
-  slitherlink:{steps:['看數字決定邊數','切換畫線或打叉','連成一個封閉圈'],draw:slither}
+  cup_shuffle:{steps:['先記住藏球的杯子','盯住杯子交換位置','選出全部藏球杯，按確定'],draw:step=>svg(
+    [145,320,495].map((x,i)=>'<g transform="translate('+x+' 200)">'+
+      (step===2&&i===1?rect(-70,-72,140,142,'#19554d','#78e3c3'):'')+
+      (step===0&&i===0?'<g transform="translate(0 18)">'+ballArt+'</g>':'')+
+      '<g transform="translate(0 '+(step===0?-40:0)+')">'+cupArt+'</g></g>').join('')+
+    (step===1?'<path d="M150 132 Q225 60 310 126 M302 110 L311 128 L291 126 M310 265 Q235 325 155 268 M160 286 L153 267 L173 269" fill="none" stroke="#f5ca70" stroke-width="7"/>':'')+
+    (step===2?confirm('確定　1 / 1'):text(320,353,step===0?'記住紅球的位置':'眼睛跟著杯子移動')))},
+  slitherlink:{steps:['看數字決定邊數','左側畫線，右側打叉','連成一個封閉圈'],draw:slither}
 };
 export function illustratedTutorial(gameId, config = {}) {
   const story = gameId === 'zero_sum_grid' && config.boardColumns && !config.questionMode

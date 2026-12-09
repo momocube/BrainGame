@@ -38,7 +38,7 @@ let lastDiagnosticsData = null;
 const gameLabels = {
   minesweeper: '踩地雷', zero_sum_grid: '數方格', cube_count: '3D 數方塊',
   solid_puzzle: '立體拼圖', memory_poker: '記憶撲克', map_view: '2D／3D 地圖定位',
-  memory_sequence: '數字速記', slitherlink: '數迴'
+  memory_sequence: '數字速記', slitherlink: '數迴', cup_shuffle:'杯球戲法'
 };
 const ruleFieldLabels = {
   rounds: '輪數', playSeconds: '每輪時限（秒）',
@@ -149,8 +149,9 @@ function renderTouchDiagnostics(data) {
   for (const point of rows) {
     const item = document.createElement('div'); item.className = 'touch-event-row';
     const zone = point.position ? `${characterText(point.position.zoneId)}・U ${(point.position.u * 100).toFixed(1)}% / V ${(point.position.v * 100).toFixed(1)}%` : '無玩家區命中';
-    const action = document.createElement('strong'); action.textContent = `${point.phase.toUpperCase()}・${point.faceName}`;
-    const detail = document.createElement('small'); detail.textContent = `ID ${point.id}・${zone}`;
+    const wallName = {'0':'對面長牆','1':'左側牆','3':'右側牆','4':'入口側大牆'}[point.face] ?? point.faceName;
+    const action = document.createElement('strong'); action.textContent = `${point.phase.toUpperCase()}・${wallName}`;
+    const detail = document.createElement('small'); detail.textContent = `ID ${point.id}・${zone}・服務座標 ${point.servicePx.join(', ')}`;
     item.append(action, detail); list.append(item);
   }
   drawTouchMap(data);

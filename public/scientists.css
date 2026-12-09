@@ -141,10 +141,8 @@
 @media(prefers-reduced-motion:reduce){.player-just-joined,.player-arrival-toast{animation:none}}
 
 .sequence-game-header>.zone-detail.sequence-error-detail{color:#ffdbad;white-space:normal;text-overflow:clip;text-align:center;line-height:32px}
-.slither-mode{position:absolute;display:grid;grid-template-columns:1fr 1fr;gap:4px}
-.slither-mode-option,.slither-clear{display:grid;place-items:center;border:3px solid #658296;border-radius:14px;font-weight:800;font-size:32px;color:#eefafa;background:#142737}
-.slither-mode-option[aria-pressed=true]{color:#07171d;background:#70dcca;border-color:#b8fff2}
-.slither-mode-option:last-child[aria-pressed=true]{background:#ffce66;border-color:#ffe3a3}
+.slither-mode{position:absolute;display:grid;grid-template-columns:1fr 1fr;gap:0}
+.slither-clear{display:grid;place-items:center;border:3px solid #658296;border-radius:14px;font-weight:800;font-size:32px;color:#eefafa;background:#142737}
 .slither-clear{position:absolute;border-color:#e8ac71;color:#ffe2bc}
 .final-wall-content>.final-player-zone{position:relative;min-width:0;min-height:0;container-type:inline-size}
 .final-player-zone>.final-player-content{position:absolute;inset:0;width:100%;height:100%;border:0;box-shadow:inset 0 0 0 4px var(--final-accent)}
@@ -179,8 +177,7 @@
 .poker-body>.poker-confirm[data-ready=false]{background:#414c55;color:#d4d9dd;border-color:#76818c}
 .poker-body>.poker-confirm[data-ready=true]{background:#167244;color:#fff;border-color:#84e3a7}
 .poker-confirm-count{font-size:28px;font-variant-numeric:tabular-nums}
-.slither-body>.slither-mode{display:flex;align-items:center;justify-content:center;gap:28px;box-sizing:border-box;border:3px solid #80cee9;border-radius:12px;background:#174b69;color:white;font-size:32px}
-.slither-mode[data-mode=cross]{background:#e2b44e;color:#211904;border-color:#ffe9a7}.slither-mode span{font-size:22px}
+.slither-mode .mine-tool span{font-size:36px;font-weight:900;line-height:1}
 .player-results-content>.poker-hand-result{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:30px;padding:12px;height:460px}
 .poker-hand-result .round-completion-label{font-size:54px;font-weight:900;color:#ffda72;text-align:center}
 .poker-hand-strip{display:flex;justify-content:center;align-items:center;gap:8px}
@@ -261,5 +258,16 @@
 .door-poker-wall .poker-hand-strip{gap:2px}
 .door-poker-wall .hand-card{width:36px;height:54px;border-width:2px;border-radius:4px}
 
+/* Cup artwork and touches share the exact local player surface. */
+.zone-body:has(>.cup-board){position:relative;display:block;min-height:0;padding:0;border:0}
+.cup-board{display:block;position:absolute;inset:0;width:100%;height:100%;background:#102235;overflow:hidden}
+.cup-board text{fill:#f3f6fb;text-anchor:middle;dominant-baseline:middle;font-family:inherit;font-weight:800}
+.cup-caption{font-size:32px}.cup-footnote{font-size:25px;fill:#bbd1dd!important}
+.cup-hit{fill:#1a3347;stroke:#56738a;stroke-width:3}.cup-hit.selected{fill:#50401e;stroke:#ffd677;stroke-width:6}
+.cup-hit.win{fill:#194d44;stroke:#80ecc4;stroke-width:6}
+.cup-confirm rect{fill:#263c4d;stroke:#69808c;stroke-width:3}.cup-confirm text{font-size:34px;fill:#adc0ce}
+.cup-confirm[data-ready=true] rect{fill:#176a54;stroke:#8ce9bc;stroke-width:4}.cup-confirm[data-ready=true] text{fill:white}
+.shared-menu-split .shared-game-icon-glow{max-width:216px}
+.shared-menu-split .shared-game-tile{min-width:0}
 /* Pause notices belong on the main wall; keep the score ring visible. */
 #venue:has(.roster-orbit) #overlay:not([hidden]){inset:0 auto auto 640px;width:2048px;height:640px;background:#081426f5;font-size:42px}

@@ -3,6 +3,7 @@ import { generateObjectQuestion, objectProjectionSignature } from '../public/obj
 import { matchingRectangles, sumGridQuestion } from './sum-grid.mjs';
 import { rectangleQuestion, countFrames } from './rectangle-detective.mjs';
 import { pickSlitherlinkQuestion } from './slitherlink-bank.mjs';
+import { beginSlitherPress, resolveSlitherBatch, settleSlitherMove, sideWallChipPosition, slitherSample, slitherTargetAt, slitherToolAt } from './slitherlink-touch.mjs';
 import { GameAudio } from './game-audio.mjs';
 import { variedPokerDeal } from './poker-deal.mjs';
 import { playerName, characterText } from '../public/scientists.mjs';
@@ -20,18 +21,21 @@ import { EXIT_CONTROL_ZONE, EXIT_BUTTONS, canPlayerExit, exitActionAt } from '..
 import { tutorialHoldTarget } from '../public/tutorial-control.mjs';
 import { OPENING_DURATION_MS, LOBBY_ARRIVAL_MS } from '../public/session-opening.mjs';
 import {
-  EDGE_BLANK, EDGE_LINE, clueCountsForLoop, countSolutions, edgeCount, generateSlitherlinkPuzzle,
-  isSingleLoop, isSlitherlinkComplete, nextEdgeState, slitherlinkEdgeAt
+  EDGE_BLANK, EDGE_LINE, EDGE_CROSS, clueCountsForLoop, countSolutions, edgeCount, generateSlitherlinkPuzzle,
+  isSingleLoop, isSlitherlinkComplete, nextEdgeState
 } from './slitherlink.mjs';
+
+import { makeCupQuestion, validCupQuestion, cupAction } from './cup-shuffle.mjs';
+import { answerAt, cupTarget } from '../public/cup-layout.mjs';
 
 const GAME_ORDER = [
   'minesweeper', 'zero_sum_grid', 'cube_count', 'solid_puzzle',
-  'memory_poker', 'map_view', 'memory_sequence', 'slitherlink'
+  'memory_poker', 'map_view', 'memory_sequence', 'slitherlink', 'cup_shuffle'
 ];
 const LABELS = {
   minesweeper: '踩地雷', zero_sum_grid: '數方格', cube_count: '3D 數方塊',
   solid_puzzle: '立體拼圖', memory_poker: '記憶撲克',
-  map_view: '地圖定位', memory_sequence: '數字速記', slitherlink: '數迴'
+  map_view: '地圖定位', memory_sequence: '數字速記', slitherlink: '數迴', cup_shuffle:'杯球戲法'
 };
 const CARD_RANKS = '23456789TJQKA';
 const CARD_SUITS = ['♣', '♦', '♥', '♠'];
@@ -586,6 +590,7 @@ function initialPlayerRound(gameId, question, rules, randomInt, sequenceVariantI
     wrongUntilMs: 0, doneAtMs: null, submissions: 0
   };
   if (gameId === 'map_view') return { selection: null, wrongUntilMs: 0, doneAtMs: null, submissions: 0 };
+  if (gameId === 'cup_shuffle') return { selected:[], wrongUntilMs:0, doneAtMs:null };
   if (gameId === 'memory_poker') return { selected: [], locked: false, hand: null, rankKey: null, doneAtMs: null };
   if (gameId === 'memory_sequence') {
     const variant = question.variantPositions[sequenceVariantIndex ?? randomInt(question.variantPositions.length)];
@@ -719,6 +724,7 @@ function compareKey(a, b) {
 function currentRoundLimit(gameId, question, rules) {
   const config = rules.games[gameId];
   if (gameId === 'memory_sequence') return question.memorySeconds * 1000 + config.answerSeconds * 1000;
+  if (gameId === 'cup_shuffle') return answerAt(question)+config.playSeconds*1000;
   if (gameId === 'memory_poker') return pokerTiming(config).revealEnd;
   return config.playSeconds * 1000;
 }
@@ -732,9 +738,13 @@ function generateQuestion(gameId, round, rules, randomInt, context = {}) {
       return config.questionMode === 'rectangle_detective' ? rectangleQuestion(round, randomInt, config.questionBank ?? 'v1') : makeZeroGrid(round, config, randomInt);
     case 'cube_count': case 'solid_puzzle':
       if (config.imageBank === 'progressive_v2' && (gameId === 'cube_count' || config.questionMode === 'rotatable_notch'))
-        return pickReviewedSpatialQuestion(gameId,round,randomInt,context);
+        return pickReviewedSpatialQuestion(gameId,round,randomInt,{
+          // A restored v50 session keeps its pinned set. New sessions draw from the full bank.
+          ...context, spatialSet: context.spatialSet ?? config.fieldRotationSet
+        });
       if(config.imageBank==='v1') return pickSpatialImageQuestion(gameId,difficultyBand(config,round),randomInt);
       return gameId==='cube_count'?makeCubeModel(round,config,randomInt):makeSolidPuzzle(round,config,randomInt);
+    case 'cup_shuffle': return makeCupQuestion(round,randomInt);
     case 'memory_poker': return makePoker(round, config, randomInt);
     case 'map_view': return makeMapQuestion(round, config, randomInt, context);
     case 'memory_sequence': return makeMemorySequence(round, config, randomInt);
@@ -1006,12 +1016,16 @@ function validateGeneratedQuestion(gameId, round, question, rules, seed) {
     return;
   }
 
+  if (gameId==='cup_shuffle') {
+    if (!validCupQuestion(question,round)) generatedQuestionError('杯球位置或換位路徑錯誤');
+    return;
+  }
   generatedQuestionError(`沒有 ${gameId} 的題目驗證規則`);
 }
 
 /** Generate and verify every configured round without returning question content or answers. */
 export function preflightGameQuestions(rules, {
-  gameIds = GAME_ORDER.filter((gameId) => rules.games[gameId]?.enabled !== false),
+  gameIds = GAME_ORDER.filter((gameId) => rules.games[gameId] && rules.games[gameId].enabled !== false),
   seedFactory = createQuestionSeed
 } = {}) {
   if (!rules?.games || !Array.isArray(gameIds) || typeof seedFactory !== 'function') {
@@ -1071,7 +1085,8 @@ function questionIdFor(gameId, round, seed, rules, spatialSet) {
 }
 
 export class GameEngine {
-  constructor({ rules, zones, initialState = null, seedFactory = createQuestionSeed, onChange = () => {}, onSave = () => {}, onInput = () => {}, clock = nowMs }) {
+  constructor({ rules, zones, touchProfile = null, initialState = null, seedFactory = createQuestionSeed, onChange = () => {}, onSave = () => {}, onInput = () => {}, clock = nowMs }) {
+    this.touchProfile = touchProfile;
     this.configuredRules = structuredClone(rules);
     this.restoredRulesError = null;
     let activeRules = this.configuredRules;
@@ -1591,9 +1606,14 @@ export class GameEngine {
     else if (gameId === 'zero_sum_grid' || gameId === 'cube_count') this.numericAction(player, action, gameId, actionAtMs);
     else if (gameId === 'minesweeper') this.mineAction(player, action, actionAtMs);
     else if (gameId === 'solid_puzzle' || gameId === 'map_view') this.choiceAction(player, action, gameId, actionAtMs);
+    else if (gameId === 'cup_shuffle') {
+      if (!cupAction(player,action,round.question,actionAtMs,this.rules.games[gameId].wrongAnswerLockSeconds)) return;
+    }
     else if (gameId === 'memory_poker') this.pokerAction(player, action, actionAtMs);
     else if (gameId === 'memory_sequence') this.sequenceAction(player, action, round.question, actionAtMs);
-    else if (gameId === 'slitherlink') this.slitherlinkAction(player, action, round.question, actionAtMs);
+    else if (gameId === 'slitherlink') {
+      if (this.slitherlinkAction(player, action, round.question, actionAtMs) === false) return;
+    }
     this.audio.action(gameId, audioBefore, player, action);
     this.recordPlayerInput(zoneId, action, {
       phase: 'playing', roundId: round.id, gameId, round: round.round, elapsedMs: actionAtMs
@@ -1605,10 +1625,21 @@ export class GameEngine {
 
   rotateModelAction(player, action) {
     const camera = player.camera ??= { azimuthDegrees: 45, elevationDegrees: 30 };
-    if (action.direction === 'left') camera.azimuthDegrees = (camera.azimuthDegrees + 270) % 360;
-    else if (action.direction === 'right') camera.azimuthDegrees = (camera.azimuthDegrees + 90) % 360;
-    else if (action.direction === 'up') camera.elevationDegrees = (camera.elevationDegrees + 90) % 360;
-    else if (action.direction === 'down') camera.elevationDegrees = (camera.elevationDegrees + 270) % 360;
+    const {question} = this.state.currentRound;
+    const {direction} = action;
+    if (!['left','right','up','down'].includes(direction)) return;
+    const axis = direction === 'left' || direction === 'right' ? 'azimuthDegrees' : 'elevationDegrees';
+    const delta = direction === 'left' || direction === 'down' ? -90 : 90;
+    if (question.imageSet === 'v2') {
+      // The stage merges updates; retain recent destinations so opposite taps stay visible.
+      player.rotationAngles ??= {...camera};
+      player.rotationAngles[axis] += delta;
+      player.rotationSequence = (player.rotationSequence ?? 0) + 1;
+      player.rotationTrail ??= [];
+      player.rotationTrail.push({sequence:player.rotationSequence,...player.rotationAngles});
+      if (player.rotationTrail.length > 12) player.rotationTrail.shift();
+    }
+    camera[axis] = (camera[axis] + delta + 360) % 360;
   }
 
   numericAction(player, action, gameId, actionAtMs) {
@@ -1764,7 +1795,8 @@ export class GameEngine {
 
   slitherlinkAction(player, action, question, actionAtMs) {
     if(action.type==='set_edge_mode'){
-      if(['line','cross'].includes(action.mode)) player.mode=action.mode;
+      if (!['line','cross'].includes(action.mode) || (player.mode ?? 'line') === action.mode) return false;
+      player.mode=action.mode;
       return;
     }
     if(action.type==='clear_edges'){
@@ -1782,8 +1814,9 @@ export class GameEngine {
     if (!['mark_edge','cycle_edge'].includes(action.type)) return;
     const index = Number(action.index);
     if (!Number.isInteger(index) || index < 0 || index >= player.edges.length) return;
+    if (action.type === 'mark_edge' && player.mode !== 'cross' && player.edges[index] === EDGE_CROSS) return false;
     (player.history ??= []).push({ index, state: player.edges[index] });
-    const mark = player.mode === 'cross' ? 2 : EDGE_LINE;
+    const mark = player.mode === 'cross' ? EDGE_CROSS : EDGE_LINE;
     player.edges[index] = action.type === 'cycle_edge' ? nextEdgeState(player.edges[index]) : player.edges[index] === mark ? EDGE_BLANK : mark;
     player.moves++;
     if (isSlitherlinkComplete(player.edges, question)) player.doneAtMs = actionAtMs;
@@ -1854,6 +1887,11 @@ export class GameEngine {
     }
     if (phase !== 'playing' || !player) return;
     const gameId = this.state.currentRound.gameId;
+    if (gameId==='cup_shuffle') {
+      const action=cupTarget(this.state.currentRound.question.rows,x,y);
+      if (action) this.act(zoneId,action,eventElapsedMs);
+      return;
+    }
     const roundElapsedMs = eventElapsedMs == null ? this.state.currentRound.elapsedMs : eventElapsedMs;
     if (gameId === 'minesweeper') {
       const config = this.rules.games.minesweeper;
@@ -1890,17 +1928,15 @@ export class GameEngine {
     }
     if (gameId === 'slitherlink') {
       const config = this.rules.games.slitherlink;
-      if(config.modeRect && inside(config.modeRect)){
-        this.act(zoneId,{type:'set_edge_mode',mode:player.mode==='cross'?'line':'cross'},eventElapsedMs); return;
+      const target = slitherTargetAt(config, x, y);
+      if(target === 'line' || target === 'cross'){
+        this.act(zoneId,{type:'set_edge_mode',mode:target},eventElapsedMs); return;
       }
-      if(config.clearRect && inside(config.clearRect)){this.act(zoneId,{type:'clear_edges'},eventElapsedMs);return;}
-      const undo = config.undoRect;
-      if (undo && ((x - undo.x - undo.width / 2) / (undo.width / 2)) ** 2 +
-          ((y - undo.y - undo.height / 2) / (undo.height / 2)) ** 2 <= 1) {
+      if(target === 'clear'){this.act(zoneId,{type:'clear_edges'},eventElapsedMs);return;}
+      if (target === 'undo') {
         this.act(zoneId, { type: 'undo' }, eventElapsedMs); return;
       }
-      const index = slitherlinkEdgeAt(x, y, config.boardRect, config.boardColumns, config.boardRows);
-      if (index != null) this.act(zoneId, { type: config.modeRect ? 'mark_edge' : 'cycle_edge', index }, eventElapsedMs);
+      if (Number.isInteger(target)) this.act(zoneId, { type: config.modeRect ? 'mark_edge' : 'cycle_edge', index: target }, eventElapsedMs);
       return;
     }
     if (gameId === 'memory_sequence') {
@@ -2024,9 +2060,13 @@ export class GameEngine {
     if (!frame || frame.v !== 1 || frame.venue !== '704' || !Array.isArray(frame.events) || !Array.isArray(frame.alive)) return;
     const effects = [];
     const receivedAt = this.clock();
+    const cupRound = source==='touch' && this.state.phase==='playing' && !this.state.exitConfirmation &&
+      this.state.currentRound?.gameId==='cup_shuffle' ? this.state.currentRound : null;
+    const slither = source === 'touch' && this.state.phase === 'playing' && !this.state.exitConfirmation &&
+      this.state.currentRound?.gameId === 'slitherlink' ? this.rules.games.slitherlink : null;
     for (const event of frame.events) {
       if (event.phase === 'down') {
-        const position = this.canvasPosition(event.face, event.px);
+        const position = this.boardTouchPosition(event, slither);
         if (!position) continue;
         const key = String(event.id);
         if (!this.contacts.has(key)) {
@@ -2037,11 +2077,34 @@ export class GameEngine {
             holdTarget, phaseRevision: this.phaseRevision,
             requiresHold: Boolean(holdTarget), cancelled: false
           };
+          const sample = slither && this.currentPlayer(position.zoneId)
+            ? slitherSample(slither, this.rules.common.layout, position) : null;
+          const continuation = sample ? beginSlitherPress(contact, sample, this.contacts.values(), slither) : null;
+          // Treat overlapping sensor IDs on the same cup as one press until the palm lifts.
+          let repeatedCup=false;
+          if (cupRound && this.currentPlayer(position.zoneId)) {
+            const layout=this.rules.common.layout;
+            const hit=cupTarget(cupRound.question.rows,position.u*layout.localDesignWidth,position.v*layout.localDesignHeight);
+            if (hit) {
+              contact.cupControl=hit.index ?? hit.type;
+              repeatedCup=[...this.contacts.values()].some(c=>c.source===source && c.zoneId===contact.zoneId &&
+                c.phaseRevision===contact.phaseRevision && c.cupControl===contact.cupControl);
+            }
+          }
           this.contacts.set(key, contact);
-          if (!contact.requiresHold) effects.push({ ...contact, heldMs: 0 });
+          if (!contact.requiresHold && !repeatedCup) effects.push({ ...contact, edge: continuation ?? sample?.target, heldMs: 0 });
         }
       } else if (event.phase === 'move') {
         const contact = this.contacts.get(String(event.id));
+        if (slither && contact?.slitherPress && contact.phaseRevision === this.phaseRevision) {
+          const pos = this.boardTouchPosition(event, slither);
+          const sample = pos?.zoneId === contact.zoneId ? slitherSample(slither, this.rules.common.layout, pos) : null;
+          const edge = settleSlitherMove(contact, sample, receivedAt, slither);
+          if (edge != null) {
+            effects.push({ ...contact, ...pos, heldMs: 0, edge, eventElapsedMs: this.activeElapsedAt(receivedAt) });
+          }
+          continue;
+        }
         if (!contact?.requiresHold || contact.cancelled) continue;
         const position = this.canvasPosition(event.face, event.px);
         if (!this.holdTargetStillValid(contact, position)) contact.cancelled = true;
@@ -2069,6 +2132,13 @@ export class GameEngine {
       for (const touch of effects) zoneTouches.set(touch.zoneId, [...(zoneTouches.get(touch.zoneId) ?? []), touch]);
       const singleTouches = [];
       for (const [zoneId, touches] of zoneTouches) {
+        if (slither) {
+          const resolved = resolveSlitherBatch(touches, this.contacts.values());
+          if (resolved !== undefined) {
+            if (resolved) singleTouches.push(resolved);
+            continue;
+          }
+        }
         if (touches.length > 1) {
           if (this.state.phase === 'lobby') {
             if (zoneId === EXIT_CONTROL_ZONE) {
@@ -2134,7 +2204,10 @@ export class GameEngine {
       }
       for (const touch of singleTouches) {
         try {
-          if (touch.phaseRevision === this.phaseRevision) this.coordinateAction(touch.zoneId, touch.u, touch.v, touch.heldMs, touch.eventElapsedMs);
+          if (touch.phaseRevision !== this.phaseRevision) continue;
+          if (slither && touch.slitherPress && Number.isInteger(touch.edge)) {
+            this.act(touch.zoneId, {type:slither.modeRect?'mark_edge':'cycle_edge', index:touch.edge}, touch.eventElapsedMs);
+          } else this.coordinateAction(touch.zoneId, touch.u, touch.v, touch.heldMs, touch.eventElapsedMs);
         }
         catch { /* Stale and out-of-phase touches are ignored safely. */ }
       }
@@ -2145,6 +2218,17 @@ export class GameEngine {
         this.checkRoundCompletion();
       }
     }
+  }
+
+  boardTouchPosition(event, slither) {
+    const original = this.canvasPosition(event.face,event.px);
+    if (!original || !slither || !this.currentPlayer(original.zoneId) || ![1,3].includes(event.face)) return original;
+    const local = this.rules.common.layout;
+    const tool = p => slitherToolAt(slither,p.u*local.localDesignWidth,p.v*local.localDesignHeight);
+    if (tool(original)) return original;
+    const adjusted = this.canvasPosition(event.face,sideWallChipPosition(event.face,event.px,this.touchProfile));
+    if (adjusted?.zoneId !== original.zoneId || tool(adjusted)) return original;
+    return adjusted;
   }
 
   touchCadPoint(px) {
@@ -2375,6 +2459,10 @@ export class GameEngine {
     if (round.gameId === 'minesweeper') done = players.filter((p) => p.doneAtMs !== null).length;
     else if (round.gameId === 'memory_sequence') done = players.filter((p) => p.doneAtMs !== null || p.eliminatedAtMs !== null).length;
     else if (round.gameId !== 'memory_poker') done = players.filter((p) => p.doneAtMs !== null).length;
+    if (round.gameId==='cup_shuffle') {
+      if (done===n) this.finishRound('all_correct');
+      return;
+    }
     if (n === 1 && done === 1 && (mineThreshold || !['minesweeper', 'memory_poker'].includes(round.gameId))) this.finishRound('single_player_complete');
     else if (mineThreshold && n >= 2 && done >= n-1) this.finishRound('n_minus_one_correct');
     else if (round.gameId === 'minesweeper' && done === n) this.finishRound('all_finished');
@@ -2495,6 +2583,7 @@ function answerForRound(round) {
   if (id === 'zero_sum_grid') return { count: q.answers.length, blocks: q.answers };
   if (id === 'cube_count') return { total: q.total, heights: q.heights, size: q.size, ...(q.imageSet==='v2' && {cols:q.cols,rows:q.rows}), ...(q.imageSet==='v2' && {spatialSet:q.set}), ...(q.bankId && {bankId:q.bankId}) };
   if (id === 'solid_puzzle') return { correctId: q.correctId, missing: q.missing, ...(q.imageSet==='v2' && {spatialSet:q.set}), ...(q.bankId && {bankId:q.bankId}) };
+  if (id === 'cup_shuffle') return { solution:[...q.solution] };
   if (id === 'memory_poker') return { community: q.community.map((c) => c.label) };
   if (id === 'map_view') return q.kind === 'maze_locate'
     ? { correctId: q.correctId, correct: q.correct, mazeId: q.mazeId }

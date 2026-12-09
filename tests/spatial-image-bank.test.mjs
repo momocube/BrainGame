@@ -84,6 +84,43 @@ for (const [game,book] of [['cube_count','數格子'],['solid_puzzle','立體拼
     assert.equal(e.state.phase,'tutorial');e.startAfterTutorial();advance(e,3000);
     assert.equal(e.state.currentRound.question.bankId,before);
   });
+
+  test(game+' animates every reviewed model and preserves signed rotations for independent players',()=>{
+    const engine = new GameEngine({rules,zones,seedFactory:()=>901});
+    engine.startSession({initialPlayerCount:2});
+    const played = new Set();
+    for (let run=0;run<10;run++) {
+      engine.selectGame(game); engine.confirmGameSelection(); engine.startAfterTutorial();
+      for (let round=1;round<=10;round++) {
+        advance(engine,3000);
+        const question = engine.state.currentRound.question;
+        assert.ok(!played.has(question.bankId));
+        played.add(question.bankId);
+        for (let i=0;i<4;i++) engine.act('P1',{type:'rotate_model',direction:'left'});
+        engine.act('P2',{type:'rotate_model',direction:'down'});
+        const stage = createStageSnapshot(engine,engine.rules,zones);
+        assert.deepEqual(stage.playerViews.P1.camera,{azimuthDegrees:45,elevationDegrees:30});
+        assert.deepEqual(stage.playerViews.P1.rotationAngles,{azimuthDegrees:-315,elevationDegrees:30});
+        assert.deepEqual(stage.playerViews.P2.rotationAngles,{azimuthDegrees:45,elevationDegrees:-60});
+        assert.deepEqual(stage.playerViews.P1.rotationTrail.map(t=>t.azimuthDegrees),[-45,-135,-225,-315]);
+        const model = stage.currentRound.question.rotationModel;
+        const puzzle = game==='solid_puzzle';
+        assert.deepEqual(model.bounds,puzzle ? question.target : [question.cols,question.rows,question.maxHeight]);
+        const occupied = new Set(model.cells.map(cell=>cell.join(',')));
+        const missing = new Set(question.missing?.map(cell=>cell.join(',')));
+        for (let x=0;x<model.bounds[0];x++) for (let y=0;y<model.bounds[1];y++) for (let z=0;z<model.bounds[2];z++) {
+          const key = [x,y,z].join(',');
+          assert.equal(occupied.has(key),puzzle ? !missing.has(key) : z<question.heights[x+y*question.cols]);
+        }
+        const expected = game==='solid_puzzle' ? question.target.reduce((a,b)=>a*b)-question.volume : question.total;
+        assert.equal(model.cells.length,expected);
+        assert.equal(new Set(model.cells.map(cell=>cell.join(','))).size,expected);
+        assert.equal(model.outline,game==='solid_puzzle');
+        engine.finishRound('time'); advance(engine,5000);
+      }
+    }
+    assert.equal(played.size,100);
+  });
 }
 
 const v46Spatial={"cube_count":{"imageBank":"v1","rounds":10,"difficultyBands":[{"firstRound":1,"lastRound":3,"baseColumns":3,"baseRows":3,"heightMin":0,"heightMax":3},{"firstRound":4,"lastRound":7,"baseColumns":4,"baseRows":4,"heightMin":0,"heightMax":4},{"firstRound":8,"lastRound":10,"baseColumns":5,"baseRows":5,"heightMin":0,"heightMax":6}],"cameraElevationDegrees":35},"solid_puzzle":{"imageBank":"v1","rounds":20,"difficultyBands":[{"firstRound":1,"lastRound":6,"targetDimensions":[3,3,2],"missingCubesMin":4,"missingCubesMax":4},{"firstRound":7,"lastRound":14,"targetDimensions":[3,3,3],"missingCubesMin":4,"missingCubesMax":5},{"firstRound":15,"lastRound":20,"targetDimensions":[4,3,3],"missingCubesMin":5,"missingCubesMax":6}]}};

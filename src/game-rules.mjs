@@ -12,9 +12,10 @@ const EDITABLE_GAME_FIELDS = new Set([
 const FIXED_OPTION_COUNTS = new Map([['solid_puzzle', 6], ['map_view', 6]]);
 const SUPPORTED_GAME_IDS = new Set([
   'minesweeper', 'zero_sum_grid', 'cube_count', 'solid_puzzle',
-  'memory_poker', 'map_view', 'memory_sequence', 'slitherlink'
+  'memory_poker', 'map_view', 'memory_sequence', 'slitherlink', 'cup_shuffle'
 ]);
 const GAME_ENUM_FIELDS = {
+  cup_shuffle: { endCondition:['all_correct_or_deadline'], ranking:['correct_completion_time'] },
   minesweeper: {
     boardRowNumbering: ['top_to_bottom'], maxFlags: ['mine_count'],
     completion: ['all_safe_cells_revealed'], endCondition: ['all_finished_or_deadline','n_minus_one_correct_or_deadline_single_player_requires_completion'],
@@ -287,6 +288,7 @@ function validateGameStructure(gameId, config) {
   if (rectangles && config.rounds !== RECTANGLE_ROUNDS) throw new Error('矩形偵探固定五輪');
   if (rectangles && !['v1','v2'].includes(config.questionBank ?? 'v1')) throw new Error('未知矩形題庫版本');
   const numericBounds = {
+    cup_shuffle:['playSeconds','wrongAnswerLockSeconds'],
     minesweeper: ['playSeconds', 'startSafeRadiusCells', 'penaltySecondsPerDistinctMine', 'wrongAnswerLockSeconds'],
     zero_sum_grid: (rectangles || sumGrid) ? ['playSeconds', 'wrongAnswerLockSeconds', 'numericInputMinimum', 'numericInputMaximum'] : ['boardColumns', 'boardRows', 'playSeconds', 'wrongAnswerLockSeconds', 'numericInputMinimum', 'numericInputMaximum', 'targetSum', 'subgridColumns', 'subgridRows'],
     cube_count: ['playSeconds', 'wrongAnswerLockSeconds', 'numericInputMinimum', 'numericInputMaximum', 'cameraElevationDegrees'],
@@ -297,6 +299,7 @@ function validateGameStructure(gameId, config) {
     slitherlink: ['boardColumns', 'boardRows', 'playSeconds']
   }[gameId];
   const booleans = {
+    cup_shuffle:[],
     minesweeper: ['sameBoardForAllPlayers', 'zeroFloodReveal', 'flagBlocksReveal', 'chordRevealEnabled'],
     zero_sum_grid: (rectangles || sumGrid) ? ['clearInputOnWrongAnswer'] : ['clearInputOnWrongAnswer', 'overlappingSubgridsCount'],
     cube_count: ['clearInputOnWrongAnswer', 'solidColumnsOnly', 'playerControlledCamera', 'fixedViewsVisibleFromStart'],
@@ -307,7 +310,9 @@ function validateGameStructure(gameId, config) {
     slitherlink: ['sameBoardForAllPlayers', 'crossMarksAffectCompletion']
   }[gameId];
   const commonRequired = ['rounds', ...(['memory_poker', 'memory_sequence'].includes(gameId) ? [] : ['playSeconds'])];
+  if (gameId==='cup_shuffle' && config.rounds!==5) throw new Error('杯球戲法固定五關');
   const gameRequired = {
+    cup_shuffle:[],
     minesweeper: ['minesByRound', 'startSafeRadiusCells', 'penaltySecondsPerDistinctMine', 'boardRect', 'toolbarRect'],
     zero_sum_grid: (rectangles || sumGrid) ? ['questionMode'] : ['boardColumns', 'boardRows', 'numericInputMinimum', 'numericInputMaximum', 'subgridColumns', 'subgridRows', 'difficultyBands'],
     cube_count: ['numericInputMinimum', 'numericInputMaximum', 'cameraAzimuthDegrees', 'difficultyBands'],
@@ -582,7 +587,7 @@ export function validateGameRules(rules) {
   validateCommon(rules.common);
   const gameIds = Object.keys(rules.games);
   if (!gameIds.length) throw new Error('至少要啟用一款遊戲');
-  const missingGameIds = [...SUPPORTED_GAME_IDS].filter((gameId) => !Object.hasOwn(rules.games, gameId));
+  const missingGameIds = [...SUPPORTED_GAME_IDS].filter((gameId) => !(gameId==='cup_shuffle' && rules.rulesVersion!=='1.0.35') && !Object.hasOwn(rules.games, gameId));
   if (missingGameIds.length) throw new Error(`遊戲規則檔缺少必要遊戲：${missingGameIds.join('、')}`);
 
   for (const [gameId, config] of Object.entries(rules.games)) {
@@ -616,6 +621,7 @@ export function getEditableRuleSettings(rules) {
   for (const [gameId, config] of Object.entries(rules.games)) {
     const settings = { enabled: config.enabled !== false };
     for (const field of EDITABLE_GAME_FIELDS) {
+      if (gameId==='cup_shuffle' && field==='rounds') continue;
       if (config.sequenceMode === 'progressive' && fixedSequenceFields.includes(field)) continue;
       if (config.imageBank === 'progressive_v2' && ['rounds','difficultyBands'].includes(field)) continue;
       if (config.questionBank === 'v1' && gameId === 'slitherlink' && ['rounds','difficultyBands'].includes(field)) continue;
@@ -630,7 +636,7 @@ export function getEditableRuleSettings(rules) {
 
 // Preserve compatible staff preferences when upgrading the old mine and grid schedules.
 export function applySavedRuleSettings(rules, settings) {
-  const versions = ['1.0.27','1.0.28','1.0.29','1.0.30','1.0.31','1.0.32','1.0.33','1.0.34'];
+  const versions = ['1.0.27','1.0.28','1.0.29','1.0.30','1.0.31','1.0.32','1.0.33','1.0.34','1.0.35'];
   const from = versions.indexOf(settings?.rulesVersion), to = versions.indexOf(rules.rulesVersion);
   if (to >= 2 && from >= 0 && from < to && isRecord(settings.games)) {
     const games = { ...settings.games };
@@ -684,7 +690,7 @@ export function applyEditableRuleSettings(rules, settings) {
         config.enabled = value;
         continue;
       }
-      if ((config.sequenceMode === 'progressive' && fixedSequenceFields.includes(field)) ||
+      if ((gameId==='cup_shuffle' && field==='rounds') || (config.sequenceMode === 'progressive' && fixedSequenceFields.includes(field)) ||
           (config.imageBank === 'progressive_v2' && ['rounds','difficultyBands'].includes(field)) ||
           (gameId === 'slitherlink' && config.questionBank === 'v1' && ['rounds','difficultyBands'].includes(field)) ||
           (['rectangle_detective','target_sum_rectangles'].includes(config.questionMode) && field === 'rounds') || !EDITABLE_GAME_FIELDS.has(field) || !Object.hasOwn(config, field) ||

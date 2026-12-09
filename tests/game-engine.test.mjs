@@ -396,11 +396,11 @@ test('question preflight verifies every configured round without returning answe
   const report = preflightGameQuestions(rules, { seedFactory: () => seed++ >>> 0 });
   const failures = report.games.flatMap((game) => game.failures.map((failure) => ({ gameId: game.gameId, ...failure })));
   assert.equal(report.passed, true, JSON.stringify(failures));
-  assert.equal(report.gameCount, 8);
-  assert.equal(report.totalRounds, 65);
-  assert.equal(report.checkedRounds, 65);
+  assert.equal(report.gameCount, 9);
+  assert.equal(report.totalRounds, 70);
+  assert.equal(report.checkedRounds, 70);
   assert.equal(report.failedRounds, 0);
-  assert.deepEqual(report.games.map((game) => game.checkedRounds), [2, 5, 10, 10, 5, 20, 10, 3]);
+  assert.deepEqual(report.games.map((game) => game.checkedRounds), [2, 5, 10, 10, 5, 20, 10, 3, 5]);
 
   const privateKeys = new Set(['question', 'answer', 'seed', 'correctId', 'solution']);
   const foundPrivateKeys = [];

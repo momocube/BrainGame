@@ -156,7 +156,7 @@ const probe=async function(){
     renderNow(data[2]);const png=document.querySelector('.solid-player-model img');await png.decode();
     check(png.naturalWidth===660 && png.src.endsWith('/v0-0.png'),'puzzle wall decodes the baked initial frame');
     const pieces=[...document.querySelectorAll('[data-zone-id="P1"] .choice-tile img')];await Promise.all(pieces.map(im=>im.decode()));check(pieces.length===6&&pieces.every(im=>im.naturalWidth===290),'six baked answer pieces decode');
-    renderNow(data[3]);check(document.querySelectorAll('.slither-mode').length===8 && document.querySelectorAll('.slither-clear').length===8,'all eight boards show mode and clear controls');
+    renderNow(data[3]);check(document.querySelectorAll('.slither-mode [data-mode=line]').length===8 && document.querySelectorAll('.slither-mode [data-mode=cross]').length===8 && document.querySelectorAll('.slither-clear').length===8,'each of eight boards shows both mode buttons and clear');
     for(const d of data.slice(4)){
       renderNow(d);
       const cards=[...document.querySelectorAll('.final-player-zone')];
@@ -539,9 +539,10 @@ const probe=async function(){
     const c=first.getBoundingClientRect(),w=wall.getBoundingClientRect();
     check(wall.querySelectorAll('.final-player-zone').length===3 && Math.abs((c.top+c.bottom)-(w.top+w.bottom))<1 && Math.abs((c.left+c.right)-(w.left+w.right))<1,'actual champion card centered between runner-up and third');
     renderNow(data[3]);
-    for(const expected of ['cross','line']){
-      const toggled=await point('slither',byZone('P1','.slither-mode'));renderNow(toggled);
-      check(byZone('P1','.slither-mode').dataset.mode===expected && byZone('P2','.slither-mode').dataset.mode==='line','one mode button switches to '+expected+' independently');
+    for(const expected of ['cross','cross','line','line']){
+      const selected=await point('slither',byZone('P1','.slither-mode [data-mode='+expected+']'));renderNow(selected);
+      const active='.slither-mode [aria-pressed=true]';
+      check(byZone('P1',active).dataset.mode===expected && byZone('P2',active).dataset.mode==='line','dedicated '+expected+' button selects only its own player and mode');
     }
     renderNow(field.slitherReview);
     const slitherKey=field.slitherReview.currentRound.question.solution.length;

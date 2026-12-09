@@ -111,11 +111,20 @@ const tutorials = {
       schedule: `共 ${number(config, "rounds", 10)} 輪・每輪記憶 ${low}–${high} 秒／作答 ${number(config, "answerSeconds", 6)} 秒`
     };
   },
+  cup_shuffle: (config) => ({
+    goal: "記住紅球在哪些杯子下，看完換位後找出全部藏球的杯子。",
+    steps: [
+      "先看紅球，再盯住蓋住它的杯子。第 1–3 關每排各有一球，杯子只在同排交換。",
+      "第 4、5 關九杯跨排交換，分別追兩球、三球。停下後點杯子，再點一次可取消。",
+      "選滿後按確定。全部選對才依時間給分，同時同分；選錯等 "+number(config,"wrongAnswerLockSeconds",5)+" 秒可重試。"
+    ],
+    schedule: "共 5 關・每關換位後作答 "+number(config,"playSeconds",20)+" 秒"
+  }),
   slitherlink: (config) => ({
     goal: "連接上下或左右相鄰的點，畫出唯一一個封閉圈。每個數字都要等於該格四邊的線段數。",
     steps: [
       "數字是該格四邊的線數：0 不能畫，3 要畫三邊。兩格共用的邊兩邊都算；空白格不指定邊數。",
-      "按同一鍵切換「畫線」或「打叉」再點邊；同一記號再點一次可擦除。叉可不打；全清可用「上一步」還原。",
+      "左側「畫線」、右側「打叉」。同模式再點一次可擦除；想把叉改成線，先用「打叉」擦掉叉記。",
       "所有數字都符合，且所有線連成一圈才會自動完成。不能有斷線、分岔、交叉或第二個圈；不用經過每個點。"
     ],
     schedule: `每輪 ${number(config, "playSeconds", 180)} 秒・共 ${number(config, "rounds", 3)} 輪`

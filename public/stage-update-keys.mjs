@@ -12,10 +12,10 @@ export function playingSceneKey(data) {
     data.finalRankings, data.participantIds?.map(id => data.playerViews?.[id]?.score)]);
 }
 
-export function wallContentKey(panel, directMaze) {
+export function wallContentKey(panel, directMaze, animatedModel = false) {
   if (!panel) return '';
   // The clock, lock countdown and numeric readout update in place. Only a direct maze
   // can update its selection marker without rebuilding controls; all other choices are structural.
-  const { lockRemainingMs, entry, selection, ...content } = panel;
-  return JSON.stringify([content, !directMaze && selection, lockRemainingMs > 0]);
+  const { lockRemainingMs, entry, selection, cups, camera, rotationAngles, rotationTrail, ...content } = panel;
+  return JSON.stringify([content, !animatedModel && camera, !directMaze && selection, lockRemainingMs > 0]);
 }

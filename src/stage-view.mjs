@@ -1,5 +1,7 @@
+import { cupPublic } from './cup-shuffle.mjs';
 import { pokerTiming, pokerStage } from '../public/poker-timing.mjs';
 import { scientistForPlayer, playerName } from '../public/scientists.mjs';
+import { remainingSolidCells } from '../public/solid-views.mjs';
 import { renderViewSvg } from '../public/maze-locate/render.mjs';
 import { loadMazeBank, parseMazeCell } from './maze-bank.mjs';
 
@@ -39,7 +41,7 @@ export function createStageSnapshot(engine, rules, zones) {
   const personalMaze = sourceGameId === 'map_view' && maze.mazeViewRect &&
     (sourceRound ? sourceRound.question?.kind === 'maze_locate' && sourceRound.question.layout
       : maze.questionMode === 'maze_locate' && maze.answerMode === 'direct_map_cell');
-  if (['slitherlink', 'minesweeper'].includes(sourceGameId) || individual3dQuestion || personalMaze) {
+  if (['slitherlink', 'minesweeper', 'cup_shuffle'].includes(sourceGameId) || individual3dQuestion || personalMaze) {
     snapshot.questionPanels = [];
     snapshot.layout.questionDisplayMode = 'player-only';
   }
@@ -69,6 +71,7 @@ export function createStageSnapshot(engine, rules, zones) {
   }
 
   const { gameId, question, players, elapsedMs, round } = sourceRound;
+  const animatedModel = question?.imageSet === 'v2';
   const resultPhase = engine.state.phase === 'round_results';
   for (const zoneId of sourceRound.participantIds) {
     const player = players[zoneId];
@@ -78,6 +81,10 @@ export function createStageSnapshot(engine, rules, zones) {
       eliminated: player.eliminatedAtMs != null,
       error: player.lastError ?? null
     });
+    if (animatedModel && player.rotationAngles) {
+      view.rotationAngles = {...player.rotationAngles};
+      view.rotationTrail = structuredClone(player.rotationTrail ?? []);
+    }
     if (gameId === 'minesweeper') {
       view.lockRemainingMs = Math.max(0, (player.wrongUntilMs ?? 0) - elapsedMs);
       const board = player.mineBoard ?? question;
@@ -97,6 +104,8 @@ export function createStageSnapshot(engine, rules, zones) {
         view.choiceOrder = [...player.choiceOrder];
         view.camera = structuredClone(player.camera);
       }
+    } else if (gameId === 'cup_shuffle') {
+      view.cups=[...player.selected];view.lockRemainingMs=Math.max(0,player.wrongUntilMs-elapsedMs);
     } else if (gameId === 'memory_poker') {
       view.selected = [...player.selected];
       view.locked = player.locked;
@@ -126,6 +135,17 @@ export function createStageSnapshot(engine, rules, zones) {
   } else if (['v1','v2'].includes(question.imageSet) && ['cube_count','solid_puzzle'].includes(gameId)) {
     publicQuestion = {bankId:question.bankId, imageSet:question.imageSet, difficulty:question.difficulty,
       ...(gameId==='solid_puzzle' && {kind:question.kind,choices:question.choices.map(({id})=>({id,bankId:question.bankId}))})};
+    if (animatedModel) {
+      const puzzle = gameId === 'solid_puzzle';
+      publicQuestion.rotationModel = {
+        bounds: puzzle ? [...question.target] : [question.cols,question.rows,question.maxHeight],
+        cells: puzzle ? remainingSolidCells(question.target,question.missing) : question.heights.flatMap(
+          (height,i) => Array.from({length:height}, (_,z) => [i % question.cols, Math.floor(i/question.cols), z])),
+        outline: puzzle
+      };
+    }
+  } else if (gameId === 'cup_shuffle') {
+    publicQuestion=cupPublic(question,elapsedMs,resultPhase);
   } else if (gameId === 'minesweeper') {
     publicQuestion = { cols: question.cols, rows: question.rows, mineCount: question.mineCount ?? question.mines.length,
       ...(question.anchor != null && { legacyStart: question.anchor }) };

@@ -1,7 +1,7 @@
 {
-  "rulesVersion": "1.0.34",
+  "rulesVersion": "1.0.35",
   "status": "prototype_in_progress",
-  "updatedAt": "2026-12-07",
+  "updatedAt": "2026-12-08",
   "common": {
     "sessionDurationSeconds": 2700,
     "countdownSeconds": 3,
@@ -838,6 +838,15 @@
         "width": 112,
         "height": 112
       }
+    },
+    "cup_shuffle": {
+      "displayName": "杯球戲法",
+      "enabled": true,
+      "rounds": 5,
+      "playSeconds": 20,
+      "wrongAnswerLockSeconds": 5,
+      "endCondition": "all_correct_or_deadline",
+      "ranking": "correct_completion_time"
     }
   }
 }

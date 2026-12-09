@@ -105,7 +105,7 @@ function persist(state) {
   savedSessionPhase = state.phase;
 }
 const engine = new GameEngine({
-  rules, zones,
+  rules, zones, touchProfile,
   onSave: persist,
   onChange: () => publish(),
   onInput: (input) => operationalLog.write({
@@ -129,7 +129,8 @@ const touchDiagnostics = new TouchDiagnostics({
   faces: touchProfile.faces,
   mapTouch: (event) => ({
     cadPoint: engine.touchCadPoint(event.px),
-    position: engine.canvasPosition(event.face, event.px)
+    position: engine.boardTouchPosition(event, engine.state.phase === 'playing' &&
+      engine.state.currentRound?.gameId === 'slitherlink' ? engine.rules.games.slitherlink : null)
   })
 });
 persist(engine.state);
