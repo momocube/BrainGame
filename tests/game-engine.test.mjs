@@ -2683,3 +2683,13 @@ test('each spatial model can loop, stop at its current angle, and resume indepen
     e.restartRound(); advance(e,3000); assert.equal(view().P1.autoSpinning,false); assert.equal(view().P1.autoYaw,0);
   }
 });
+
+test('overlapping sensor contacts on the automatic rotation button toggle only once until release', () => {
+  const e=createEngine('solid_puzzle'), r=rules.games.solid_puzzle.modelAutoRotateRect;
+  const point=(id,p)=>p1TouchEvent(id,p,(r.x+r.width/2)/640,(r.y+r.height/2)/640,'P1',e);
+  e.handleTouchFrame(touchFrame([point(51,'down'),point(52,'down')],[51,52]));
+  assert.notEqual(e.currentPlayer('P1').autoRotation.since,null);
+  e.handleTouchFrame(touchFrame([point(51,'up'),point(52,'up')],[]));
+  e.handleTouchFrame(touchFrame([point(53,'down')],[53]));
+  assert.equal(e.currentPlayer('P1').autoRotation.since,null);
+});
