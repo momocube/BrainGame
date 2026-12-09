@@ -1094,9 +1094,8 @@ export class GameEngine {
       try { activeRules = validateGameRules(structuredClone(initialState.rulesSnapshot)); }
       catch (error) { this.restoredRulesError = error; }
     }
-    this.configureRules(this.restoredRulesError ? this.configuredRules : activeRules);
     this.zoneConfig = zones;
-    this.menuZones = structuredClone([...zones.players, ...(zones.menuExtraZones ?? [])]);
+    this.configureRules(this.restoredRulesError ? this.configuredRules : activeRules);
     this.knownPlayerIds = new Set(zones.players.map((player) => player.id));
     this.onChange = onChange;
     this.onSave = onSave;
@@ -1128,6 +1127,17 @@ export class GameEngine {
   configureRules(rules) {
     this.rules = structuredClone(rules);
     this.gameOrder = this.enabledGameIds(this.rules);
+    this.menuZones = structuredClone([...this.zoneConfig.players, ...(this.zoneConfig.menuExtraZones ?? [])]);
+    // The last two venue slots share the uninterrupted face 4 wall. When
+    // three choices land here, divide the whole wall, not just the last slot.
+    const [right, extra] = this.menuZones.slice(-2);
+    if (this.gameOrder.length + 1 > this.menuZones.length && right?.rotationDegrees === 180 &&
+        extra?.id === 'random-menu' && extra.rect.x + extra.rect.width === right.rect.x &&
+        extra.sources[0]?.face === right.sources[0]?.face) {
+      const rect = { ...extra.rect, width: extra.rect.width + right.rect.width };
+      this.menuZones.splice(-2, 2, { ...right, id: 'right-wall-menu', rect,
+        sources: [{ ...rect, face: right.sources[0].face }] });
+    }
     this.gameNames = Object.fromEntries(Object.keys(this.rules.games).map((id) => [id, this.rules.games[id].displayName ?? LABELS[id]]));
   }
 
@@ -2280,6 +2290,7 @@ export class GameEngine {
         const sideways = zone.rotationDegrees === 90 || zone.rotationDegrees === 270;
         const orientedWidth = sideways ? zone.rect.height : zone.rect.width;
         const orientedHeight = sideways ? zone.rect.width : zone.rect.height;
+        if (zone.id === 'right-wall-menu' && this.state.phase === 'lobby') return { zoneId: zone.id, u, v };
         const designWidth = this.rules.common.layout.localDesignWidth;
         const designHeight = this.rules.common.layout.localDesignHeight;
         const left = (orientedWidth - designWidth) / 2;
