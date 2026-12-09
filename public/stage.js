@@ -276,7 +276,9 @@ function renderSharedMenuZone(zone, options, data) {
   node.style.cssText = rectStyle(zone.rect);
   const inner = el('div', 'zone-inner');
   const content = el('div', 'zone-content shared-menu-content');
-  content.style.width = '640px'; content.style.height = '640px';
+  const width = zone.id === 'right-wall-menu' ? zone.rect.width : 640;
+  content.style.width = width + 'px'; content.style.height = '640px';
+  content.style.left = `calc(50% - ${width / 2}px)`;
   content.style.transform = `rotate(${zone.rotationDegrees}deg)`;
   const header = el('div', 'zone-header');
   const body = el('div', 'zone-body shared-menu-body');
