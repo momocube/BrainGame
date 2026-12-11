@@ -354,7 +354,7 @@ const probe=async function(){
       renderNow(solved);
       const answer=solved.results[0].answer,shown=document.querySelector('.question-panel .sum-grid-question');
       check(String(digits(shown))===String(q.cells) && shown.textContent.includes(answer.count+' 個長方形') &&
-        shown.querySelectorAll('.sum-grid-match').length===1,'correct count and one example on unchanged board: '+q.bankId);
+        shown.querySelectorAll('.sum-grid-match').length===answer.count,'correct count and all solutions on unchanged board: '+q.bankId);
     }
     for(const [preview,tutorial] of field.intros.filter(([p])=>p.selectedGame==='zero_sum_grid')) {
       renderNow(preview);

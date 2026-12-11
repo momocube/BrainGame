@@ -1602,7 +1602,12 @@ export class GameEngine {
     if (actionAtMs >= round.limitMs) return;
     const gameId = round.gameId;
     const audioBefore = structuredClone(player);
-    if (action.type === 'rotate_model' && ['cube_count', 'solid_puzzle'].includes(gameId)) this.rotateModelAction(player, action);
+    if (action.type === 'toggle_auto_rotate') {
+      if (!['cube_count','solid_puzzle'].includes(gameId) || round.question.imageSet!=='v2' || !this.rules.games[gameId].autoRotateRect) return;
+      const spin=player.autoRotation ??= {startedAtMs:null, accumulatedMs:0};
+      if(spin.startedAtMs===null)spin.startedAtMs=actionAtMs;
+      else {spin.accumulatedMs+=Math.max(0,actionAtMs-spin.startedAtMs);spin.startedAtMs=null;}
+    } else if (action.type === 'rotate_model' && ['cube_count', 'solid_puzzle'].includes(gameId)) this.rotateModelAction(player, action);
     else if (gameId === 'zero_sum_grid' || gameId === 'cube_count') this.numericAction(player, action, gameId, actionAtMs);
     else if (gameId === 'minesweeper') this.mineAction(player, action, actionAtMs);
     else if (gameId === 'solid_puzzle' || gameId === 'map_view') this.choiceAction(player, action, gameId, actionAtMs);
@@ -1892,6 +1897,10 @@ export class GameEngine {
       if (action) this.act(zoneId,action,eventElapsedMs);
       return;
     }
+    const spinRect=this.rules.games[gameId].autoRotateRect;
+    if(spinRect && this.state.currentRound.question.imageSet==='v2' && inside(spinRect)){
+      this.act(zoneId,{type:'toggle_auto_rotate'},eventElapsedMs);return;
+    }
     const roundElapsedMs = eventElapsedMs == null ? this.state.currentRound.elapsedMs : eventElapsedMs;
     if (gameId === 'minesweeper') {
       const config = this.rules.games.minesweeper;
@@ -2060,6 +2069,9 @@ export class GameEngine {
     if (!frame || frame.v !== 1 || frame.venue !== '704' || !Array.isArray(frame.events) || !Array.isArray(frame.alive)) return;
     const effects = [];
     const receivedAt = this.clock();
+    const current=this.state.currentRound;
+    const spinRect=source==='touch' && this.state.phase==='playing' && !this.state.exitConfirmation &&
+      current?.question?.imageSet==='v2' && this.rules.games[current.gameId].autoRotateRect;
     const cupRound = source==='touch' && this.state.phase==='playing' && !this.state.exitConfirmation &&
       this.state.currentRound?.gameId==='cup_shuffle' ? this.state.currentRound : null;
     const slither = source === 'touch' && this.state.phase === 'playing' && !this.state.exitConfirmation &&
@@ -2080,19 +2092,22 @@ export class GameEngine {
           const sample = slither && this.currentPlayer(position.zoneId)
             ? slitherSample(slither, this.rules.common.layout, position) : null;
           const continuation = sample ? beginSlitherPress(contact, sample, this.contacts.values(), slither) : null;
-          // Treat overlapping sensor IDs on the same cup as one press until the palm lifts.
-          let repeatedCup=false;
+          // One palm can light several sensors on the same toggle; wait for release.
+          let controlId;
           if (cupRound && this.currentPlayer(position.zoneId)) {
             const layout=this.rules.common.layout;
             const hit=cupTarget(cupRound.question.rows,position.u*layout.localDesignWidth,position.v*layout.localDesignHeight);
-            if (hit) {
-              contact.cupControl=hit.index ?? hit.type;
-              repeatedCup=[...this.contacts.values()].some(c=>c.source===source && c.zoneId===contact.zoneId &&
-                c.phaseRevision===contact.phaseRevision && c.cupControl===contact.cupControl);
-            }
+            if(hit)controlId=hit.index ?? hit.type;
+          }else if(spinRect){
+            const {localDesignWidth:w,localDesignHeight:h}=this.rules.common.layout;
+            const x=position.u*w,y=position.v*h;
+            if(x>=spinRect.x&&x<spinRect.x+spinRect.width&&y>=spinRect.y&&y<spinRect.y+spinRect.height)controlId='auto_rotation';
           }
+          contact.toggleControl=controlId;
+          const held=controlId!==undefined && [...this.contacts.values()].some(c=>c.source===source && c.zoneId===contact.zoneId &&
+            c.phaseRevision===contact.phaseRevision && c.toggleControl===controlId);
           this.contacts.set(key, contact);
-          if (!contact.requiresHold && !repeatedCup) effects.push({ ...contact, edge: continuation ?? sample?.target, heldMs: 0 });
+          if (!contact.requiresHold && !held) effects.push({ ...contact, edge: continuation ?? sample?.target, heldMs: 0 });
         }
       } else if (event.phase === 'move') {
         const contact = this.contacts.get(String(event.id));

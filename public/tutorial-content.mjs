@@ -42,7 +42,7 @@ const tutorials = {
     goal: "數出立體模型實際使用的小方塊總數。",
     steps: [
       "每位玩家的答題牆會顯示同一個可旋轉的 3D 方塊模型。",
-      "用模型右側的四向鍵觀察，每按一次旋轉 90 度；每根柱子都是實心，空位不算。",
+      "用四向鍵每次旋轉 90 度；按「自動旋轉」順時針轉，再按即停。每根柱子都是實心，空位不算。",
       `輸入小方塊總數，再按數字鍵盤右上方的確定；答錯清空輸入並鎖答 ${number(config, "wrongAnswerLockSeconds", 5)} 秒。`
     ],
     schedule: `每輪 ${number(config, "playSeconds", 60)} 秒・共 ${number(config, "rounds", 10)} 輪`
@@ -50,7 +50,7 @@ const tutorials = {
   solid_puzzle: (config) => ({
     goal: `轉動牆面上的 3D 立體題目，從 ${number(config, "optionCount", 6)} 個 3D 零件中找出能補滿缺口的形狀。`,
     steps: [
-      "用題目模型右側的四向鍵旋轉，每按一次旋轉 90 度。",
+      "四向鍵每按一次旋轉 90 度；按「自動旋轉」順時針轉，再按即停。",
       "題目呈現現有物件；從六個 3D 零件中找出能補滿外框的形狀，可旋轉、不能鏡像或拆開。",
       `點選 A–F 再按零件選區右上方的確定；確認前可改選。答錯清除選取、鎖答 ${number(config, "wrongAnswerLockSeconds", 5)} 秒，選項保留。`
     ],

@@ -578,6 +578,8 @@
 .model-rotate-button.rotate-left,.model-rotate-button.rotate-right{flex-direction:column;gap:6px}
 .model-rotate-label{font-size:20px}
 .model-rotate-arrow,.maze-heading-arrow{font-size:32px;line-height:1}
+.model-auto-rotate{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:#163e50;color:#ecfffc;border:2px solid #70a9bc;border-radius:12px;font:800 21px/1 sans-serif;padding:0}
+.model-auto-rotate[aria-pressed=true]{background:#17604c;border-color:#93ffcc;color:#f3fff7}
 .model-rotate-button:active,.maze-heading-button:active{background:#196b6d}
 .cube-player-body>.numeric-entry-display{grid-template-rows:18px minmax(0,1fr);padding:0 12px}
 .cube-player-body .numeric-entry-label{font-size:14px;line-height:18px}
@@ -672,6 +674,8 @@
 .rectangle-board-area{flex:1;min-height:0;width:100%;display:flex;justify-content:center;align-items:center}
 .rectangle-board,.rectangle-board-area>.sum-grid-board{display:block;width:100%;height:100%}
 
+.sum-grid-question>.floor-title{min-height:1.65em;display:flex;align-items:center;justify-content:center}
+.sum-grid-target{color:#ffdc61;font-size:1.6em;line-height:1;font-weight:900;vertical-align:-.045em}
 .rectangle-question-id{font-size:.55em;vertical-align:middle;letter-spacing:.04em;color:#a4c2ba;margin-inline-start:.7em}
 
 /* Keep the rule under the 5×5 grid; all three controls stay clear. */

@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import {readFileSync} from 'node:fs';
 import {matchingRectangles,sumGridQuestion} from '../src/sum-grid.mjs';
 import {illustratedTutorial} from '../public/tutorial-presentation.mjs';
+import {sumGridBoardSvg} from '../public/sum-grid-board.mjs';
 const bank = JSON.parse(readFileSync(new URL('../config/sum-grid-bank.v1.json',import.meta.url),'utf8')).questions;
 // Independent: enumerate by size and add every printed cell directly.
 function oracle({cols,rows,cells,targetSum}) {
@@ -22,6 +23,16 @@ test('all 100 playable questions match direct enumeration, including their borde
     assert.equal(q.bankId,src.id);assert.equal(q.answers.length,src.count);
     assert.deepEqual(q.answers.sort(),oracle(q).sort(),q.bankId);
   });
+});
+test('each revealed outline maps to the exact cells of a distinct solution across the whole bank',()=>{
+  for(const q of bank){
+    const svg=sumGridBoardSvg(q,matchingRectangles(q));
+    const rects=[...svg.matchAll(/<rect class="sum-grid-match" x="([^"]+)" y="([^"]+)" width="([^"]+)" height="([^"]+)"/g)];
+    const coords=rects.map(m=>m.slice(1).map(Number)).map(([x,y,w,h])=>
+      [Math.floor(x/80),Math.floor(y/80),Math.ceil((x+w)/80),Math.ceil((y+h)/80)]);
+    assert.deepEqual(coords.sort(),oracle(q).sort(),q.id);
+    assert.ok(!sumGridBoardSvg(q).includes('sum-grid-match'));
+  }
 });
 test('teaching board has exactly the illustrated row, column and single cell; corners cannot wrap',()=>{
   const q={cols:3,rows:2,cells:[1,2,6,2,5,3],targetSum:3};

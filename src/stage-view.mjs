@@ -81,6 +81,7 @@ export function createStageSnapshot(engine, rules, zones) {
       eliminated: player.eliminatedAtMs != null,
       error: player.lastError ?? null
     });
+    if(animatedModel && player.autoRotation)view.autoRotation={...player.autoRotation};
     if (animatedModel && player.rotationAngles) {
       view.rotationAngles = {...player.rotationAngles};
       view.rotationTrail = structuredClone(player.rotationTrail ?? []);

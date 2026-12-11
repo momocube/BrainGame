@@ -82,6 +82,29 @@ test('a palm on a physical side-wall cup counts once until lifted, and ambiguous
   assert.ok(r.players.P4.doneAtMs);assert.equal(r.players.P4.doneAtMs,r.players.P6.doneAtMs);
 });
 
+test('slow packets never freeze or rewind active swaps; lanes only divide independent rows',async()=>{
+  // Move the browser clock by hand: a 510ms packet gap used to strand the cups at 250ms.
+  const {mock}=await import('node:test');
+  const {cupBoard,syncCupAnimation}=await import('../public/cup-board.mjs');
+  let now=0,callback=null;
+  const globals={document:{createElementNS:()=>({attrs:{},children:[],isConnected:true,setAttribute(k,v){this.attrs[k]=v;},append(...nodes){this.children.push(...nodes);}})},
+    requestAnimationFrame:fn=>{callback=fn;return 1;},cancelAnimationFrame:()=>{callback=null;}};
+  const descriptors=Object.fromEntries(Object.keys(globals).map(k=>[k,Object.getOwnPropertyDescriptor(globalThis,k)]));
+  const clock=mock.method(performance,'now',()=>now);
+  try{
+    Object.assign(globalThis,globals);
+    for(let level=1;level<=5;level++){
+      const q=makeCupQuestion(level,next(31)),r={gameId:'cup_shuffle',id:level,elapsedMs:SHUFFLE_AT,question:{...q,phase:'shuffle'}};
+      syncCupAnimation(r,true);const board=cupBoard(r.question,[],r.elapsedMs);
+      assert.equal(board.children.filter(n=>n.attrs.class==='cup-lane-divider').length,[0,1,2,0,0][level-1]);
+      const pose=()=>board.children.filter(n=>n.attrs.class==='cup-piece').map(n=>n.attrs.transform).join('|');
+      now+=300;callback(now);let a=pose();now+=170;callback(now);assert.notEqual(pose(),a);
+      const b=pose();r.elapsedMs+=330;syncCupAnimation(r,true);callback(now);assert.equal(pose(),b,'late snapshot does not move the cups backwards');
+      syncCupAnimation(null,false);assert.equal(callback,null);
+    }
+  }finally{syncCupAnimation(null,false);clock.mock.restore();for(const [k,d] of Object.entries(descriptors)){if(d)Object.defineProperty(globalThis,k,d);else delete globalThis[k];}}
+});
+
 test('five playable rounds end in the lobby, and old eight-game sessions remain valid',()=>{
   const e=start(),scores=[];
   for(let i=1;i<=5;i++){const r=e.state.currentRound;assert.equal(r.round,i);advance(e,answerAt(r.question));

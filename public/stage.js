@@ -415,11 +415,11 @@ function renderZone(zone, view, data, communityRow, rotationCanvas) {
   if (round.gameId === 'minesweeper') renderMineZone(body, panel.mine, q, gameConfig, data.gameRules.common.layout);
   else if (round.gameId === 'zero_sum_grid') renderKeypad(body, data.gameRules?.common?.layout, panel.entry, panel.lockRemainingMs);
   else if (round.gameId === 'cube_count') {
-    if (gameConfig.modelRect) renderCubePlayer(body, q, panel, gameConfig, data.gameRules?.common?.layout, rotationCanvas);
+    if (gameConfig.modelRect) renderCubePlayer(body, q, panel, gameConfig, data.gameRules?.common?.layout, rotationCanvas, motionTime(data));
     else renderKeypad(body, data.gameRules?.common?.layout, panel.entry, panel.lockRemainingMs);
   }
   else if (round.gameId === 'solid_puzzle') {
-    if (gameConfig.modelRect) renderSolidPuzzlePlayer(body, q, panel, gameConfig, rotationCanvas);
+    if (gameConfig.modelRect) renderSolidPuzzlePlayer(body, q, panel, gameConfig, rotationCanvas, motionTime(data));
     else renderChoices(body, q.choices ?? [], panel.selection, 'piece', panel.choiceOrder, gameConfig);
   }
   else if (round.gameId === 'map_view') renderMapPlayer(body, q, panel.selection, gameConfig);
@@ -571,7 +571,10 @@ function renderKeypad(body, layout = {}, entry = '', lockRemainingMs = 0, origin
 const MODEL_ROTATION_LABELS = {
   left: ['←', '左轉 90°'], right: ['→', '右轉 90°'], up: ['↑', '上轉 90°'], down: ['↓', '下轉 90°']
 };
-function renderModelRotationControls(body, config) {
+function motionTime(data){
+  return {elapsedMs:data.currentRound.elapsedMs,active:!data.exitConfirmation && data.phase==='playing'};
+}
+function renderModelRotationControls(body, config, q, panel) {
   for (const control of config.modelRotateButtons ?? []) {
     const [arrow, label] = MODEL_ROTATION_LABELS[control.direction] ?? ['', control.direction];
     const button = el('div', `model-rotate-button rotate-${control.direction}`);
@@ -581,16 +584,24 @@ function renderModelRotationControls(body, config) {
     positionPlayerRect(button, control.rect);
     body.append(button);
   }
+  if(config.autoRotateRect && q.rotationModel){
+    const on=panel.autoRotation?.startedAtMs!=null;
+    const toggle=el('button','model-auto-rotate');
+    toggle.type='button';toggle.setAttribute('aria-label',on?'停止旋轉':'自動旋轉');
+    toggle.setAttribute('aria-pressed',String(on));
+    toggle.append(el('span','',on?'停止':'自動'),el('span','','旋轉'));
+    positionPlayerRect(toggle,config.autoRotateRect);body.append(toggle);
+  }
 }
-function renderCubePlayer(body, q = {}, panel = {}, config = {}, commonLayout = {}, rotationCanvas) {
+function renderCubePlayer(body, q = {}, panel = {}, config = {}, commonLayout = {}, rotationCanvas, time) {
   body.classList.add('cube-player-body');
   const model = el('div', 'cube-player-model');
   positionPlayerRect(model, config.modelRect);
-  if (q.rotationModel) model.append(rotationCanvas ?? createRotationView(q,panel,config.modelRect));
+  if (q.rotationModel) model.append(rotationCanvas ?? createRotationView(q,panel,config.modelRect,time));
   else model.append(createCubeViewSvg(q, panel.camera?.azimuthDegrees ?? 45,
     panel.camera?.elevationDegrees ?? config.cameraElevationDegrees ?? 35, { viewWidth: config.modelRect.width, viewHeight: config.modelRect.height, margin: 8 }));
   body.append(model);
-  renderModelRotationControls(body, config);
+  renderModelRotationControls(body, config, q, panel);
   renderKeypad(body, {
     ...commonLayout,
     numericEntryRect: config.numericEntryRect,
@@ -599,11 +610,11 @@ function renderCubePlayer(body, q = {}, panel = {}, config = {}, commonLayout = 
     numericConfirmRect: config.numericConfirmRect
   }, panel.entry, panel.lockRemainingMs, 128);
 }
-function renderSolidPuzzlePlayer(body, q = {}, panel = {}, config = {}, rotationCanvas) {
+function renderSolidPuzzlePlayer(body, q = {}, panel = {}, config = {}, rotationCanvas, time) {
   body.classList.add('puzzle-choice-body', 'solid-player-body');
   const model = el('div', 'solid-player-model');
   positionPlayerRect(model, config.modelRect);
-  if (q.rotationModel) model.append(rotationCanvas ?? createRotationView(q,panel,config.modelRect));
+  if (q.rotationModel) model.append(rotationCanvas ?? createRotationView(q,panel,config.modelRect,time));
   else if(q.bankId) model.append(spatialImage(q.bankId,panel.camera?.azimuthDegrees,panel.camera?.elevationDegrees));
   else model.append(createIsometricSvg(remainingSolidCells(q.target ?? [3, 3, 2], q.missing ?? []), {
     bounds: q.target ?? [3, 3, 2], azimuthDegrees: panel.camera?.azimuthDegrees ?? 45,
@@ -612,7 +623,7 @@ function renderSolidPuzzlePlayer(body, q = {}, panel = {}, config = {}, rotation
     label: '可旋轉的立體方塊題目模型'
   }));
   body.append(model);
-  renderModelRotationControls(body, config);
+  renderModelRotationControls(body, config, q, panel);
   renderChoices(body, q.choices ?? [], panel.selection, 'piece', panel.choiceOrder, config);
 }
 
@@ -1017,11 +1028,12 @@ function renderQuestionPanel(panel, data) {
 function renderGridQuestion(q = {}, answer = null) {
   if (q?.kind === 'target_sum_rectangles') {
     const wrap = el('div','floor-stack rectangle-question sum-grid-question');
-    const heading = el('div','floor-title', answer ? '答案：' + answer.count + ' 個長方形' : '目標數：' + q.targetSum);
+    const heading = el('div','floor-title',answer ? answer.count + ' 個長方形' : '目標數：');
+    if(!answer)heading.append(el('strong','sum-grid-target',String(q.targetSum)));
     heading.append(el('small','rectangle-question-id',q.bankId));
     const area = el('div','rectangle-board-area');
-    area.innerHTML = sumGridBoardSvg(q, answer?.blocks?.slice(0,1));
-    const caption = answer ? '目標數：' + q.targetSum + '｜金框示範其中一個解' : '總和符合的長方形有幾個？';
+    area.innerHTML = sumGridBoardSvg(q, answer?.blocks);
+    const caption = answer ? '每框總和都是 ' + q.targetSum : '總和符合的長方形有幾個？';
     wrap.append(heading, area, el('div','floor-subtitle',caption));
     return wrap;
   }
@@ -1609,7 +1621,7 @@ function renderNow(data) {
         if (panel?.joined && !panel.done && !panel.eliminated) updateMazeSelection(wall.node, panel.selection);
         wall.selection = selection;
       }
-      if (wall.rotationCanvas) updateRotationView(wall.rotationCanvas, panel);
+      if (wall.rotationCanvas) updateRotationView(wall.rotationCanvas, panel, motionTime(data));
     }
     updateVolatileStageText(data);
     return;

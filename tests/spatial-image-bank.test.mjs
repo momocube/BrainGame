@@ -123,6 +123,21 @@ for (const [game,book] of [['cube_count','數格子'],['solid_puzzle','立體拼
   });
 }
 
+for(const game of ['cube_count','solid_puzzle'])test(game+' toggles clockwise motion per player, keeps manual turns, freezes pause time and resets each question',()=>{
+  const e=new GameEngine({rules,zones,seedFactory:()=>23});
+  e.startSession({initialPlayerCount:3});e.selectGame(game);e.confirmGameSelection();e.startAfterTutorial();advance(e,3000);
+  const button=rules.games[game].autoRotateRect, tap=id=>e.coordinateAction(id,(button.x+button.width/2)/640,(button.y+button.height/2)/640);
+  const view=id=>createStageSnapshot(e,e.rules,zones).playerViews[id];
+  advance(e,300);tap('P1');advance(e,1200);assert.deepEqual(view('P1').autoRotation,{startedAtMs:300,accumulatedMs:0});
+  assert.equal(view('P2').autoRotation,undefined);e.act('P1',{type:'rotate_model',direction:'up'});
+  assert.equal(view('P1').camera.elevationDegrees,120);assert.equal(view('P2').camera.elevationDegrees,30);
+  e.pause();advance(e,5000);e.resume();advance(e,3000);advance(e,400);tap('P1');
+  assert.deepEqual(view('P1').autoRotation,{startedAtMs:null,accumulatedMs:1600});
+  advance(e,500);tap('P1');advance(e,100);tap('P1');assert.equal(view('P1').autoRotation.accumulatedMs,1700);
+  tap('P2');assert.ok(view('P2').autoRotation.startedAtMs!==null);
+  e.finishRound('deadline');advance(e,8000);assert.equal(e.state.phase,'playing');
+  assert.equal(view('P1').autoRotation,undefined);assert.equal(view('P2').autoRotation,undefined);
+});
 const v46Spatial={"cube_count":{"imageBank":"v1","rounds":10,"difficultyBands":[{"firstRound":1,"lastRound":3,"baseColumns":3,"baseRows":3,"heightMin":0,"heightMax":3},{"firstRound":4,"lastRound":7,"baseColumns":4,"baseRows":4,"heightMin":0,"heightMax":4},{"firstRound":8,"lastRound":10,"baseColumns":5,"baseRows":5,"heightMin":0,"heightMax":6}],"cameraElevationDegrees":35},"solid_puzzle":{"imageBank":"v1","rounds":20,"difficultyBands":[{"firstRound":1,"lastRound":6,"targetDimensions":[3,3,2],"missingCubesMin":4,"missingCubesMax":4},{"firstRound":7,"lastRound":14,"targetDimensions":[3,3,3],"missingCubesMin":4,"missingCubesMax":5},{"firstRound":15,"lastRound":20,"targetDimensions":[4,3,3],"missingCubesMin":5,"missingCubesMax":6}]}};
 test('v46 recovery keeps old models while staff time settings migrate to the reviewed schedule',()=>{
   const old=structuredClone(rules);old.rulesVersion='1.0.31';

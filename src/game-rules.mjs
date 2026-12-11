@@ -131,6 +131,11 @@ function validateModelControls(config, name) {
     }
     rects.push(control.rect);
   }
+  if(config.autoRotateRect){
+    const rect=config.autoRotateRect;assertRect(rect,name+'.autoRotateRect',640,640);
+    if(rect.y<128||[...rects,config.numericEntryRect,config.numericKeypadRect,config.numericConfirmRect,config.choiceGridRect,config.confirmRect]
+      .some(other=>other&&rectsOverlap(other,rect)))throw new Error(name+'.autoRotateRect 與其他控制重疊');
+  }
 }
 
 function validateCommon(common) {

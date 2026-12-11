@@ -189,6 +189,7 @@
         "width": 440,
         "height": 288
       },
+      "autoRotateRect": { "x": 445, "y": 344, "width": 90, "height": 70 },
       "modelRotateButtons": [
         {
           "direction": "left",
@@ -377,6 +378,7 @@
         "width": 440,
         "height": 288
       },
+      "autoRotateRect": { "x": 445, "y": 344, "width": 90, "height": 70 },
       "modelRotateButtons": [
         {
           "direction": "left",
