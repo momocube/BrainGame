@@ -163,7 +163,7 @@
       "ranking": "correct_completion_time",
       "incompletePoints": 0,
       "questionMode": "target_sum_rectangles",
-      "questionBank": "v1"
+      "questionBank": "v2"
     },
     "cube_count": {
       "imageBank": "progressive_v2",

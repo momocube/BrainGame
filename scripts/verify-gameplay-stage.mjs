@@ -349,11 +349,11 @@ const probe=async function(){
       renderNow(play);
       const q=play.currentRound.question,panel=document.querySelector('.question-panel .sum-grid-question');
       const digits=node=>[...node.querySelectorAll('.sum-grid-board text')].map(t=>Number(t.textContent));
-      check(String(digits(panel))===String(q.cells) && panel.textContent.includes('目標數：'+q.targetSum) &&
+      check(String(digits(panel))===String(q.cells.filter(n=>n!==null)) && panel.textContent.includes('目標數：'+q.targetSum) &&
         !panel.querySelector('.sum-grid-match') && !panel.textContent.includes('答案'),'printed numbers and target only: '+q.bankId);
       renderNow(solved);
       const answer=solved.results[0].answer,shown=document.querySelector('.question-panel .sum-grid-question');
-      check(String(digits(shown))===String(q.cells) && shown.textContent.includes(answer.count+' 個長方形') &&
+      check(String(digits(shown))===String(q.cells.filter(n=>n!==null)) && shown.textContent.includes(answer.count+' 個長方形') &&
         shown.querySelectorAll('.sum-grid-match').length===answer.count,'correct count and all solutions on unchanged board: '+q.bankId);
     }
     for(const [preview,tutorial] of field.intros.filter(([p])=>p.selectedGame==='zero_sum_grid')) {

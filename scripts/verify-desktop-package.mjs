@@ -35,7 +35,7 @@ for (const required of [
   'public/stage-dom.mjs', 'public/stage-maze.mjs', 'public/stage-update-keys.mjs', 'public/stage-rendering.mjs', 'public/spatial-rotation.mjs',
   'public/tutorial-control.mjs', 'public/idle-scene.mjs', 'public/idle-model.mjs', 'public/session-opening.mjs', 'public/icons/logo-704.png', 'src/idle-input.mjs',
   'config/rectangle-bank.v1.json', 'config/rectangle-bank.v2.json', 'src/rectangle-detective.mjs', 'public/rectangle-board.mjs', 'public/icons/02_rectangle_detective.png',
-  'config/sum-grid-bank.v1.json', 'src/sum-grid.mjs', 'public/sum-grid-board.mjs', 'public/icons/02_sum_grid.png',
+  'config/sum-grid-bank.v1.json', 'config/sum-grid-bank.v2.json', 'src/sum-grid.mjs', 'public/sum-grid-board.mjs', 'public/icons/02_sum_grid.png',
   'config/slitherlink-bank.v1.json', 'src/slitherlink-bank.mjs', 'src/slitherlink.mjs', 'public/slitherlink-board.mjs',
   'src/cup-shuffle.mjs', 'public/cup-board.mjs', 'public/cup-layout.mjs', 'public/icons/09_cup_shuffle.png',
   'src/maze-bank.mjs', 'config/maze-locate.v1.json',

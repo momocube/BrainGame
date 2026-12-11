@@ -249,7 +249,7 @@ test('數方格 plays five shared target-sum boards, locks only the wrong player
     let count=0;
     for(let y=0;y<q.rows;y++) for(let x=0;x<q.cols;x++)
       for(let h=1;y+h<=q.rows;h++) for(let w=1;x+w<=q.cols;w++){
-        let sum=0;for(let j=y;j<y+h;j++)for(let k=x;k<x+w;k++)sum+=q.cells[j*q.cols+k];
+        let sum=0;for(let j=y;j<y+h;j++)for(let k=x;k<x+w;k++)sum+=q.cells[j*q.cols+k] ?? NaN;
         if(sum===q.targetSum) count++;
       }
     submitNumber(engine,'P1',0); assert.ok(engine.currentPlayer('P1').wrongUntilMs>0);

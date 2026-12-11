@@ -287,7 +287,7 @@ function validateGameStructure(gameId, config) {
   }
 
   const sumGrid = gameId === 'zero_sum_grid' && config.questionMode === 'target_sum_rectangles';
-  if (sumGrid && (config.rounds !== SUM_GRID_ROUNDS || config.questionBank !== 'v1')) throw new Error('數方格使用五輪 v1 題庫');
+  if (sumGrid && (config.rounds !== SUM_GRID_ROUNDS || !['v1','v2'].includes(config.questionBank))) throw new Error('數方格須使用五輪與已知的題庫版本');
   const rectangles = gameId === 'zero_sum_grid' && config.questionMode === 'rectangle_detective';
   if (gameId === 'zero_sum_grid' && config.questionMode !== undefined && !rectangles && !sumGrid) throw new Error('未知的矩形題目模式');
   if (rectangles && config.rounds !== RECTANGLE_ROUNDS) throw new Error('矩形偵探固定五輪');

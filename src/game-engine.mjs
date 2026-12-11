@@ -1,6 +1,6 @@
 import {rankScores,settledStandings} from '../public/standings.mjs';
 import { generateObjectQuestion, objectProjectionSignature } from '../public/object-views.mjs';
-import { matchingRectangles, sumGridQuestion } from './sum-grid.mjs';
+import { matchingRectangles, sameRectangles, sumGridQuestion } from './sum-grid.mjs';
 import { rectangleQuestion, countFrames } from './rectangle-detective.mjs';
 import { pickSlitherlinkQuestion } from './slitherlink-bank.mjs';
 import { beginSlitherPress, resolveSlitherBatch, settleSlitherMove, sideWallChipPosition, slitherSample, slitherTargetAt, slitherToolAt } from './slitherlink-touch.mjs';
@@ -734,7 +734,7 @@ function generateQuestion(gameId, round, rules, randomInt, context = {}) {
   switch (gameId) {
     case 'minesweeper': return makeMineBoard(round, config, randomInt);
     case 'zero_sum_grid':
-      if (config.questionMode === 'target_sum_rectangles') return sumGridQuestion(round, randomInt);
+      if (config.questionMode === 'target_sum_rectangles') return sumGridQuestion(round, randomInt, {version:config.questionBank,...context});
       return config.questionMode === 'rectangle_detective' ? rectangleQuestion(round, randomInt, config.questionBank ?? 'v1') : makeZeroGrid(round, config, randomInt);
     case 'cube_count': case 'solid_puzzle':
       if (config.imageBank === 'progressive_v2' && (gameId === 'cube_count' || config.questionMode === 'rotatable_notch'))
@@ -766,7 +766,7 @@ function freshQuestion(gameId, round, rules, firstSeed, recent = [], context = {
       const cells=question.heights.flatMap((h,k)=>Array.from({length:h},(_,z)=>[k%question.cols,Math.floor(k/question.cols),z]));
       modelKey=canonicalShape(cells);
     }
-    if ((question.kind === 'target_sum_rectangles' || (question.kind === 'rectangle_detective' && round > 1)) && i < 64 &&
+    if (((question.kind === 'target_sum_rectangles' && question.sumGridSet==null) || (question.kind === 'rectangle_detective' && round > 1)) && i < 64 &&
         recent.slice(0,8).some(r => r.answer?.bankId === question.bankId)) continue;
     if(!question.progressionVersion && modelKey && recent.some(a=>a?.modelKey===modelKey)) continue;
     if(!question.progressionVersion && pieceKey && i<64 && recent.slice(0,4).some(a=>a?.pieceKey===pieceKey)) continue;
@@ -840,8 +840,8 @@ function validateGeneratedQuestion(gameId, round, question, rules, seed) {
   if (gameId === 'zero_sum_grid') {
     if (config.questionMode === 'target_sum_rectangles') {
       if (question.kind !== config.questionMode || question.cells.length !== question.cols * question.rows ||
-          !question.cells.every(n => Number.isInteger(n) && n > 0) || !Number.isInteger(question.targetSum) ||
-          !sameList(matchingRectangles(question), question.answers) || !question.answers.length ||
+          !question.cells.every(n => config.questionBank==='v2' ? n===null || Number.isSafeInteger(n) : Number.isInteger(n) && n>0) || !Number.isInteger(question.targetSum) ||
+          !sameRectangles(matchingRectangles(question), question.answers) || !question.answers.length ||
           question.answers.length > config.numericInputMaximum) generatedQuestionError('數方格盤面或答案錯誤');
       return;
     }
@@ -1039,12 +1039,13 @@ export function preflightGameQuestions(rules, {
       throw new Error(`題目檢查收到無效遊戲：${String(gameId)}`);
     }
     const failures = [], recent = [];
-    let checkedRounds = 0, spatialSet;
+    let checkedRounds = 0, spatialSet, sumGridSet;
     for (let round = 1; round <= config.rounds; round++) {
       try {
         const seed = seedFactory();
         if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffff_ffff) throw new Error('題目種子不是 32 位元無號整數');
-        const {question,modelKey,pieceKey} = freshQuestion(gameId,round,rules,seed,recent,{spatialSet});
+        const {question,modelKey,pieceKey} = freshQuestion(gameId,round,rules,seed,recent,{spatialSet,sumGridSet});
+        if(question.sumGridSet!=null)sumGridSet=question.sumGridSet;
         if (question.imageSet === 'v2') spatialSet=question.set;
         recent.unshift({modelKey,pieceKey});
         validateGeneratedQuestion(gameId, round, question, rules, seed);
@@ -1072,9 +1073,9 @@ export function preflightGameQuestions(rules, {
   };
 }
 
-function questionIdFor(gameId, round, seed, rules, spatialSet) {
+function questionIdFor(gameId, round, seed, rules, spatialSet, sumGridSet) {
   const identity = JSON.stringify({
-    gameId, round, seed, ...(spatialSet && {spatialSet}),
+    gameId, round, seed, ...(spatialSet && {spatialSet}), ...(sumGridSet && {sumGridSet}),
     generatorVersion: QUESTION_GENERATOR_VERSION,
     rngAlgorithm: RNG_ALGORITHM,
     rulesVersion: rules.rulesVersion ?? null,
@@ -1137,7 +1138,7 @@ export class GameEngine {
       rulesSnapshot: structuredClone(this.rules),
       phase: 'idle', sessionId: null, sessionStartedAt: null, sessionElapsedMs: 0,
       sessionExpired: false, participantIds: [], participants: {},
-      selectedGame: null, gameRoundIndex: 0, spatialSet: null, currentRound: null,
+      selectedGame: null, gameRoundIndex: 0, spatialSet: null, sumGridSet: null, currentRound: null,
       results: [], notice: '', pauseInfo: null, exitConfirmation: null, updatedAt: new Date().toISOString()
     };
   }
@@ -1457,6 +1458,7 @@ export class GameEngine {
     if (!this.state.participantIds.length) throw new Error('請先讓玩家在大廳加入');
     this.state.selectedGame = gameId;
     this.state.spatialSet = null;
+    this.state.sumGridSet = null;
     this.state.gameRoundIndex = 0;
     this.state.participantIds.forEach((id) => {
       if (this.state.participants[id]) this.state.participants[id].ready = false;
@@ -1512,12 +1514,14 @@ export class GameEngine {
     const recent=this.state.results.filter(r=>r.gameId===gameId).slice(0,40);
     const {question,seed,randomInt,modelKey,pieceKey}=freshQuestion(gameId,round,this.rules,firstSeed,recent,
       {usedMazeIds:this.mazeIdsUsedThisRun(gameId,round), spatialSet:this.state.spatialSet,
+       sumGridSet:this.state.sumGridSet,lastSet:recent[0]?.answer?.sumGridSet,
        recentSets:this.state.results.filter(r=>r.gameId===gameId && r.answer?.spatialSet).map(r=>r.answer.spatialSet)});
     if (question.imageSet === 'v2') this.state.spatialSet=question.set;
+    if(question.sumGridSet!=null)this.state.sumGridSet=question.sumGridSet;
     const participantIds = [...this.state.participantIds];
     const sequenceVariantOrder = gameId === 'memory_sequence'
       ? shuffle(question.variantPositions.map((_, index) => index), randomInt) : null;
-    const questionId = questionIdFor(gameId, round, seed, this.rules, question.imageSet === 'v2' && question.set);
+    const questionId = questionIdFor(gameId, round, seed, this.rules, question.imageSet === 'v2' && question.set, question.sumGridSet);
     this.state.currentRound = {
       id: crypto.randomUUID(), questionId, seed, ...(modelKey && {modelKey}), ...(pieceKey && {pieceKey}), rngAlgorithm: RNG_ALGORITHM,
       generatorVersion: QUESTION_GENERATOR_VERSION, rulesVersion: this.rules.rulesVersion,
@@ -2590,7 +2594,7 @@ function compareMetric(a, b) {
 function answerForRound(round) {
   const q = round.question, id = round.gameId;
   if (id === 'minesweeper') return { mineCount: q.mineCount ?? q.mines.length, cols: q.cols, rows: q.rows };
-  if (q.kind === 'target_sum_rectangles') return {bankId:q.bankId, targetSum:q.targetSum, count:q.answers.length, blocks:q.answers};
+  if (q.kind === 'target_sum_rectangles') return {bankId:q.bankId, ...(q.sumGridSet && {sumGridSet:q.sumGridSet}), targetSum:q.targetSum, count:q.answers.length, blocks:q.answers};
   if (q.kind === 'rectangle_detective') {
     const squares = q.answers.filter(([x,y,right,bottom]) => right-x === bottom-y).length;
     return {bankId:q.bankId, count:q.answers.length, squares};
