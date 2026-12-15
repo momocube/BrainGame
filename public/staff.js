@@ -52,7 +52,7 @@ const ruleFieldLabels = {
   memorySecondsByRound: '每輪記憶秒數', difficultyBands: '難度級距'
 };
 
-const diagnosticColors = ['#ff6b6b', '#5be0cb', '#8e83ff', '#ffd166', '#58a6ff', '#ff8bd1', '#9be564', '#f59e42'];
+const diagnosticColors = ['#ff6b6b', '#5be0cb', '#8e83ff', '#ffd166', '#58a6ff', '#ff8bd1', '#9be564', '#f59e42', '#f5bdff', '#92e0ff'];
 
 function drawTouchMap(data) {
   const canvas = $('#touch-map');
@@ -423,7 +423,7 @@ function renderZones(data) {
   const count = data.participantIds?.length ?? 0;
   const profile = data.layout?.profileCount ?? data.zones?.length ?? 8;
   $('#roster-help').textContent = data.phase === 'idle'
-    ? '開始場次自動加入四位玩家；可在大廳繼續增加至八位'
+    ? '開始場次自動加入四位玩家；可在大廳長按增加玩家'
     : `${count} 位玩家・套用 ${profile} 人版型；依角色頭像與名字站位`;
   const addPlayer = $('#join-next-player');
   const maximum = data.rulesSnapshot?.common?.maxAnswerZones ?? 8;
@@ -533,7 +533,14 @@ function render(data) {
 
   const active = !['idle', 'final_results'].includes(data.phase);
   const startSession = $('#start-session');
-  startSession.disabled = data.phase !== 'idle' || !stageReady;
+  const check=data.stationCheck, last=check?.last;
+  for(const [id,count] of [['check-nine',9],['check-ten',10]])$('#'+id).disabled=data.phase!=='idle'||check?.count===count;
+  $('#check-stop').hidden=!check;
+  $('#check-detail').textContent=check?check.count+' 人站位測試 · '+(last?(last.id? last.id+' 第 '+last.row+' 列、第 '+last.col+' 欄':'站位外')+' · CAD '+last.x+', '+last.y:'等待拍牆'):'';
+  $('#recover-session').hidden=data.phase!=='idle'||!data.recoverable;
+  $('#recover-session').disabled=!!check||!stageReady;
+  if(data.recoverable)$('#recover-session').textContent='接回上次未完成場次（'+data.recoverable.count+' 人）';
+  startSession.disabled = data.phase !== 'idle' || !stageReady || !!check;
   $('#opening-mode').disabled = data.phase !== 'idle';
   startSession.title = !stageReady ? '遊戲畫面尚未完成繪製或回報逾時' : '開始 45 分鐘場次';
   $('#start-session-help').textContent = !stageReady
@@ -565,6 +572,9 @@ function render(data) {
   }
 }
 
+for(const [id,count] of [['check-nine',9],['check-ten',10]])$('#'+id).onclick=()=>control('station-check',{count});
+$('#check-stop').onclick=()=>control('stop-station-check');
+$('#recover-session').onclick=()=>control('recover-session');
 $('#start-session').addEventListener('click', () => control('start-session', { openingMode: $('#opening-mode').value }));
 $('#pause-session').addEventListener('click', () => control('pause'));
 $('#resume-session').addEventListener('click', () => control('resume'));

@@ -135,7 +135,9 @@ export function validatePlayerZoneConfig(layout, touchProfile) {
   }
   if (layout.profilePlan) {
     const { profilePlan, menuExtraZones, ...sharedConfig } = layout;
-    for (const expectedCount of [4, 5, 6, 7, 8]) {
+    const capacity=profilePlan.rosterIds?.length ?? 8;
+    for(let n=4;n<=capacity;n++) if(!profilePlan.profiles[n]) throw layoutError('缺少 '+n+' 人版型');
+    for (const expectedCount of Object.keys(profilePlan.profiles).map(Number)) {
       const profile = resolvePlayerLayout({ ...sharedConfig, profilePlan }, expectedCount);
       if (profile.players.length !== expectedCount) {
         throw layoutError(`${expectedCount} 人版型必須剛好配置 ${expectedCount} 個答題區`);

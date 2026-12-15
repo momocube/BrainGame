@@ -1,4 +1,4 @@
-const MAX_PLAYERS = 8;
+const MAX_PLAYERS = 10;
 const MIN_PROFILE = 4;
 
 export function playerProfileCount(participantCount = 0) {

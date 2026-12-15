@@ -271,3 +271,15 @@
 .shared-menu-split .shared-game-tile{min-width:0}
 /* Pause notices belong on the main wall; keep the score ring visible. */
 #venue:has(.roster-orbit) #overlay:not([hidden]){inset:0 auto auto 640px;width:2048px;height:640px;background:#081426f5;font-size:42px}
+
+/* One physical card size on all three walls, even for one winner and nine runners-up. */
+.large-field-awards{place-content:center;gap:12px}
+.large-field-awards .final-player-content{padding:8px 12px;grid-template-rows:24px 54px 107px 50px 25px;gap:3px}
+.large-field-awards .final-player-heading,.large-field-awards .final-player-rounds{font-size:19px;line-height:24px}
+.large-field-awards .final-player-identity .scientist-avatar{width:50px;height:50px}
+.large-field-awards .final-player-identity .scientist-name{font-size:29px}
+.large-field-awards .final-player-standing{gap:0;display:grid;grid-template-columns:75px auto;grid-template-rows:65px 27px;justify-content:center;align-content:center}
+.large-field-awards .final-trophy{width:65px;height:60px;grid-row:span 2;align-self:center}
+.large-field-awards .final-player-standing .final-player-award{font-size:36px;line-height:1.15}
+.large-field-awards .final-player-rank-label{font-size:19px;line-height:25px}
+.large-field-awards .final-player-points{padding-top:0}.large-field-awards .final-player-points span{font-size:21px}.large-field-awards .final-player-points .result-score-value{font-size:34px;line-height:40px}

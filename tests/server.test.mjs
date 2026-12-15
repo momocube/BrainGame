@@ -983,3 +983,40 @@ test('audio settings persist across server restart and visible stages share one 
     assert.deepEqual((await fetch(baseUrl+'/api/state').then(r=>r.json())).audioSettings,saved);
   } finally {abort.abort();for(const reader of readers)await reader.cancel().catch(()=>{});running.child.kill();await new Promise(r=>{if(running.child.exitCode!==null)r();else running.child.once('exit',r);});}
 });
+
+test('station calibration isolates two-zone touches and a ten-player interrupted game is recoverable from standby',async()=>{
+  const {GameEngine}=await import('../src/game-engine.mjs');
+  const json=n=>JSON.parse(fs.readFileSync(path.join(ROOT,'config',n+'.json'),'utf8'));
+  const rules=json('game-rules.v1'),zones={...json('player-zones.704'),profilePlan:json('player-layouts.704')};
+  const seed=new GameEngine({rules,zones,seedFactory:()=>42});seed.startSession({initialPlayerCount:10});
+  seed.state.participants.P10.totalHalfPoints=17;
+  seed.selectGame('zero_sum_grid');seed.confirmGameSelection();seed.startAfterTutorial();for(let i=0;i<3;i++)seed.tick(1000);
+  const dir=fs.mkdtempSync(path.join(ROOT,'tmp','ten-station-'));fs.writeFileSync(path.join(dir,'session-state.json'),JSON.stringify(seed.state));
+  for(let run=1;run<=2;run++){
+    const port=await freePort(),base='http://127.0.0.1:'+port,service=startServerProcess({port,dataDir:dir,touchPort:await freePort()});
+    const abort=new AbortController();
+    try{
+      await waitForHealth(base,service.child,service.output);
+      const state=()=>fetch(base+'/api/state').then(r=>r.json());
+      assert.equal((await state()).recoverable.count,10);
+      if(run===1)continue; // The standby snapshot must not erase a pending game on a second restart.
+      const stream=await fetch(base+'/api/events?view=stage',{signal:abort.signal});const clientId=await readStageClientId(stream.body.getReader());
+      await acknowledgeStagePaint(base,clientId);
+      const post=(url,body)=>fetch(base+url,{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)}).then(r=>r.json());
+      const control=(action,extra={})=>post('/api/control',{action,...extra});
+      let result=await control('station-check',{count:10});assert.equal(result.state.stationCheck.zones.length,10);
+      assert.match((await control('start-session')).error,/結束站位測試/);
+      for(const id of ['P9','P10']){
+        const z=result.state.stationCheck.zones.find(x=>x.id===id),r=z.rect;
+        const p=[r.y+r.height*.4,3328-r.x-r.width*.55];
+        await post('/api/mouse-input',{clientId,phaseRevision:result.state.input.phaseRevision,phase:'down',px:p});
+        const seen=await state();assert.equal(seen.stationCheck.last.id,id);assert.equal(seen.sessionId,null);
+      }
+      const snap=await fetch(base+'/api/state?view=stage').then(r=>r.json());assert.equal(Object.keys(snap.stationCheck.hits).length,2);
+      assert.equal((await control('stop-station-check')).state.stationCheck,null);
+      await acknowledgeStagePaint(base,clientId);
+      result=await control('recover-session');assert.equal(result.state.phase,'tutorial');assert.equal(result.state.participants.P10.totalHalfPoints,17);
+      assert.equal(result.state.sessionId,seed.state.sessionId);assert.deepEqual(result.state.sumGridSet,seed.state.sumGridSet);assert.equal(result.state.recoverable,null);
+    }finally{abort.abort();if(service.child.exitCode===null){const exited=new Promise(r=>service.child.once('exit',r));service.child.kill();await exited;}}
+  }
+});

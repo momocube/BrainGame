@@ -76,12 +76,12 @@ test('idle effects cover floor and physical walls, excluding entrance and blank 
 
 test('staff can add players throughout opening, preserves progress and stops at capacity', () => {
   const game = engine(); game.startSession({ opening: true }); game.tick(18000);
-  for (let count = 5; count <= 8; count++) assert.equal(game.joinFromZone('P1'), `P${count}`);
+  for (let count = 5; count <= 10; count++) assert.equal(game.joinFromZone('P1'), `P${count}`);
   assert.equal(game.state.phase, 'opening');
   assert.equal(game.state.openingElapsedMs, 18000);
   assert.equal(game.state.sessionElapsedMs, 0);
   game.returnToLobby();
-  assert.equal(game.snapshot().layout.participantCount, 8);
+  assert.equal(game.snapshot().layout.participantCount, 10);
   assert.throws(() => game.joinFromZone('P1'));
   game.selectGame('memory_poker');
   assert.throws(() => game.joinFromZone('P1'), /只能在大廳加入/);

@@ -1,7 +1,7 @@
 {
-  "rulesVersion": "1.0.35",
+  "rulesVersion": "1.0.36",
   "status": "prototype_in_progress",
-  "updatedAt": "2026-12-08",
+  "updatedAt": "2026-12-15",
   "common": {
     "sessionDurationSeconds": 2700,
     "countdownSeconds": 3,
@@ -9,7 +9,7 @@
     "resumeCountdownSeconds": 3,
     "readyHoldSeconds": 1,
     "joinAllowedState": "lobby",
-    "maxAnswerZones": 8,
+    "maxAnswerZones": 10,
     "minimumParticipantsToPlay": 1,
     "tutorialTimeoutSeconds": null,
     "sessionClockIncludesLobbyTutorialAndResults": true,

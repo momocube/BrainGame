@@ -1,3 +1,4 @@
+import {stationViewport,stationGameConfig,sumStationLayout} from '../public/station-layout.mjs';
 import {rankScores,settledStandings} from '../public/standings.mjs';
 import { generateObjectQuestion, objectProjectionSignature } from '../public/object-views.mjs';
 import { matchingRectangles, sameRectangles, sumGridQuestion } from './sum-grid.mjs';
@@ -1098,7 +1099,7 @@ export class GameEngine {
     this.configureRules(this.restoredRulesError ? this.configuredRules : activeRules);
     this.zoneConfig = zones;
     this.menuZones = structuredClone([...zones.players, ...(zones.menuExtraZones ?? [])]);
-    this.knownPlayerIds = new Set(zones.players.map((player) => player.id));
+    this.knownPlayerIds = new Set(zones.profilePlan?.rosterIds ?? zones.players.map((player) => player.id));
     this.onChange = onChange;
     this.onSave = onSave;
     this.onInput = onInput;
@@ -1118,6 +1119,14 @@ export class GameEngine {
     this.refreshPlayerLayout();
     this.recoverAfterRestart();
     this.refreshPlayerLayout();
+  }
+
+  restoreSession(snapshot) {
+    this.assertCanStartSession();
+    const recovered=new GameEngine({rules:this.configuredRules,zones:this.zoneConfig,touchProfile:this.touchProfile,initialState:structuredClone(snapshot),clock:this.clock,seedFactory:this.seedFactory});
+    this.configureRules(recovered.rules);this.state=recovered.state;this.audio=recovered.audio;
+    this.savedPhase=this.state.phase;this.contacts.clear();this.phaseRevision++;this.lastTick=this.clock();
+    this.refreshPlayerLayout();this.save();
   }
 
   refreshPlayerLayout() {
@@ -1832,7 +1841,8 @@ export class GameEngine {
   }
 
   coordinateAction(zoneId, u, v, heldMs = 0, eventElapsedMs = null) {
-    const layout = this.rules.common.layout;
+    const standard=this.rules.common.layout;
+    const layout=this.layout.participantCount>=9 && this.state.currentRound?.gameId==='zero_sum_grid'?sumStationLayout(standard):standard;
     const width = layout.localDesignWidth;
     const height = layout.localDesignHeight;
     const x = u * width, y = v * height;
@@ -1907,7 +1917,7 @@ export class GameEngine {
     }
     const roundElapsedMs = eventElapsedMs == null ? this.state.currentRound.elapsedMs : eventElapsedMs;
     if (gameId === 'minesweeper') {
-      const config = this.rules.games.minesweeper;
+      const config = stationGameConfig(gameId,this.rules.games.minesweeper,this.zoneById.get(zoneId),this.layout.participantCount);
       const board = config.boardRect, toolbar = config.toolbarRect;
       if (inside(toolbar)) {
         this.act(zoneId, { type: 'set_mode', mode: x < toolbar.x + toolbar.width / 2 ? 'reveal' : 'flag' }, eventElapsedMs);
@@ -1920,7 +1930,7 @@ export class GameEngine {
       this.act(zoneId, { type: 'reveal', index: col + row * cols }, eventElapsedMs); return;
     }
     if (gameId === 'zero_sum_grid' || gameId === 'cube_count') {
-      const gameConfig = this.rules.games[gameId];
+      const gameConfig = stationGameConfig(gameId,this.rules.games[gameId],this.zoneById.get(zoneId),this.layout.participantCount);
       if (gameId === 'cube_count') {
         const rotateButton = gameConfig.modelRotateButtons?.find((button) => inside(button.rect));
         if (rotateButton) { this.act(zoneId, { type: 'rotate_model', direction: rotateButton.direction }, eventElapsedMs); return; }
@@ -1940,7 +1950,7 @@ export class GameEngine {
       return;
     }
     if (gameId === 'slitherlink') {
-      const config = this.rules.games.slitherlink;
+      const config = stationGameConfig(gameId,this.rules.games.slitherlink,this.zoneById.get(zoneId),this.layout.participantCount);
       const target = slitherTargetAt(config, x, y);
       if(target === 'line' || target === 'cross'){
         this.act(zoneId,{type:'set_edge_mode',mode:target},eventElapsedMs); return;
@@ -1972,7 +1982,7 @@ export class GameEngine {
       return;
     }
     if (gameId === 'solid_puzzle' || gameId === 'map_view') {
-      const config = this.rules.games[gameId];
+      const config = stationGameConfig(gameId,this.rules.games[gameId],this.zoneById.get(zoneId),this.layout.participantCount);
       if (gameId === 'solid_puzzle') {
         const rotateButton = config.modelRotateButtons?.find((button) => inside(button.rect));
         if (rotateButton) { this.act(zoneId, { type: 'rotate_model', direction: rotateButton.direction }, eventElapsedMs); return; }
@@ -2029,7 +2039,7 @@ export class GameEngine {
     const required = (this.rules.common.joinHoldSeconds ?? 2)*1000;
     const ready = contacts.find(c => now-c.started >= required + (c.releaseDelayMs ?? 0));
     if (!ready) return;
-    for (const c of contacts) c.cancelled=true; // One addition per press, including simultaneous touches.
+    for (const c of contacts) {c.cancelled=true;c.joinConsumed=true;} // One addition per press, including simultaneous touches.
     this.coordinateAction(ready.zoneId, ready.u, ready.v, required);
   }
 
@@ -2093,8 +2103,9 @@ export class GameEngine {
             holdTarget, phaseRevision: this.phaseRevision,
             requiresHold: Boolean(holdTarget), cancelled: false
           };
+          if (holdTarget?.kind === 'join-player' && [...this.contacts.values()].some(c => c.joinConsumed && c.phaseRevision === this.phaseRevision)) {contact.cancelled=true;contact.joinConsumed=true;}
           const sample = slither && this.currentPlayer(position.zoneId)
-            ? slitherSample(slither, this.rules.common.layout, position) : null;
+            ? slitherSample(stationGameConfig('slitherlink',slither,this.zoneById.get(position.zoneId)), this.rules.common.layout, position) : null;
           const continuation = sample ? beginSlitherPress(contact, sample, this.contacts.values(), slither) : null;
           // One palm can light several sensors on the same toggle; wait for release.
           let controlId;
@@ -2117,7 +2128,7 @@ export class GameEngine {
         const contact = this.contacts.get(String(event.id));
         if (slither && contact?.slitherPress && contact.phaseRevision === this.phaseRevision) {
           const pos = this.boardTouchPosition(event, slither);
-          const sample = pos?.zoneId === contact.zoneId ? slitherSample(slither, this.rules.common.layout, pos) : null;
+          const sample = pos?.zoneId === contact.zoneId ? slitherSample(stationGameConfig('slitherlink',slither,this.zoneById.get(pos.zoneId)), this.rules.common.layout, pos) : null;
           const edge = settleSlitherMove(contact, sample, receivedAt, slither);
           if (edge != null) {
             effects.push({ ...contact, ...pos, heldMs: 0, edge, eventElapsedMs: this.activeElapsedAt(receivedAt) });
@@ -2134,6 +2145,7 @@ export class GameEngine {
         const duration = Math.max(0, receivedAt - contact.started - (contact.releaseDelayMs ?? this.touchReleaseTimeoutMs));
         const up = this.canvasPosition(event.face, event.px);
         if (contact.requiresHold && !contact.cancelled && this.holdTargetStillValid(contact, up) && duration >= 0) {
+          if(contact.holdTarget?.kind==='join-player' && duration >= (this.rules.common.joinHoldSeconds??2)*1000){for(const other of this.contacts.values())if(other.holdTarget?.kind==='join-player'){other.cancelled=true;other.joinConsumed=true;}}
           effects.push({ ...contact, heldMs: duration });
         }
       }
@@ -2299,6 +2311,8 @@ export class GameEngine {
         const sideways = zone.rotationDegrees === 90 || zone.rotationDegrees === 270;
         const orientedWidth = sideways ? zone.rect.height : zone.rect.width;
         const orientedHeight = sideways ? zone.rect.width : zone.rect.height;
+        const viewport=stationViewport(zone);
+        if(viewport.scale<1) return {zoneId:zone.id,u,v:v*viewport.height/640};
         const designWidth = this.rules.common.layout.localDesignWidth;
         const designHeight = this.rules.common.layout.localDesignHeight;
         const left = (orientedWidth - designWidth) / 2;

@@ -6,6 +6,7 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 import { GameEngine, GAME_NAMES, GAME_IDS, preflightGameQuestions } from './game-engine.mjs';
 import { createStageSnapshot } from './stage-view.mjs';
 import { TouchFrameGuard, validateTouchServiceHello } from './touch-protocol.mjs';
+import { createStationCheck } from './station-check.mjs';
 import { TouchDiagnostics } from './touch-diagnostics.mjs';
 import { handleMouseInput } from './mouse-input.mjs';
 import { createIdleInput } from './idle-input.mjs';
@@ -60,6 +61,11 @@ try {
   console.error('遊戲規則覆寫檔無效，將使用預設規則：', error.message);
 }
 const sessionArchive = createSessionArchiveStore({ dataDir: DATA_DIR, zones: zones.players, rules });
+let stationCheck=null;
+const pendingFile=path.join(DATA_DIR,'unfinished-session.json');
+let pendingSession=null;
+try {pendingSession=JSON.parse(fs.readFileSync(pendingFile,'utf8'));}catch(error){if(error.code!=='ENOENT')console.warn('未完成場次備份無法讀取',error.message);}
+function clearPending(){pendingSession=null;fs.rmSync(pendingFile,{force:true});}
 let restoredState = null;
 try { restoredState = JSON.parse(fs.readFileSync(STATE_FILE, 'utf8')); }
 catch (error) { if (error.code !== 'ENOENT') console.error('無法讀取場次狀態，將以新狀態啟動：', error.message); }
@@ -68,6 +74,9 @@ let savedSessionPhase = restoredState?.phase ?? 'idle';
 // Every app launch starts in standby. Archive the previous session before replacing
 // its active snapshot, keeping settled scores while discarding unfinished play.
 if (restoredState?.sessionId) {
+  if(!['idle','final_results'].includes(restoredState.phase)){
+    fs.writeFileSync(pendingFile+'.tmp',JSON.stringify(restoredState));fs.renameSync(pendingFile+'.tmp',pendingFile);pendingSession=restoredState;
+  }else clearPending();
   sessionArchive.save(restoredState);
   if (restoredState.phase !== 'final_results') {
     sessionArchive.save({ ...restoredState, phase: 'final_results', currentRound: null,
@@ -129,7 +138,7 @@ const touchDiagnostics = new TouchDiagnostics({
   faces: touchProfile.faces,
   mapTouch: (event) => ({
     cadPoint: engine.touchCadPoint(event.px),
-    position: engine.boardTouchPosition(event, engine.state.phase === 'playing' &&
+    position: stationCheck?stationCheck.locate(engine.touchCadPoint(event.px),event.face):engine.boardTouchPosition(event, engine.state.phase === 'playing' &&
       engine.state.currentRound?.gameId === 'slitherlink' ? engine.rules.games.slitherlink : null)
   })
 });
@@ -149,12 +158,12 @@ function stageReadyClients(now = Date.now()) {
 }
 
 function stateFor(view = 'staff') {
-  if (view === 'stage') return { ...viewForStage(), audioSettings };
+  if (view === 'stage') return { ...viewForStage(), audioSettings, stationCheck:stationCheck?.snapshot()??null };
   if (view === 'diagnostics') {
     touchDiagnostics.updateLayout({
-      zones: engine.zones,
-      questionPanels: engine.layout.questionPanels,
-      layout: engine.snapshot().layout
+      zones: stationCheck?.players??engine.zones,
+      questionPanels: stationCheck?[]:engine.layout.questionPanels,
+      layout: stationCheck?{...engine.snapshot().layout,profileCount:stationCheck.count,participantCount:stationCheck.count}:engine.snapshot().layout
     });
     return touchDiagnostics.snapshot({
       ready: engine.inputsReady,
@@ -167,7 +176,7 @@ function stateFor(view = 'staff') {
   const snapshot = engine.snapshot();
   snapshot.input.interactionEnabled = touchInteractionEnabled;
   return {
-    ...snapshot, finalRankings: engine.finalRankings(),
+    ...snapshot, stationCheck:stationCheck?.snapshot()??null, recoverable:pendingSession?{count:pendingSession.participantIds?.length??0,startedAt:pendingSession.sessionStartedAt}:null, finalRankings: engine.finalRankings(),
     audioSettings,
     output: {
       audioStatus: [...subscribers].find(client => client.id === audioLease.owner(Date.now()))?.audioStatus ?? 'standby',
@@ -270,12 +279,21 @@ async function readBody(request) {
 }
 
 function performControl(body) {
+  if(stationCheck && !['station-check','stop-station-check'].includes(body.action))throw new Error('請先結束站位測試');
   switch (body.action) {
+    case 'station-check':
+      engine.assertCanStartSession();stationCheck=createStationCheck(zones,body.count);touchDiagnostics.reset();idleInput.reset();engine.phaseRevision++;publish();break;
+    case 'stop-station-check':
+      stationCheck=null;touchDiagnostics.reset();idleInput.reset();engine.phaseRevision++;publish();break;
+    case 'recover-session':
+      engine.assertCanStartSession();
+      if(!pendingSession||!stageReadyClients().length)throw new Error('請先開啟遊戲畫面，並確認有可接回的場次');
+      engine.restoreSession(pendingSession);clearPending();publish();break;
     case 'start-session':
       engine.assertCanStartSession();
       if (!stageReadyClients().length) throw new Error('遊戲畫面尚未完成繪製，無法開始場次。');
       if (body.openingMode !== undefined && !['full', 'skip'].includes(body.openingMode)) throw new Error('未知開場方式');
-      engine.startSession({ opening: body.openingMode !== 'skip' });
+      engine.startSession({ opening: body.openingMode !== 'skip' });clearPending();
       break;
     case 'pause': engine.pause('工作人員暫停'); break;
     case 'resume':
@@ -451,7 +469,9 @@ const server = http.createServer(async (request, response) => {
       const payload = await readBody(request);
       const client = [...subscribers].find((item) => item.view === 'stage' && item.id === payload.clientId);
       if (!client) throw new Error('遊戲畫面連線已失效，請重新開啟遊戲畫面');
-      handleMouseInput(engine, payload, client.id, idleInput.pointer);
+      handleMouseInput(engine, payload, client.id,stationCheck?e=>{
+        if(['down','move'].includes(e.phase)&&stationCheck.record(engine.touchCadPoint(e.px)))publish();
+      }:idleInput.pointer);
       return sendJson(response, 200, { ok: true });
     }
     if (request.method === 'POST' && url.pathname === '/api/control') {
@@ -657,6 +677,11 @@ function connectTouchService() {
       publishDiagnostics();
       if (frameRecovered) updateTouchReadiness();
       if (engine.inputsReady) {
+        if(stationCheck){
+          let changed=false;
+          for(const event of message.events)if(['down','move'].includes(event.phase))changed=stationCheck.record(engine.touchCadPoint(event.px),event.face)||changed;
+          if(changed)publish();return;
+        }
         idleInput.frame(message);
         if (engine.state.phase !== 'idle') engine.handleTouchFrame(message);
       } else idleInput.reset();

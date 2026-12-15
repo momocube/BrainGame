@@ -154,7 +154,7 @@ function validateCommon(common) {
   assertInteger(common.roundResultsSeconds, 'common.roundResultsSeconds', 0, 300);
   assertInteger(common.resumeCountdownSeconds, 'common.resumeCountdownSeconds', 0, 60);
   assertInteger(common.readyHoldSeconds, 'common.readyHoldSeconds', 0, 30);
-  assertInteger(common.maxAnswerZones, 'common.maxAnswerZones', 1, 8);
+  assertInteger(common.maxAnswerZones, 'common.maxAnswerZones', 1, 10);
   assertInteger(common.minimumParticipantsToPlay, 'common.minimumParticipantsToPlay', 1, common.maxAnswerZones);
   if (common.tutorialTimeoutSeconds !== null) {
     assertInteger(common.tutorialTimeoutSeconds, 'common.tutorialTimeoutSeconds', 1, 3600);
@@ -592,7 +592,7 @@ export function validateGameRules(rules) {
   validateCommon(rules.common);
   const gameIds = Object.keys(rules.games);
   if (!gameIds.length) throw new Error('至少要啟用一款遊戲');
-  const missingGameIds = [...SUPPORTED_GAME_IDS].filter((gameId) => !(gameId==='cup_shuffle' && rules.rulesVersion!=='1.0.35') && !Object.hasOwn(rules.games, gameId));
+  const missingGameIds = [...SUPPORTED_GAME_IDS].filter((gameId) => !(gameId==='cup_shuffle' && !['1.0.35','1.0.36'].includes(rules.rulesVersion)) && !Object.hasOwn(rules.games, gameId));
   if (missingGameIds.length) throw new Error(`遊戲規則檔缺少必要遊戲：${missingGameIds.join('、')}`);
 
   for (const [gameId, config] of Object.entries(rules.games)) {
@@ -641,7 +641,7 @@ export function getEditableRuleSettings(rules) {
 
 // Preserve compatible staff preferences when upgrading the old mine and grid schedules.
 export function applySavedRuleSettings(rules, settings) {
-  const versions = ['1.0.27','1.0.28','1.0.29','1.0.30','1.0.31','1.0.32','1.0.33','1.0.34','1.0.35'];
+  const versions = ['1.0.27','1.0.28','1.0.29','1.0.30','1.0.31','1.0.32','1.0.33','1.0.34','1.0.35','1.0.36'];
   const from = versions.indexOf(settings?.rulesVersion), to = versions.indexOf(rules.rulesVersion);
   if (to >= 2 && from >= 0 && from < to && isRecord(settings.games)) {
     const games = { ...settings.games };

@@ -12,7 +12,7 @@ test('final ranking walls fill their tracks and preserve the podium for every ti
     { rotationDegrees: 270, rect: { x: 0, y: 640, width: 640, height: 1408 } },
     { rotationDegrees: 180, rect: { x: 1408, y: 2048, width: 1280, height: 640 } }
   ];
-  for (let count = 1; count <= 8; count++) {
+  for (let count = 1; count <= 10; count++) {
     const rows = Array.from({ length: count }, (_, i) => ({ zoneId: `P${count-i}`, rank: i+1 }));
     const result = finalResultWalls(rows, walls);
     assert.deepEqual(result.flatMap(w=>w.rows.map(r=>r.zoneId)).sort(), rows.map(r=>r.zoneId).sort());
@@ -26,8 +26,8 @@ test('final ranking walls fill their tracks and preserve the podium for every ti
   const thirdTie=finalResultWalls([1,2,3,3,5].map((rank,i)=>({rank,zoneId:'P'+(i+1)})),walls);
   assert.deepEqual(thirdTie.find(w=>w.name==='left').rows.map(r=>r.rank),[2,1]);
   assert.equal(thirdTie.filter(w=>w.name!=='left').flatMap(w=>w.rows).filter(r=>r.rank===3).length,2);
-  // Enumerate every possible pattern of rank ties among 1–8 entrants.
-  for(let n=1;n<=8;n++)for(let mask=0;mask<2**(n-1);mask++){
+  // Enumerate every possible pattern of rank ties among 1–10 entrants.
+  for(let n=1;n<=10;n++)for(let mask=0;mask<2**(n-1);mask++){
     let rank=1;
     const rows=Array.from({length:n},(_,i)=>({zoneId:'P'+(i+1),rank:rank=i && (mask & (1<<(i-1)))?i+1:rank}));
     const out=finalResultWalls(rows,walls),main=out[0];

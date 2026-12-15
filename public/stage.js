@@ -1,3 +1,4 @@
+import {stationViewport,stationGameConfig,sumStationLayout} from './station-layout.mjs';
 import { sumGridBoardSvg } from './sum-grid-board.mjs';
 import { rectangleBoardSvg } from './rectangle-board.mjs';
 import { mineModeIcon } from './mine-controls.mjs';
@@ -111,6 +112,7 @@ function updatePlayerArrivals(data, opening) {
     seenPlayers.add(id);
     if (opening) continue;
     playerArrivalTimes.set(id, performance.now());
+    if(data.phase==='lobby'&&['P9','P10'].includes(id))showSeatChanges(data,id);
     const toast = el('div', 'player-arrival-toast');
     const scientist = scientistForPlayer(id);
     toast.style.setProperty('--arrival-accent', scientist?.arrivalAccent ?? '#80e3d8');
@@ -318,11 +320,14 @@ function renderPreviewMask(data, target) {
 }
 
 function renderZone(zone, view, data, communityRow, rotationCanvas) {
+  const viewport=stationViewport(zone), id=data.currentRound?.gameId;
+  if(id && (viewport.scale<1 || data.participantIds.length>=9)){const cfg=stationGameConfig(id,data.gameRules.games[id],zone,data.participantIds.length);data={...data,gameRules:{...data.gameRules,games:{...data.gameRules.games,[id]:cfg}}};}
   const node = el('section', 'zone'); node.dataset.zoneId = zone.id; node.style.cssText = rectStyle(zone.rect);
   const inner = el('div', 'zone-inner');
   const content = el('div', 'zone-content');
   content.style.width = '640px'; content.style.height = '640px';
   content.style.transform = `rotate(${zone.rotationDegrees}deg)`;
+  if (viewport.scale<1){content.classList.add('narrow-station');content.style.setProperty('--station-height',viewport.height+'px');content.style.height=viewport.height+'px';content.style.top='calc(50% - '+viewport.height/2+'px)';content.style.transform+=' scale('+viewport.scale+')';}
   const header = el('div', 'zone-header');
   const body = el('div', 'zone-body');
   content.append(header, body); inner.append(content); node.append(inner);
@@ -413,6 +418,7 @@ function renderZone(zone, view, data, communityRow, rotationCanvas) {
     return node;
   }
   if (round.gameId === 'minesweeper') renderMineZone(body, panel.mine, q, gameConfig, data.gameRules.common.layout);
+  else if (round.gameId === 'zero_sum_grid' && data.participantIds.length>=9){body.classList.add('ten-sum-board');body.append(renderGridQuestion(q));renderKeypad(body,sumStationLayout(data.gameRules.common.layout),panel.entry,panel.lockRemainingMs,128);}
   else if (round.gameId === 'zero_sum_grid') renderKeypad(body, data.gameRules?.common?.layout, panel.entry, panel.lockRemainingMs);
   else if (round.gameId === 'cube_count') {
     if (gameConfig.modelRect) renderCubePlayer(body, q, panel, gameConfig, data.gameRules?.common?.layout, rotationCanvas, motionTime(data));
@@ -467,8 +473,9 @@ function renderSlitherlinkZone(body, slither = {}, q = {}, config = {}, solution
     cols: q.cols ?? config.boardColumns, rows: q.rows ?? config.boardRows,
     clues: q.clues ?? [], edges: slither?.edges ?? [], solution,
     rect: config.boardRect ?? { x: 80, y: 144, width: 480, height: 480 },
-    viewBox: '0 128 640 512', className: 'slither-svg', label: '數迴作答盤'
+    viewBox: '0 128 640 '+(config.boardViewHeight??512), className: 'slither-svg', label: '數迴作答盤'
   });
+  if(config.boardViewHeight){board.style.height=config.boardViewHeight+'px';board.firstElementChild.style.height=config.boardViewHeight+'px';}
   body.classList.add('slither-body');
   body.append(board);
   if(!solution && config.modeRect) {
@@ -810,6 +817,7 @@ function renderZoneResult(header, body, panel, data) {
   const question = data.currentRound?.question;
   const answer = data.results?.[0]?.answer;
   const config = data.gameRules?.games?.[gameId] ?? {};
+  if(gameId==='zero_sum_grid' && data.participantIds.length>=9 && answer){header.append(playerIdentity(panel.zoneId,'portrait','zone-result-identity'),el('div','zone-result-heading','本輪解答'),el('div','zone-result-detail','本輪獲得 '+(resultRow?.score??0)+' 分'));body.classList.add('ten-sum-result');body.append(renderGridQuestion(question,answer));return;}
   if(gameId==='cup_shuffle'){
     header.append(playerIdentity(panel.zoneId,'portrait','zone-result-identity'),el('div','zone-result-heading','杯球揭曉'),el('div','zone-result-detail','本關獲得 '+(resultRow?.score??0)+' 分'));
     body.append(cupBoard(question,panel.cups));return;
@@ -818,7 +826,9 @@ function renderZoneResult(header, body, panel, data) {
     header.append(playerIdentity(panel.zoneId,'portrait','zone-result-identity'),el('div','zone-result-heading','本輪牌型'),el('div','zone-result-detail','本輪獲得 '+(resultRow?.score ?? 0)+' 分'));
     body.classList.add('poker-hand-result');
     if(resultRow?.pokerHand)body.append(pokerHandStrip(resultRow.pokerHand));
-    body.append(el('div','round-completion-label',resultRow?.pokerHand?.name ?? '未選滿牌，沒有牌型'));return;
+    body.append(el('div','round-completion-label',resultRow?.pokerHand?.name ?? '未選滿牌，沒有牌型'));
+    if(data.participantIds.length>=9 && ['P8','P9'].includes(panel.zoneId)){body.classList.add('door-poker-summary');renderPokerStandings(data,body,panel.zoneId==='P8'?0:5);}
+    return;
   }
   const personalAnswer = answer && (gameId === 'cube_count' || gameId === 'solid_puzzle' || gameId === 'slitherlink' ||
     (gameId === 'map_view' && question?.kind === 'maze_locate' && question.layout && config.mazeMapRect));
@@ -897,6 +907,7 @@ function renderGameFloor(data, scene, ranks, ranked) {
       scores.append(card);
     }
     if (card.dataset.seat !== seat.x + ':' + seat.y + ':' + seat.rotation) {
+      if(data.phase==='lobby'&&ids.length>=9)card.animate([{outline:'8px solid #ffdc77'},{outline:'0px solid transparent'}],{duration:2800});
       card.dataset.seat = seat.x + ':' + seat.y + ':' + seat.rotation;
       card.style.cssText = `left:${seat.x}px;top:${seat.y}px;width:${seat.width}px;height:${seat.height}px;transform:translate(-50%,-50%) rotate(${seat.rotation}deg)`;
     }
@@ -1256,10 +1267,11 @@ function pokerHandStrip(hand) {
   }
   return strip;
 }
-function renderPokerStandings(data,target) {
+function renderPokerStandings(data,target,start=null) {
   const board=el('div','poker-standings');board.append(el('h2','','本輪牌型排名'));
   const rows=[...(data.results[0].rows)].sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity));
-  for(const row of rows) {
+  if(start!=null)board.firstElementChild.textContent=start===0?'本輪比牌 · 前五位':'本輪比牌 · 其餘玩家';
+  for(const row of start==null?rows:rows.slice(start,start+5)) {
     const item=el('div','poker-standing');item.dataset.player=row.zoneId;
     item.append(el('strong','poker-place',row.rank?'第 '+row.rank+' 名':'—'),playerIdentity(row.zoneId,'icon'),pokerHandStrip(row.pokerHand),el('strong','poker-type',row.pokerHand?.name??'未選滿'));
     board.append(item);
@@ -1563,19 +1575,63 @@ function renderFinalWall(wall, rankings) {
   surface.dataset.wall = wall.name;
   surface.style.cssText = rectStyle(wall.rect);
   const content = el('div', 'final-wall-content');
-  content.style.cssText = `width:${wall.width}px;height:${wall.height}px;grid-template-columns:repeat(${wall.columns},minmax(0,1fr));transform:translate(-50%,-50%) rotate(${wall.rotationDegrees}deg)`;
+  const wrap=rankings.length>=9 && wall.name!=='left' && wall.rows.length>3;
+  const large=rankings.length>=9;
+  if(large)content.classList.add('large-field-awards');
+  content.style.cssText = `width:${wall.width}px;height:${wall.height}px;grid-template-columns:repeat(${wrap?3:wall.columns},minmax(0,1fr));transform:translate(-50%,-50%) rotate(${wall.rotationDegrees}deg)`;
+  if(large){
+    const soloWithOneWing=wall.name==='left'&&wall.extendChampion;
+    const columns=soloWithOneWing||wrap?3:wall.rows.length;
+    content.style.gridTemplateColumns='repeat('+columns+',396px)';
+    content.style.gridTemplateRows=wrap?'repeat(2,292px)':'292px';
+  }
   for (const row of wall.rows) {
     const card = renderFinalPlayerWall(row, rankings, wall.rotationDegrees);
-    if (wall.extendChampion && row.rank === 1) card.classList.add('final-extended-champion');
+    if (wall.extendChampion && row.rank === 1 && !large) card.classList.add('final-extended-champion');
     content.append(card);
   }
   surface.append(content);
   return surface;
 }
 
+function showSeatChanges(data,joined){
+  const changed=joined==='P9'?['P8','P9']:['P1','P2','P3','P10'];
+  for(const zone of data.zones.filter(z=>changed.includes(z.id))){
+    const marker=el('div','seat-change');marker.style.cssText=rectStyle(zone.rect);
+    const label=el('div','seat-change-label');label.style.transform='rotate('+zone.rotationDegrees+'deg)';
+    label.append(playerIdentity(zone.id),el('span','','請到這裡作答'));marker.append(label);venue.append(marker);
+    setTimeout(()=>marker.remove(),2800);
+  }
+}
+let lastCheckKey='';
+function paintStationCheck(check){
+  let layer=venue.querySelector('.station-check');
+  if(!check){layer?.remove();lastCheckKey='';return;}
+  const key=check.count+':'+check.revision;
+  if(layer&&lastCheckKey===key)return;
+  if(!layer){layer=el('div','station-check');venue.append(layer);}
+  lastCheckKey=key;
+  if(layer.dataset.count!==String(check.count)){
+    layer.dataset.count=String(check.count);layer.replaceChildren();
+    for(const z of check.zones){
+      const slot=el('section','check-slot');slot.dataset.station=z.id;slot.style.cssText=rectStyle(z.rect);
+      const grid=el('div','check-grid');grid.style.transform='rotate('+z.rotationDegrees+'deg)';
+      for(let r=1;r<=4;r++)for(let c=1;c<=4;c++)grid.append(el('span','check-cell',r+'・'+c));
+      const tag=el('strong','check-name',z.id+' '+scientistForPlayer(z.id).name);grid.append(tag);slot.append(grid);layer.append(slot);
+    }
+    layer.append(el('strong','check-caption'));
+  }
+  for(const [id,hit] of Object.entries(check.hits)){
+    const cells=layer.querySelector('[data-station="'+id+'"]').querySelectorAll('.check-cell');
+    cells.forEach((cell,i)=>cell.classList.toggle('hit',i===(hit.row-1)*4+hit.col-1));
+  }
+  const last=check.last;
+  layer.querySelector('.check-caption').textContent=check.count+' 人站位測試　'+(last?(last.id?last.id+'　第 '+last.row+' 列、第 '+last.col+' 欄':'站位外'):'請拍牆上的方格');
+}
 function renderNow(data) {
   if (!data) return;
   data = {...data, finalRankings:stageStandings(data), notice:characterText(data.notice)};
+  paintStationCheck(data.stationCheck);
   const opening = sessionOpening.update(data);
   updatePlayerArrivals(data, opening);
   for (const game of data.availableGames ?? []) gameNames[game.id] = game.name;

@@ -1,3 +1,4 @@
+import './ten-player.cases.mjs';
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
@@ -46,7 +47,7 @@ function advance(engine, milliseconds) {
   }
 }
 
-test('scientist roster starts with the first four and keeps all eight identities through layout changes and recovery', () => {
+test('scientist roster starts with the first four and keeps all ten identities through layout changes and recovery', () => {
   const engine = new GameEngine({ rules, zones, onSave() {} });
   engine.startSession();
   assert.deepEqual(Object.values(engine.state.participants).map(player => player.name), ['愛因斯坦', '牛頓', '居禮夫人', '特斯拉']);
@@ -66,6 +67,7 @@ test('scientist roster starts with the first four and keeps all eight identities
   assert.equal(restored.state.participants.P1.totalHalfPoints, 7);
   for (const scientist of SCIENTISTS) {
     const image = fs.readFileSync(path.join(ROOT, 'public', scientist.avatar));
+    if (scientist.avatar.endsWith('.svg')) { assert.match(image.toString(), /<svg[^>]+viewBox="0 0 128 128"/); assert.ok(image.toString().includes(scientist.name)); continue; }
     assert.equal(image.toString('ascii', 1, 4), 'PNG');
     assert.equal(image.readUInt32BE(16), 256);
     assert.equal(image.readUInt32BE(20), 256);
@@ -1970,7 +1972,7 @@ function exitTouchEvent(id, phase, action, u = 0.5) {
     px: [r.y + (rotated ? 1 - v : v) * r.height, 3328 - (r.x + (rotated ? 1 - u : u) * r.width)] };
 }
 
-test('east small wall requires a continuous two-second hold, adds once and stops at eight', () => {
+test('east small wall requires a continuous two-second hold, adds once and stops at ten', () => {
   let now=1000;const engine = new GameEngine({ rules, zones, clock:()=>now, onSave() {} });
   engine.setInputStatus(true, 'test');
   engine.startSession();
@@ -1998,7 +2000,7 @@ test('east small wall requires a continuous two-second hold, adds once and stops
   now+=2300+engine.touchReleaseTimeoutMs;engine.tick();
   engine.handleTouchFrame(touchFrame(touches.map(touch => ({ ...touch, phase: 'up' })), []));
   assert.equal(engine.state.participantIds.length, 6, 'multiple fingers on the same button add one player');
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < 5; i++) {
     for (const phase of ['down','up']) {if (phase==='up') now+=2000;handleMouseInput(engine,
       { ...exitTouchEvent(1, phase, 'request'), phaseRevision: engine.phaseRevision }, 'roster-test');}
   }

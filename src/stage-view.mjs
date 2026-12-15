@@ -47,7 +47,10 @@ export function createStageSnapshot(engine, rules, zones) {
   }
   const door=zones.profilePlan?.questionPanelSlots?.['entrance-question'];
   // CAD is rotated: physical Wall Right Big is face 4, shared with the entrance-side stations.
-  if (personalMaze && door) {
+  if (snapshot.participantIds.length>=9){
+    snapshot.questionPanels=[];
+    snapshot.layout.questionDisplayMode='player-only';
+  } else if (personalMaze && door) {
     snapshot.questionPanels=[{...door,id:'right-maze-question',role:'maze-question'}];
     snapshot.layout.questionDisplayMode='player-panels';
   } else if(sourceGameId==='memory_poker'){
