@@ -2618,7 +2618,7 @@ function answerForRound(round) {
   if (q.kind === 'target_sum_rectangles') return {bankId:q.bankId, ...(q.sumGridSet && {sumGridSet:q.sumGridSet}), targetSum:q.targetSum, count:q.answers.length, blocks:q.answers};
   if (q.kind === 'rectangle_detective') {
     const squares = q.answers.filter(([x,y,right,bottom]) => right-x === bottom-y).length;
-    return {bankId:q.bankId, count:q.answers.length, squares};
+    return {bankId:q.bankId, count:q.answers.length, squares, blocks:q.answers};
   }
   if (id === 'zero_sum_grid') return { count: q.answers.length, blocks: q.answers };
   if (id === 'cube_count') return { total: q.total, heights: q.heights, size: q.size, ...(q.imageSet==='v2' && {cols:q.cols,rows:q.rows}), ...(q.imageSet==='v2' && {spatialSet:q.set}), ...(q.bankId && {bankId:q.bankId}) };

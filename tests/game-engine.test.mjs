@@ -279,19 +279,25 @@ test('rectangle detective judges every size in five distinct maps and reveals th
     if(i===2)assert.equal(q.outline,'right-triangle');
     if (!i) { assert.deepEqual(q.horizontal,Array(4).fill('111')); assert.deepEqual(q.vertical,Array(3).fill('1111')); }
     // Independent enumeration by width/height from the lines actually sent to the display.
-    let tally=0, square=0;
+    let tally=0, square=0;const frames=[];
     for (let h=1;h<=q.rows;h++) for (let w=1;w<=q.cols;w++)
       for (let y=0;y+h<=q.rows;y++) for (let x=0;x+w<=q.cols;x++) {
         if ([y,y+h].some(row=>q.horizontal[row].slice(x,x+w)!=='1'.repeat(w))) continue;
         if ([x,x+w].some(col=>q.vertical.slice(y,y+h).some(line=>line[col]!=='1'))) continue;
-        tally++; if (w===h) square++;
+        tally++; if (w===h) square++;frames.push([x,y,x+w,y+h].join(','));
       }
     assert.ok(tally>=limits[i][0] && tally<=limits[i][1]);
     submitNumber(engine,'P1',tally);
     assert.equal(engine.state.phase,'round_results');
     const result = createStageSnapshot(engine,rules,zones).results[0];
     assert.equal(result.gameName,'矩形偵探');
-    assert.deepEqual(result.answer,{bankId:q.bankId,count:tally,squares:square});
+    const {blocks,...summary}=result.answer;
+    assert.deepEqual(summary,{bankId:q.bankId,count:tally,squares:square});
+    assert.deepEqual(blocks.map(b=>b.join(',')).sort(),frames.sort());
+    if(!i){
+      delete engine.state.results[0].answer.blocks; // Previously saved results held counts only.
+      assert.deepEqual(createStageSnapshot(engine,rules,zones).results[0].answer.blocks,blocks);
+    }
     advance(engine,5000);
     if(i<4) advance(engine,3000);
   }

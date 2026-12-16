@@ -73,6 +73,10 @@ export function createStageSnapshot(engine, rules, zones) {
   const { gameId, question, players, elapsedMs, round } = sourceRound;
   const animatedModel = question?.imageSet === 'v2';
   const resultPhase = engine.state.phase === 'round_results';
+  // Already-settled line puzzles from older builds saved only the count.
+  if(resultPhase && question.kind==='rectangle_detective' && snapshot.results[0]?.answer && !snapshot.results[0].answer.blocks){
+    snapshot.results[0]={...snapshot.results[0],answer:{...snapshot.results[0].answer,blocks:question.answers.map(b=>[...b])}};
+  }
   for (const zoneId of sourceRound.participantIds) {
     const player = players[zoneId];
     if (!player) continue;

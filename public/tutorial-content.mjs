@@ -30,11 +30,11 @@ const tutorials = {
     ],
     schedule: `共 5 輪・每輪 ${number(config, "playSeconds", 60)} 秒・由易到難`
   }) : ({
-    goal: '數出框內總和等於目標數的長方形。位置或大小不同就各算一個，即使共用格子也算。',
+    goal: '數出框內總和等於目標數的矩形。位置或大小不同就各算一個，即使共用格子也算。',
     steps: [
-      '看目標數，沿格線框住連續的整格。單格、單行、單列、正方形或更大的長方形都可以。',
+      '沿格線數矩形：單格、單行、單列和跨多行的矩形都算。正方形也是矩形。',
       config.questionBank==='v2' ? '空白是空缺，框到就不算。0 和負數都要加進去；不同的框可以重疊。' : '加總框內所有數字，等於目標才算。位置或大小不同就分開算，即使重疊也算。',
-      `在自己的鍵盤輸入長方形的個數，按「確定」。答錯會清空並鎖答 ${number(config, 'wrongAnswerLockSeconds', 5)} 秒。`
+      `在自己的鍵盤輸入矩形的個數，按「確定」。答錯會清空並鎖答 ${number(config, 'wrongAnswerLockSeconds', 5)} 秒。`
     ],
     schedule: `共 ${number(config, 'rounds', 5)} 輪・每輪 ${number(config, 'playSeconds', 60)} 秒`
   }),

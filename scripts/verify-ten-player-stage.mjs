@@ -102,7 +102,17 @@ for(const game of Object.keys(rules.games)){
     if(!dots.every(b=>b.width>0)||document.elementFromPoint(x,y)?.closest('.zone')!==seat)throw Error('edge midpoint outside live player wall');
     return {x,y};
   },player);
-  const n=requests;await page.mouse.click(point.x,point.y);await wait(()=>requests>=n+2);assert.equal(readPlayer().edges[29],2,JSON.stringify({point,trace,changed:readPlayer().edges.flatMap((v,i)=>v?[i]:[])}));
+  const tapEdge=async()=>{const n=requests;await page.mouse.click(point.x,point.y);await wait(()=>requests>=n+2);};
+  const tapControl=async(selector)=>{
+    const loc=wall.locator(selector);await loc.waitFor({state:'visible'});
+    const xy=await loc.evaluate(n=>{const b=n.getBoundingClientRect();return {x:(b.left+b.right)/2,y:(b.top+b.bottom)/2};});
+    const n=requests;await page.mouse.click(xy.x,xy.y);await wait(()=>requests>=n+2);
+  };
+  await tapEdge();assert.equal(readPlayer().edges[29],2);
+  await tapControl('.slither-rule-note');assert.equal(readPlayer().edges[29],2,'instruction is not a tool');
+  await tapControl('.slither-undo[aria-disabled="false"]');assert.equal(readPlayer().edges[29],0,'undo');
+  await tapEdge();await tapControl('.slither-clear');assert.ok(readPlayer().edges.every(v=>!v),'clear');
+  await tapControl('.slither-undo[aria-disabled="false"]');assert.equal(readPlayer().edges[29],2,'undo restores cleared board');
  }else if(game==='cup_shuffle'){
    advance(answerAt(q));publish();await wall.locator('.cup-confirm').waitFor();
    for (const id of engine.state.participantIds) {

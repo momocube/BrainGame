@@ -3,6 +3,8 @@
 import fs from 'node:fs';import path from 'node:path';import http from 'node:http';import {createRequire} from 'node:module';
 import {GameEngine} from '../src/game-engine.mjs';import {createStageSnapshot} from '../src/stage-view.mjs';
 import {pokerTiming} from '../public/poker-timing.mjs';import {answerAt} from '../public/cup-layout.mjs';
+import {sumGridQuestion} from '../src/sum-grid.mjs';
+import {auditRectangleBank} from './audit-rectangle-gallery.mjs';
 const {chromium}=createRequire(import.meta.url)(process.env.PLAYWRIGHT_MODULE||'playwright');
 const json=f=>JSON.parse(fs.readFileSync('config/'+f+'.json'));const rules=json('game-rules.v1'),zones={...json('player-zones.704'),profilePlan:json('player-layouts.704')};
 let e=new GameEngine({rules,zones});const snap=()=>createStageSnapshot(e,e.rules,zones);
@@ -24,7 +26,7 @@ for(const count of (process.argv.slice(2).length?process.argv.slice(2).map(Numbe
  async function inspect(game,phase){const s=snap();const result=await page.evaluate(({s,phase})=>{window.auditPaint(s);
  const issues=[], geometries=[];const sel='.number-pad .key:not(.key-spacer),.numeric-confirm,.model-rotate-button,.model-auto-rotate,.puzzle-confirm,.mine-tool,.slither-clear,.slither-undo,.maze-locate-confirm,.maze-heading-button,.poker-confirm,.cup-confirm,.zone-result-heading,.zone-result-detail,.round-completion-label,.personal-answer-title,.slither-result-key,.maze-answer-caption,.zone-result-identity .scientist-name,.player-total-score,.zone-detail,.keypad-heading,.choice-tile strong,.floor-subtitle,.sum-grid-question .floor-title,.cup-caption,.cup-footnote,.game-countdown,.poker-type,.poker-place';
  const headers=['.player-game-title','.player-round-progress','.player-time-label','.player-time-value','.zone-player-identity .scientist-name','.zone-result-identity .scientist-name','.zone-result-heading','.zone-result-detail'];
- const fields=headers.concat('.sequence-hearts','.personal-poker-row .scientist-name','.personal-poker-hand .round-completion-label','.personal-community>strong');
+ const fields=headers.concat('.sequence-hearts','.personal-poker-row .scientist-name','.personal-poker-hand .round-completion-label','.personal-community>strong','.slither-rule-note','.rectangle-results-title','.solution-number');
  const valid=(x)=>x.width>.1&&x.height>.1;
  const scaledSize=n=>{let f=parseFloat(getComputedStyle(n).fontSize);for(let p=n;p&&p.id!=='zones';p=p.parentElement){const t=getComputedStyle(p).transform;if(t!=='none'){const m=new DOMMatrix(t);f*=Math.hypot(m.a,m.b);}}return f;};
  const ref=document.querySelector('.zone[data-zone-id="P4"]');
@@ -38,6 +40,23 @@ for(const count of (process.argv.slice(2).length?process.argv.slice(2).map(Numbe
    if(['P8','P9'].includes(id))for(const key of ['.zone-content','.zone-header','.zone-body','.number-pad','.mine-board','.poker-grid','.personal-community','.numeric-confirm','.maze-select-map','.puzzle-confirm','.cup-board','.sequence-board-wrap','.slither-svg','.personal-poker-table']){
      const n=z.querySelector(key),b=ref.querySelector(key);if(n instanceof HTMLElement&&b instanceof HTMLElement&&shape(n).some((v,i)=>Math.abs(v-shape(b)[i])>1))issues.push([id,key,'door layout differs from side wall',JSON.stringify(shape(n)),JSON.stringify(shape(b))]);
    }
+ }
+ const note=z.querySelector('.slither-rule-note');
+ if(note){
+   const desc=note.getBoundingClientRect(),overlaps=(a,b)=>Math.min(a.right,b.right)>Math.max(a.left,b.left)+.3 && Math.min(a.bottom,b.bottom)>Math.max(a.top,b.top)+.3;
+   for(const target of z.querySelectorAll('.slither-clear,.slither-undo,.slither-mode,.slither-svg circle'))if(overlaps(desc,target.getBoundingClientRect())){issues.push([id,'slither-rule-note',target.className?.baseVal??target.className,'overlapping instruction','']);break;}
+ }
+ if(s.currentRound?.question?.kind==='target_sum_rectangles'){
+   const cards=[...z.querySelectorAll('.rectangle-example')],expected=s.results[0]?.answer?.blocks??[];
+   if(s.phase==='round_results'){
+     const seen=new Set();if(cards.length!==expected.length||cards.some((n,i)=>{
+       const mark=n.querySelector('.sum-grid-match'),box=n.getBoundingClientRect();
+       if(!mark||outside(box,w)||seen.has(n.dataset.box)||!valid(box))return true;
+       seen.add(n.dataset.box);
+       const x=+mark.getAttribute('x'),y=+mark.getAttribute('y'),r=x+(+mark.getAttribute('width')),b=y+(+mark.getAttribute('height'));
+       return String(expected[i])!==String([Math.floor(x/80),Math.floor(y/80),Math.ceil(r/80),Math.ceil(b/80)])||!valid(mark.getBoundingClientRect())||outside(mark.getBoundingClientRect(),box);
+     }))issues.push([id,'rectangle gallery','missing, wrong or cropped rectangle','reveal','']);
+   }else if(cards.length)issues.push([id,'rectangle gallery','answer visible early','playing','']);
  }
  if(s.phase==='round_results'&&s.currentRound?.gameId==='memory_poker'){
    const expected=s.results[0].rows.slice().sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity));
@@ -61,7 +80,7 @@ for(const count of (process.argv.slice(2).length?process.argv.slice(2).map(Numbe
  }
  if(id==='P10'){const body=z.querySelector('.zone-body'),r=body.getBoundingClientRect();geometries.push([phase,Math.round((r.width/w.width)*100),Math.round(body.clientHeight)]);}
  }return {issues,geometries};},{s,phase});
- if(proof&&count===10&&((game==='memory_poker'&&['select','reveal'].includes(phase))||(game==='minesweeper'&&phase==='playing')||(game==='map_view'&&['playing','reveal'].includes(phase)))){
+ if(proof&&count===10&&((game==='slitherlink'&&phase==='playing')||(game==='zero_sum_grid'&&phase==='reveal')||(game==='memory_poker'&&['select','reveal'].includes(phase))||(game==='minesweeper'&&phase==='playing')||(game==='map_view'&&['playing','reveal'].includes(phase)))){
    for(const id of ['P1','P4','P8']){
      const img=await page.locator('.zone[data-zone-id="'+id+'"]').screenshot(),inverse=90-s.zones.find(z=>z.id===id).rotationDegrees;
      const upright=await page.evaluate(async({src,degrees})=>{const im=new Image();im.src=src;await im.decode();const canvas=document.createElement('canvas'),side=degrees%180!==0;canvas.width=side?im.height:im.width;canvas.height=side?im.width:im.height;const c=canvas.getContext('2d');c.translate(canvas.width/2,canvas.height/2);c.rotate(degrees*Math.PI/180);c.drawImage(im,-im.width/2,-im.height/2);return canvas.toDataURL('image/png').split(',')[1];},{src:'data:image/png;base64,'+img.toString('base64'),degrees:inverse});
@@ -70,7 +89,12 @@ for(const count of (process.argv.slice(2).length?process.argv.slice(2).map(Numbe
  }
  phases++;stations+=count;if(count===10)samples.push([game,...result.geometries]);for(const [id,cls,label,reason,detail] of result.issues){const k=[count,game,phase,cls,reason].join('|');if(!issues.has(k))issues.set(k,[id,label,detail]);}
  }
- for(const game of Object.keys(rules.games)){e.selectGame(game);e.confirmGameSelection();if(game==='cup_shuffle')e.state.gameRoundIndex=4;e.startAfterTutorial();await inspect(game,'countdown');tick(3000);await inspect(game,'playing');
+ for(const game of Object.keys(rules.games)){e.selectGame(game);e.confirmGameSelection();if(game==='cup_shuffle')e.state.gameRoundIndex=4;e.startAfterTutorial();await inspect(game,'countdown');tick(3000);
+ if(game==='zero_sum_grid'&&count===10&&process.env.AUDIT_RECTANGLES){
+   const most=json('sum-grid-bank.v2').questions.reduce((a,b)=>a.count>b.count?a:b);
+   e.state.currentRound.question=sumGridQuestion(most.round,()=>0,{sumGridSet:most.set});
+ }
+ await inspect(game,'playing');
  const r=e.state.currentRound;
  if(game==='cup_shuffle'){tick(answerAt(r.question));await inspect(game,'select');}
  if(game==='memory_sequence'){tick(r.question.memorySeconds*1000+1);await inspect(game,'answer');}
@@ -82,7 +106,9 @@ for(const count of (process.argv.slice(2).length?process.argv.slice(2).map(Numbe
    }
    await inspect(game,'locked');
  }
- e.finishRound('deadline');await inspect(game,'reveal');e.returnToLobby();}
+ e.finishRound('deadline');await inspect(game,'reveal');
+ if(game==='zero_sum_grid'&&count===10&&process.env.AUDIT_RECTANGLES)samples.push(['full rectangle bank',await auditRectangleBank(page,snap(),json('sum-grid-bank.v2').questions)]);
+ e.returnToLobby();}
 }
 console.log(JSON.stringify({phases,stations,errors,issues:Object.fromEntries(issues),samples},null,2));if(issues.size||errors.length)process.exitCode=1;
 }finally{await b.close();host.closeAllConnections();host.close();}

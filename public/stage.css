@@ -679,8 +679,19 @@
 .sum-grid-target{color:#ffdc61;font-size:1.6em;line-height:1;font-weight:900;vertical-align:-.045em}
 .rectangle-question-id{font-size:.55em;vertical-align:middle;letter-spacing:.04em;color:#a4c2ba;margin-inline-start:.7em}
 
-/* Keep the rule under the 5×5 grid; all three controls stay clear. */
-.slither-rule-note{position:absolute;left:16px;right:16px;bottom:8px;text-align:center;font-size:22px;font-weight:700;line-height:1.23;color:#d3ebe7;pointer-events:none;text-wrap:balance}
+/* The rule has its own area below the short-wall board or between the long-wall controls. */
+.slither-rule-note{position:absolute;left:12px;right:12px;bottom:8px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;font-size:22px;font-weight:700;line-height:1.2;color:#d3ebe7;pointer-events:none}
+.slither-rule-note>span{white-space:nowrap}
+.rectangle-results{display:grid;grid-template-rows:auto minmax(0,1fr);width:100%;height:100%;min-height:0;max-height:100%;padding:6px 10px 10px;gap:6px}
+.rectangle-results-title{display:flex;justify-content:center;align-items:baseline;gap:16px;color:#ffe392;font-size:32px;line-height:1.2}
+.rectangle-results-title small{color:#d9f3ed;font-size:22px}
+.rectangle-solution-grid{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-template-rows:repeat(var(--rows),minmax(0,1fr));gap:5px;min-height:0}
+.rectangle-example{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;min-height:0;padding:3px;border:1px solid #486573;border-radius:6px;background:#102632}
+.rectangle-example>.solution-number{min-width:1.15em;font-size:18px;font-weight:800;line-height:1.2;color:#ffe392;text-align:center}
+.rectangle-example>svg{width:100%;height:100%;min-height:0;min-width:0}
+.rectangle-example .sum-grid-match{fill:#ffda63;fill-opacity:.2;stroke:#ffe073;stroke-width:7}
+.many-solutions{gap:2px}.many-solutions>.rectangle-example{display:block;padding:1px}.many-solutions .solution-number{display:none}
+
 .right-maze-question.question-content-playing{grid-template-rows:76px minmax(0,1fr)}
 .right-maze-question .round-timer{font-size:56px;line-height:64px}
 

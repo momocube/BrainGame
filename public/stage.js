@@ -1,6 +1,7 @@
 import {stationViewport,stationGameConfig,sumStationLayout} from './station-layout.mjs';
 import { sumGridBoardSvg } from './sum-grid-board.mjs';
 import { rectangleBoardSvg } from './rectangle-board.mjs';
+import { rectangleResults } from './rectangle-results.mjs';
 import { mineModeIcon } from './mine-controls.mjs';
 import { el, positionPlayerRect, setTextIfChanged } from './stage-dom.mjs';
 import { appendMazeView, renderMazeLocatePlayer, updateMazeSelection } from './stage-maze.mjs';
@@ -191,7 +192,7 @@ function sharedMenuTile(option, data, split) {
     tile.append(glow);
   }
   tile.append(el('strong', '', option.name));
-  tile.append(el('small', '', option.id === 'random' ? '全體共同抽選一款遊戲' : (option.id === 'zero_sum_grid' && data.gameRules?.games?.zero_sum_grid?.questionMode === 'target_sum_rectangles' ? '數出總和等於目標的長方形' : `全體共同遊玩・${option.rounds} 輪`)));
+  tile.append(el('small', '', option.id === 'random' ? '全體共同抽選一款遊戲' : (option.id === 'zero_sum_grid' && data.gameRules?.games?.zero_sum_grid?.questionMode === 'target_sum_rectangles' ? '數出總和等於目標的矩形' : `全體共同遊玩・${option.rounds} 輪`)));
   tile.append(el('span', 'shared-game-prompt', data.phase === 'lobby' ? (split ? '觸碰此半邊選擇' : '觸碰此區域選擇') : '全場確認中'));
   if (data.phase === 'lobby' && !(data.layout?.participantCount > 0)) {
     tile.setAttribute('aria-disabled', 'true');
@@ -506,7 +507,10 @@ function renderSlitherlinkZone(body, slither = {}, q = {}, config = {}, solution
     positionPlayerRect(clear,config.clearRect);body.append(bar,clear);
   }
   if (!solution && config.questionBank==='v1') {
-    board.append(el('div','slither-rule-note','數字＝這格四邊的線數；空白格不限邊數。所有線連成一個圈，叉可不打。'));
+    const note=el('div','slither-rule-note');
+    note.append(el('span','','數字＝四邊線數；空白不限。'),el('span','','連成一個圈，叉可不打。'));
+    if(config.ruleNoteRect)positionPlayerRect(note,config.ruleNoteRect);
+    body.append(note);
   }
   if (!solution && config.undoRect) {
     const undo = el('div', 'slither-undo' + (slither.canUndo ? '' : ' disabled'));
@@ -831,7 +835,10 @@ function renderZoneResult(header, body, panel, data) {
   const question = data.currentRound?.question;
   const answer = data.results?.[0]?.answer;
   const config = data.gameRules?.games?.[gameId] ?? {};
-  if(gameId==='zero_sum_grid' && data.participantIds.length>=9 && answer){header.append(playerIdentity(panel.zoneId,'portrait','zone-result-identity'),el('div','zone-result-heading','本輪解答'),el('div','zone-result-detail','本輪獲得 '+(resultRow?.score??0)+' 分'));body.classList.add('ten-sum-result');body.append(renderGridQuestion(question,answer));return;}
+  if(gameId==='zero_sum_grid' && answer && (['target_sum_rectangles','rectangle_detective'].includes(question?.kind)||data.participantIds.length>=9)){
+    header.append(playerIdentity(panel.zoneId,'portrait','zone-result-identity'),el('div','zone-result-heading','本輪解答'),el('div','zone-result-detail','本輪獲得 '+(resultRow?.score??0)+' 分'));
+    body.classList.add('ten-sum-result');body.append(renderGridQuestion(question,answer));return;
+  }
   if(gameId==='cup_shuffle'){
     header.append(playerIdentity(panel.zoneId,'portrait','zone-result-identity'),el('div','zone-result-heading','杯球揭曉'),el('div','zone-result-detail','本關獲得 '+(resultRow?.score??0)+' 分'));
     body.append(cupBoard(question,panel.cups,0,config.cupExtra));return;
@@ -1054,21 +1061,22 @@ function renderQuestionPanel(panel, data) {
 }
 
 function renderGridQuestion(q = {}, answer = null) {
+  if(answer && ['target_sum_rectangles','rectangle_detective'].includes(q?.kind))return rectangleResults(q,answer);
   if (q?.kind === 'target_sum_rectangles') {
     const wrap = el('div','floor-stack rectangle-question sum-grid-question');
-    const heading = el('div','floor-title',answer ? answer.count + ' 個長方形' : '目標數：');
-    if(!answer)heading.append(el('strong','sum-grid-target',String(q.targetSum)));
+    const heading = el('div','floor-title','目標數：');
+    heading.append(el('strong','sum-grid-target',String(q.targetSum)));
     heading.append(el('small','rectangle-question-id',q.bankId));
     const area = el('div','rectangle-board-area');
-    area.innerHTML = sumGridBoardSvg(q, answer?.blocks);
-    const caption = answer ? '每框總和都是 ' + q.targetSum : '總和符合的長方形有幾個？';
+    area.innerHTML = sumGridBoardSvg(q);
+    const caption = '總和等於目標的矩形有幾個？';
     wrap.append(heading, area, el('div','floor-subtitle',caption));
     return wrap;
   }
   if (q?.kind === 'rectangle_detective') {
     const wrap = el('div','floor-stack rectangle-question');
-    const title = answer ? `答案：${answer.count} 個矩形` : q.level + '・' + q.mapName;
-    const caption = answer ? `正方形 ${answer.squares} 個 ＋ 其他矩形 ${answer.count-answer.squares} 個` : '圖中共有幾個矩形？正方形也算。';
+    const title = q.level + '・' + q.mapName;
+    const caption = '圖中共有幾個矩形？正方形也算。';
     const area = el('div','rectangle-board-area');
     area.innerHTML = rectangleBoardSvg(q);
     const heading = el('div','floor-title',title);

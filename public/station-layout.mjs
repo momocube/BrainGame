@@ -44,6 +44,8 @@ export function stationGameConfig(game,cfg,zone,count=0){
   if(scale>=1)return cfg;
   if(game==='slitherlink'){
     const size=long?490:Math.ceil(335/scale),top=long?210:217,tools=top+size+20;
+    if(long)return {...cfg,boardViewHeight:height-128,boardRect:rect((640-size)/2,top,size,size),
+      clearRect:rect(8,tools,132,74),ruleNoteRect:rect(148,tools,344,74),undoRect:rect(500,tools,132,74)};
     return {...cfg,boardViewHeight:height-128,boardRect:rect((640-size)/2,top,size,size),clearRect:rect(48,tools,223,65),undoRect:rect(369,tools,223,65)};
   }
   if(game==='minesweeper')return {...cfg,boardRect:long?rect(42,234,556,556):rect(80,205,480,480),
