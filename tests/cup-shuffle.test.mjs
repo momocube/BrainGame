@@ -75,7 +75,7 @@ test('a palm on a physical side-wall cup counts once until lifted, and ambiguous
   send(sensor(4,5,'down',s),sensor(4,6,'down',slotPoint(3,2)));assert.deepEqual(r.players.P4.selected,[]);
   send(sensor(4,5,'up',s),sensor(4,6,'up',slotPoint(3,2)));
   let id=6;
-  for(const point of [...q.solution.map(i=>slotPoint(3,i)),{x:320,y:583}]){
+  for(const point of [...q.solution.map(i=>slotPoint(3,i)),{x:320,y:confirmRect.y+confirmRect.height/2}]){
     id+=2;send(sensor(4,id,'down',point),sensor(6,id+1,'down',point));
     send(sensor(4,id,'up',point),sensor(6,id+1,'up',point));
   }

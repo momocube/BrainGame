@@ -276,7 +276,7 @@ function validateCommon(common) {
   }
 }
 
-function validateGameStructure(gameId, config) {
+function validateGameStructure(gameId, config, rulesVersion) {
   assertRequiredFields(config, ['displayName', 'rounds'], gameId);
   assertText(config.displayName, `${gameId}.displayName`);
   if (Object.hasOwn(config, 'enabled')) assertBoolean(config.enabled, `${gameId}.enabled`);
@@ -414,9 +414,11 @@ function validateGameStructure(gameId, config) {
     if (config.memorySecondsByRound.some((seconds) => seconds > 600)) {
       throw new Error('數字速記記憶時間不可超過 600 秒');
     }
-    if (config.sequenceMode === 'progressive' && (config.rounds !== 10 || config.answerSeconds !== 6 ||
+    // A resumed field session uses its original six-second rules snapshot.
+    const legacyWindow = /^1\.0\.\d+$/.test(rulesVersion) && Number(rulesVersion.split('.')[2]) < 37 && config.answerSeconds === 6;
+    if (config.sequenceMode === 'progressive' && (config.rounds !== 10 || (!legacyWindow && config.answerSeconds < 12) ||
         config.numberCountByRound.some((n,i,a) => i>0 && n<=a[i-1]))) {
-      throw new Error('數字速記固定十輪，每輪數量遞增，蓋牌後作答六秒');
+      throw new Error('數字速記固定十輪，每輪數量遞增，蓋牌後至少作答十二秒');
     }
     if (!Array.isArray(config.heartDisplayRowsOneBased) || config.heartDisplayRowsOneBased.length !== 2 ||
         config.heartDisplayRowsOneBased[0] !== 9 || config.heartDisplayRowsOneBased[1] !== 10) {
@@ -496,7 +498,8 @@ function validateGameStructure(gameId, config) {
       const controls = [config.mazeMapRect, ...config.mazeHeadingButtons.map((item) => item.rect), config.mazeConfirmRect];
       if (config.mazeViewRect) {
         assertRect(config.mazeViewRect, 'map_view.mazeViewRect', 640, 640);
-        if (config.mazeViewRect.y < 128 || controls.some(rect => rect.y < config.mazeViewRect.y + config.mazeViewRect.height)) {
+        if (config.mazeViewRect.y < 128 || config.mazeViewRect.y + config.mazeViewRect.height > 640 ||
+          controls.some(rect => rect.y < config.mazeViewRect.y + config.mazeViewRect.height)) {
           throw new Error('迷宮第一人稱圖須位於狀態列與答題區之間');
         }
       }
@@ -592,13 +595,18 @@ export function validateGameRules(rules) {
   validateCommon(rules.common);
   const gameIds = Object.keys(rules.games);
   if (!gameIds.length) throw new Error('至少要啟用一款遊戲');
-  const missingGameIds = [...SUPPORTED_GAME_IDS].filter((gameId) => !(gameId==='cup_shuffle' && !['1.0.35','1.0.36'].includes(rules.rulesVersion)) && !Object.hasOwn(rules.games, gameId));
+  const predatesCups = /^1\.0\.\d+$/.test(rules.rulesVersion) && Number(rules.rulesVersion.split('.')[2]) < 35;
+  const missingGameIds = [...SUPPORTED_GAME_IDS].filter((gameId) => !(gameId==='cup_shuffle' && predatesCups) && !Object.hasOwn(rules.games, gameId));
   if (missingGameIds.length) throw new Error(`遊戲規則檔缺少必要遊戲：${missingGameIds.join('、')}`);
 
   for (const [gameId, config] of Object.entries(rules.games)) {
     if (!SUPPORTED_GAME_IDS.has(gameId)) throw new Error(`不支援的遊戲設定：${gameId}`);
     if (!isRecord(config)) throw new Error(`${gameId} 遊戲設定格式錯誤`);
-    validateGameStructure(gameId, config);
+    validateGameStructure(gameId, config, rules.rulesVersion);
+    if (gameId === 'map_view' && config.questionMode === 'maze_locate' && config.answerMode === 'direct_map_cell' &&
+        (config.questionBank !== undefined || rules.rulesVersion === '1.0.37') && config.questionBank !== 'fixed-v1') {
+      throw new Error('迷宮定位需要指定 fixed-v1 固定題庫');
+    }
     assertInteger(config.rounds, `${gameId}.rounds`, 1, 100);
     for (const [field, [min, max]] of Object.entries(NUMBER_BOUNDS)) {
       if (Object.hasOwn(config, field)) assertInteger(config[field], `${gameId}.${field}`, min, max);
@@ -641,7 +649,7 @@ export function getEditableRuleSettings(rules) {
 
 // Preserve compatible staff preferences when upgrading the old mine and grid schedules.
 export function applySavedRuleSettings(rules, settings) {
-  const versions = ['1.0.27','1.0.28','1.0.29','1.0.30','1.0.31','1.0.32','1.0.33','1.0.34','1.0.35','1.0.36'];
+  const versions = ['1.0.27','1.0.28','1.0.29','1.0.30','1.0.31','1.0.32','1.0.33','1.0.34','1.0.35','1.0.36','1.0.37'];
   const from = versions.indexOf(settings?.rulesVersion), to = versions.indexOf(rules.rulesVersion);
   if (to >= 2 && from >= 0 && from < to && isRecord(settings.games)) {
     const games = { ...settings.games };

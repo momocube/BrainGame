@@ -443,6 +443,12 @@ function makeMazeQuestion(round, config, randomInt, { usedMazeIds = [] } = {}) {
   const difficulty = band.mazeDifficulty;
   if (config.answerMode === 'direct_map_cell') {
     const size = band.mapColumns;
+    if (config.questionBank === 'fixed-v1') {
+      const used = new Set(usedMazeIds);
+      const available = loadMazeBank('fixed-v1').byDifficulty[difficulty].filter(q => !used.has(q.mazeId));
+      if (!available.length) throw new Error(`迷宮固定題庫沒有剩餘的「${difficulty}」題目`);
+      return structuredClone(available[randomInt(available.length)]);
+    }
     for (let attempt = 0; attempt < 256; attempt++) {
       const grid = carveMaze(size, () => randomInt(1_000_000) / 1_000_000, {
         branchBias: difficulty === 'easy' ? 0.32 : 0.4,
@@ -468,7 +474,7 @@ function makeMazeQuestion(round, config, randomInt, { usedMazeIds = [] } = {}) {
     }
     throw new Error(`無法產生 ${size}×${size} 迷宮定位題`);
   }
-  const bank = loadMazeBank();
+  const bank = loadMazeBank('legacy-v1');
   const pool = bank.byDifficulty[difficulty] ?? [];
   if (!pool.length) throw new Error(`迷宮題庫沒有「${difficulty}」難度的題目`);
   const used = new Set(usedMazeIds);
@@ -947,7 +953,7 @@ function validateGeneratedQuestion(gameId, round, question, rules, seed) {
         }
         return;
       }
-      const bank = loadMazeBank();
+      const bank = loadMazeBank('legacy-v1');
       const entry = bank.byId.get(question.mazeId);
       const correct = question.choices.find((choice) => choice.id === question.correctId);
       const answerPicture = entry && visibleMazePicture(bank.grid, entry.answer.cell, entry.answer.heading);
@@ -1842,7 +1848,7 @@ export class GameEngine {
 
   coordinateAction(zoneId, u, v, heldMs = 0, eventElapsedMs = null) {
     const standard=this.rules.common.layout;
-    const layout=this.layout.participantCount>=9 && this.state.currentRound?.gameId==='zero_sum_grid'?sumStationLayout(standard):standard;
+    const layout=this.layout.participantCount>=9 && this.state.currentRound?.gameId==='zero_sum_grid'?sumStationLayout(standard,this.zoneById.get(zoneId)):standard;
     const width = layout.localDesignWidth;
     const height = layout.localDesignHeight;
     const x = u * width, y = v * height;
@@ -1907,11 +1913,11 @@ export class GameEngine {
     if (phase !== 'playing' || !player) return;
     const gameId = this.state.currentRound.gameId;
     if (gameId==='cup_shuffle') {
-      const action=cupTarget(this.state.currentRound.question.rows,x,y);
+      const action=cupTarget(this.state.currentRound.question.rows,x,y,stationGameConfig(gameId,this.rules.games[gameId],this.zoneById.get(zoneId)).cupExtra);
       if (action) this.act(zoneId,action,eventElapsedMs);
       return;
     }
-    const spinRect=this.rules.games[gameId].autoRotateRect;
+    const spinRect=this.rules.games[gameId].autoRotateRect && stationGameConfig(gameId,this.rules.games[gameId],this.zoneById.get(zoneId)).autoRotateRect;
     if(spinRect && this.state.currentRound.question.imageSet==='v2' && inside(spinRect)){
       this.act(zoneId,{type:'toggle_auto_rotate'},eventElapsedMs);return;
     }
@@ -1963,15 +1969,15 @@ export class GameEngine {
       return;
     }
     if (gameId === 'memory_sequence') {
-      const config = this.rules.games.memory_sequence;
-      const rect = layout.interactiveRect;
+      const config = stationGameConfig(gameId,this.rules.games.memory_sequence,this.zoneById.get(zoneId));
+      const rect = config.sequenceBoardRect??layout.interactiveRect;
       if (!inside(rect)) return;
       const col = Math.floor((x - rect.x) / rect.width * config.boardColumns);
       const row = Math.floor((y - rect.y) / rect.height * config.boardRows);
       this.act(zoneId, { index: row * config.boardColumns + col }, eventElapsedMs); return;
     }
     if (gameId === 'memory_poker') {
-      const poker = this.rules.games.memory_poker;
+      const poker = stationGameConfig(gameId,this.rules.games.memory_poker,this.zoneById.get(zoneId));
       if (roundElapsedMs < pokerTiming(poker).memoryEnd ||
           roundElapsedMs >= pokerTiming(poker).selectionEnd) return;
       if (inside(poker.cardGridRect)) {
@@ -2111,9 +2117,10 @@ export class GameEngine {
           let controlId;
           if (cupRound && this.currentPlayer(position.zoneId)) {
             const layout=this.rules.common.layout;
-            const hit=cupTarget(cupRound.question.rows,position.u*layout.localDesignWidth,position.v*layout.localDesignHeight);
+            const hit=cupTarget(cupRound.question.rows,position.u*layout.localDesignWidth,position.v*layout.localDesignHeight,stationGameConfig('cup_shuffle',this.rules.games.cup_shuffle,this.zoneById.get(position.zoneId)).cupExtra);
             if(hit)controlId=hit.index ?? hit.type;
-          }else if(spinRect){
+          }else if(spinRect && this.currentPlayer(position.zoneId)){
+            const spinRect=stationGameConfig(current.gameId,this.rules.games[current.gameId],this.zoneById.get(position.zoneId)).autoRotateRect;
             const {localDesignWidth:w,localDesignHeight:h}=this.rules.common.layout;
             const x=position.u*w,y=position.v*h;
             if(x>=spinRect.x&&x<spinRect.x+spinRect.width&&y>=spinRect.y&&y<spinRect.y+spinRect.height)controlId='auto_rotation';
@@ -2312,7 +2319,7 @@ export class GameEngine {
         const orientedWidth = sideways ? zone.rect.height : zone.rect.width;
         const orientedHeight = sideways ? zone.rect.width : zone.rect.height;
         const viewport=stationViewport(zone);
-        if(viewport.scale<1) return {zoneId:zone.id,u,v:v*viewport.height/640};
+        if(viewport.scale<1) return {zoneId:zone.id,u,v:(v*orientedHeight/viewport.scale-viewport.top)/640};
         const designWidth = this.rules.common.layout.localDesignWidth;
         const designHeight = this.rules.common.layout.localDesignHeight;
         const left = (orientedWidth - designWidth) / 2;

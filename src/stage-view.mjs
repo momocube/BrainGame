@@ -12,10 +12,10 @@ function mazeViewSvg(question) {
   const cacheKey = JSON.stringify([question.mazeId, question.layout ?? null, question.correct]);
   if (!mazeViewCache.has(cacheKey)) {
     if (mazeViewCache.size >= 128) mazeViewCache.clear();
-    const bank = loadMazeBank();
+    // Older six-choice rounds share a single map; current direct-input rounds carry their own.
     const grid = question.layout
       ? question.layout.map((line) => [...line].map((cell) => cell === '#' ? 1 : 0))
-      : bank.grid;
+      : loadMazeBank('legacy-v1').grid;
     const { row, column } = parseMazeCell(question.correct.cell);
     mazeViewCache.set(cacheKey, renderViewSvg(grid, row, column, question.correct.heading));
   }
@@ -177,8 +177,8 @@ export function createStageSnapshot(engine, rules, zones) {
     };
   } else if (gameId === 'map_view') {
     publicQuestion = question.kind === 'maze_locate' ? {
-      kind: question.kind, mapId: question.mapId, directMapInput: Boolean(question.layout),
-      layout: question.layout ?? loadMazeBank().layout, difficulty: question.difficulty,
+      kind: question.kind, directMapInput: Boolean(question.layout),
+      layout: question.layout ?? loadMazeBank('legacy-v1').layout, difficulty: question.difficulty,
       viewSvg: mazeViewSvg(question),
       choices: (question.choices ?? []).map(({ id, cell, heading }) => ({ id, cell, heading }))
     } : question.kind === 'object_views' ? {

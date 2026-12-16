@@ -38,7 +38,7 @@ for (const required of [
   'config/sum-grid-bank.v1.json', 'config/sum-grid-bank.v2.json', 'src/sum-grid.mjs', 'public/sum-grid-board.mjs', 'public/icons/02_sum_grid.png',
   'config/slitherlink-bank.v1.json', 'src/slitherlink-bank.mjs', 'src/slitherlink.mjs', 'public/slitherlink-board.mjs',
   'src/cup-shuffle.mjs', 'public/cup-board.mjs', 'public/cup-layout.mjs', 'public/icons/09_cup_shuffle.png',
-  'src/maze-bank.mjs', 'config/maze-locate.v1.json',
+  'src/maze-bank.mjs', 'config/maze-locate.v1.json', 'config/maze-locate.fixed.v1.json',
   'public/maze-locate/maze-map.mjs', 'public/maze-locate/render.mjs',
   'src/poker-deal.mjs', 'src/server.mjs', 'src/game-engine.mjs', 'src/cube-visibility.mjs', 'src/player-layouts.mjs', 'src/player-zone-geometry.mjs',
   'src/touch-protocol.mjs', 'src/desktop/main.mjs', 'src/desktop/display-layout.mjs', 'src/desktop/instance-handoff.mjs',

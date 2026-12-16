@@ -1,27 +1,29 @@
 // Question bank for the map_view game's maze_locate mode (迷宮定位).
-// Built offline by scripts/maze-locate/make-questions.mjs and verified by
-// scripts/maze-locate/check-bank.mjs; the game only reads it.
+// New games use the 2026-12-14 review bank. The earlier six-choice
+// book shares one map and is kept for saved sessions.
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { describeView } from '../public/maze-locate/maze-map.mjs';
 
-const BANK_FILE = fileURLToPath(new URL('../config/maze-locate.v1.json', import.meta.url));
+const BANK_FILE = fileURLToPath(new URL('../config/maze-locate.fixed.v1.json', import.meta.url));
+const LEGACY_BANK_FILE = fileURLToPath(new URL('../config/maze-locate.v1.json', import.meta.url));
 export const MAZE_DIFFICULTIES = ['easy', 'medium', 'hard'];
 
-let cached = null;
+const cached = new Map();
+const files = new Map([['fixed-v1', BANK_FILE], ['legacy-v1', LEGACY_BANK_FILE]]);
 
-/** The bank with a parsed grid (1 = wall) and questions indexed by id. */
-export function loadMazeBank() {
-  if (cached) return cached;
-  const raw = JSON.parse(fs.readFileSync(BANK_FILE, 'utf8'));
-  const grid = raw.layout.map((line) => [...line].map((ch) => (ch === '#' ? 1 : 0)));
-  cached = Object.freeze({
+export function loadMazeBank(version = 'fixed-v1') {
+  if (cached.has(version)) return cached.get(version);
+  if (!files.has(version)) throw new Error('未知的迷宮題庫：' + version);
+  const raw = JSON.parse(fs.readFileSync(files.get(version), 'utf8'));
+  const bank = {
     ...raw,
-    grid,
-    byId: new Map(raw.questions.map((question) => [question.id, question])),
-    byDifficulty: Object.fromEntries(MAZE_DIFFICULTIES.map((level) => [level, raw.questions.filter((q) => q.difficulty === level)]))
-  });
-  return cached;
+    byId: new Map(raw.questions.map(q => [q.id, q])),
+    byDifficulty: Object.fromEntries(MAZE_DIFFICULTIES.map(level => [level, raw.questions.filter(q => q.difficulty === level)]))
+  };
+  if (version === 'legacy-v1') bank.grid = raw.layout.map(line => [...line].map(ch => ch === '#' ? 1 : 0));
+  cached.set(version, Object.freeze(bank));
+  return bank;
 }
 
 export function parseMazeCell(cell) {

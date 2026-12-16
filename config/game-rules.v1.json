@@ -1,5 +1,5 @@
 {
-  "rulesVersion": "1.0.36",
+  "rulesVersion": "1.0.37",
   "status": "prototype_in_progress",
   "updatedAt": "2026-12-15",
   "common": {
@@ -189,13 +189,18 @@
         "width": 440,
         "height": 288
       },
-      "autoRotateRect": { "x": 445, "y": 344, "width": 90, "height": 70 },
+      "autoRotateRect": {
+        "x": 575,
+        "y": 344,
+        "width": 63,
+        "height": 70
+      },
       "modelRotateButtons": [
         {
           "direction": "left",
           "rect": {
             "x": 445,
-            "y": 199,
+            "y": 265,
             "width": 62,
             "height": 72
           }
@@ -204,7 +209,7 @@
           "direction": "right",
           "rect": {
             "x": 577,
-            "y": 199,
+            "y": 265,
             "width": 62,
             "height": 72
           }
@@ -213,7 +218,7 @@
           "direction": "up",
           "rect": {
             "x": 511,
-            "y": 135,
+            "y": 201,
             "width": 62,
             "height": 60
           }
@@ -222,7 +227,7 @@
           "direction": "down",
           "rect": {
             "x": 511,
-            "y": 275,
+            "y": 341,
             "width": 62,
             "height": 60
           }
@@ -241,10 +246,10 @@
         "height": 156
       },
       "numericConfirmRect": {
-        "x": 540,
-        "y": 422,
-        "width": 96,
-        "height": 54
+        "x": 444,
+        "y": 134,
+        "width": 188,
+        "height": 64
       },
       "endCondition": "n_minus_one_correct_or_deadline_single_player_requires_completion",
       "ranking": "correct_completion_time",
@@ -367,10 +372,10 @@
       "choiceGridColumns": 3,
       "choiceGridRows": 2,
       "confirmRect": {
-        "x": 540,
-        "y": 342,
-        "width": 96,
-        "height": 76
+        "x": 444,
+        "y": 134,
+        "width": 188,
+        "height": 64
       },
       "modelRect": {
         "x": 0,
@@ -378,13 +383,18 @@
         "width": 440,
         "height": 288
       },
-      "autoRotateRect": { "x": 445, "y": 344, "width": 90, "height": 70 },
+      "autoRotateRect": {
+        "x": 575,
+        "y": 344,
+        "width": 63,
+        "height": 70
+      },
       "modelRotateButtons": [
         {
           "direction": "left",
           "rect": {
             "x": 445,
-            "y": 199,
+            "y": 265,
             "width": 62,
             "height": 72
           }
@@ -393,7 +403,7 @@
           "direction": "right",
           "rect": {
             "x": 577,
-            "y": 199,
+            "y": 265,
             "width": 62,
             "height": 72
           }
@@ -402,7 +412,7 @@
           "direction": "up",
           "rect": {
             "x": 511,
-            "y": 135,
+            "y": 201,
             "width": 62,
             "height": 60
           }
@@ -411,7 +421,7 @@
           "direction": "down",
           "rect": {
             "x": 511,
-            "y": 275,
+            "y": 341,
             "width": 62,
             "height": 60
           }
@@ -640,60 +650,60 @@
       ],
       "answerMode": "direct_map_cell",
       "mazeViewRect": {
-        "x": 165,
-        "y": 152,
-        "width": 310,
-        "height": 186
+        "x": 84,
+        "y": 134,
+        "width": 350,
+        "height": 180
       },
       "mazeMapRect": {
         "x": 176,
-        "y": 346,
-        "width": 288,
-        "height": 288
+        "y": 392,
+        "width": 244,
+        "height": 244
       },
       "mazeHeadingButtons": [
         {
           "heading": "north",
           "rect": {
-            "x": 36,
-            "y": 454,
-            "width": 124,
-            "height": 72
+            "x": 24,
+            "y": 392,
+            "width": 140,
+            "height": 116
           }
         },
         {
           "heading": "south",
           "rect": {
-            "x": 36,
-            "y": 542,
-            "width": 124,
-            "height": 72
+            "x": 24,
+            "y": 520,
+            "width": 140,
+            "height": 116
           }
         },
         {
           "heading": "east",
           "rect": {
-            "x": 480,
-            "y": 454,
-            "width": 124,
-            "height": 72
+            "x": 476,
+            "y": 392,
+            "width": 140,
+            "height": 116
           }
         },
         {
           "heading": "west",
           "rect": {
-            "x": 480,
-            "y": 542,
-            "width": 124,
-            "height": 72
+            "x": 476,
+            "y": 520,
+            "width": 140,
+            "height": 116
           }
         }
       ],
       "mazeConfirmRect": {
-        "x": 480,
-        "y": 346,
-        "width": 124,
-        "height": 92
+        "x": 476,
+        "y": 326,
+        "width": 140,
+        "height": 54
       },
       "playerControlledCamera": false,
       "minimumDistinctVisibleClues": 2,
@@ -719,7 +729,8 @@
           "mazeDifficulty": "medium"
         }
       ],
-      "questionMode": "maze_locate"
+      "questionMode": "maze_locate",
+      "questionBank": "fixed-v1"
     },
     "memory_sequence": {
       "displayName": "數字速記",
@@ -751,7 +762,7 @@
         5,
         5
       ],
-      "answerSeconds": 6,
+      "answerSeconds": 12,
       "heartsPerRound": 3,
       "heartDisplayRowsOneBased": [
         9,

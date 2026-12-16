@@ -9,13 +9,13 @@ export const LEVELS=[
 ];
 export const answerAt=q=>SHUFFLE_AT+q.beats*q.beatMs+280;
 export const phaseAt=(q,ms)=>ms<SHOW_MS?'show':ms<SHUFFLE_AT?'cover':ms<answerAt(q)?'shuffle':'answer';
-export function slotPoint(rows,i){return {x:126+194*(i%3),y:365+111*(Math.floor(i/3)-(rows-1)/2)};}
-export const confirmRect={x:152,y:548,width:336,height:72};
-export function cupTarget(rows,x,y){
+export function slotPoint(rows,i,extra=0){return {x:126+194*(i%3),y:407+extra*.48+(111+extra*.23)*(Math.floor(i/3)-(rows-1)/2)};}
+export const confirmRect={x:144,y:138,width:352,height:74};
+export function cupTarget(rows,x,y,extra=0){
   const r=confirmRect;
   if(x>=r.x && x<r.x+r.width && y>=r.y && y<r.y+r.height)return {type:'confirm'};
   for(let i=0;i<rows*3;i++){
-    const c=slotPoint(rows,i);
+    const c=slotPoint(rows,i,extra);
     if(Math.abs(x-c.x)<=86 && Math.abs(y-c.y)<=52)return {type:'pick_cup',index:i};
   }
   return null;

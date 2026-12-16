@@ -56,17 +56,37 @@ for(const game of Object.keys(rules.games)){
  }else if(game==='minesweeper'){
   await click(wall.locator('.mode-flag'));await click(wall.locator('.mine-board .answer-cell').last());assert.ok(readPlayer().flags.includes(q.cols*q.rows-1));
  }else if(game==='map_view'){
-  const open=wall.locator('.maze-select-cell').last(),cell=await open.getAttribute('data-cell');await click(open);await click(wall.locator('[data-heading="south"]'));assert.equal(readPlayer().selection.cell,cell);assert.equal(readPlayer().selection.heading,'south');
+  await click(wall.locator('.maze-select-cell[data-cell="'+q.correct.cell+'"]'));
+  await click(wall.locator('[data-heading="'+q.correct.heading+'"]'));
+  assert.deepEqual(readPlayer().selection,{cell:q.correct.cell,heading:q.correct.heading});
+  await click(wall.locator('.maze-locate-confirm'));assert.notEqual(readPlayer().doneAtMs,null);
  }else if(game==='memory_poker'){
   advance((rules.games[game].memorySeconds+rules.games[game].communityRevealSeconds)*1000+100);publish();
   await click(wall.locator('.poker-grid').locator(':scope > *').last());assert.ok(readPlayer().selected.includes(15));
   }else if(game==='memory_sequence'){
   advance(q.memorySeconds*1000+40);publish();const i=readPlayer().values.indexOf(1);await click(wall.locator('.sequence-grid .answer-cell').nth(i));assert.equal(readPlayer().progress,1);
  }else if(game==='slitherlink'){
-  await click(wall.locator('[data-mode="cross"]'));
-  const svg=wall.locator('.slither-svg');const point=await svg.evaluate(svg=>{const board=svg.querySelector('rect'),x=Number(board.getAttribute('x')),y=Number(board.getAttribute('y')),w=Number(board.getAttribute('width'));const pos=new DOMPoint(x+w*.9,y+w).matrixTransform(svg.getScreenCTM());return {x:pos.x,y:pos.y};});
-  const n=requests;await page.mouse.click(point.x,point.y);await wait(()=>requests>=n+2);assert.equal(readPlayer().edges[29],2);
- }else if(game==='cup_shuffle'){advance(answerAt(q));publish();await wall.locator('.cup-confirm').waitFor();await click(wall.locator('.cup-hit').nth(q.solution[0]));assert.ok(readPlayer().selected.includes(q.solution[0]));}
+  await click(wall.locator('[data-mode="cross"]'));assert.equal(readPlayer().mode,'cross');
+  // The mode update replaces the previous board. Measure the two painted endpoints on the live wall.
+  await wall.locator('[data-mode="cross"][aria-pressed="true"]').waitFor();
+  const point=await page.evaluate(id=>{
+    const seat=document.querySelector('[data-zone-id="'+id+'"]');
+    const dots=[...seat.querySelectorAll('.slither-svg circle')].slice(-2).map(el=>el.getBoundingClientRect());
+    const x=dots.reduce((s,b)=>s+b.left+b.width/2,0)/2,y=dots.reduce((s,b)=>s+b.top+b.height/2,0)/2;
+    if(!dots.every(b=>b.width>0)||document.elementFromPoint(x,y)?.closest('.zone')!==seat)throw Error('edge midpoint outside live player wall');
+    return {x,y};
+  },player);
+  const n=requests;await page.mouse.click(point.x,point.y);await wait(()=>requests>=n+2);assert.equal(readPlayer().edges[29],2,JSON.stringify({point,trace,changed:readPlayer().edges.flatMap((v,i)=>v?[i]:[])}));
+ }else if(game==='cup_shuffle'){
+   advance(answerAt(q));publish();await wall.locator('.cup-confirm').waitFor();
+   for (const id of engine.state.participantIds) {
+     const seat=page.locator('[data-zone-id="'+id+'"]'),p=r.players[id];
+     await click(seat.locator('.cup-hit').nth(q.solution[0]));
+     assert.ok(p.selected.includes(q.solution[0]),'cup selection at '+id);
+     await click(seat.locator('.cup-confirm rect'));
+     assert.notEqual(p.doneAtMs,null,'upper confirm at '+id);
+   }
+ }
  if(errors.length)throw Error(errors.join('; '));
  engine.finishRound('deadline');publish();
  await wall.locator('.zone-result-heading').waitFor();

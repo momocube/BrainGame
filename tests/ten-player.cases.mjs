@@ -9,7 +9,7 @@ import {stationViewport,stationGameConfig} from '../public/station-layout.mjs';
 import {createStationCheck} from '../src/station-check.mjs';
 import {createSessionArchiveStore,sessionToCsv} from '../src/session-archive.mjs';
 import {slitherSample} from '../src/slitherlink-touch.mjs';
-import {answerAt,slotPoint} from '../public/cup-layout.mjs';
+import {answerAt,slotPoint,confirmRect} from '../public/cup-layout.mjs';
 const json=n=>JSON.parse(fs.readFileSync(new URL('../config/'+n+'.json',import.meta.url),'utf8'));
 const rules=json('game-rules.v1'),zones={...json('player-zones.704'),profilePlan:json('player-layouts.704')},venue=json('venue-704');
 const advance=(e,ms)=>{while(ms>0){const step=Math.min(1000,ms);e.tick(step);ms-=step;}};
@@ -20,7 +20,7 @@ function tapAll(e,point,ids=e.state.participantIds){
  const events=ids.map(id=>{const z=e.zoneById.get(id),{rect:r,rotationDegrees:a}=z,s=stationViewport(z).scale;
  const p=typeof point==='function'?point(z):point;
  const ow=a%180?r.height:r.width,oh=a%180?r.width:r.height;
- let u=(p.x*s+(ow-640*s)/2)/ow,v=(p.y*s+(s===1?(oh-640)/2:0))/oh;
+ let u=(p.x*s+(ow-640*s)/2)/ow,v=((p.y+stationViewport(z).top)*s+(s===1?(oh-640)/2:0))/oh;
  if(a===90)[u,v]=[1-v,u];else if(a===180)[u,v]=[1-u,1-v];else if(a===270)[u,v]=[v,1-u];
  const x=r.x+u*r.width,y=r.y+v*r.height,source=z.sources.find(t=>x>=t.x&&x<t.x+t.width&&y>=t.y&&y<t.y+t.height);assert.ok(source,id);
  return {id,face:source.face,px:[y,3328-x],phase:'down'};});frame(e,events);frame(e,events.map(x=>({...x,phase:'up'})));
@@ -39,8 +39,8 @@ for(const n of [9,10]){
   }
  });
  test(n+' simultaneous palms select cups and tie across all walls, scores survive resume and CSV',()=>{
-  const e=engine(n);enter(e,'cup_shuffle');const q=e.state.currentRound.question;advance(e,answerAt(q));for(const i of q.solution)tapAll(e,slotPoint(q.rows,i));
-  tapAll(e,{x:320,y:584});assert.equal(e.state.phase,'round_results');const rows=e.state.results[0].rows;
+  const e=engine(n);enter(e,'cup_shuffle');const q=e.state.currentRound.question;advance(e,answerAt(q));for(const i of q.solution)tapAll(e,z=>slotPoint(q.rows,i,stationGameConfig("cup_shuffle",rules.games.cup_shuffle,z,n).cupExtra));
+  tapAll(e,{x:320,y:584});assert.equal(e.state.phase,'playing');tapAll(e,{x:320,y:confirmRect.y+confirmRect.height/2});assert.equal(e.state.phase,'round_results');const rows=e.state.results[0].rows;
   assert.deepEqual(rows.map(x=>[x.rank,x.score]),Array.from({length:n},()=>[1,n]));
   const restored=new GameEngine({rules,zones});restored.restoreSession(structuredClone(e.state));assert.deepEqual(restored.state.results,e.state.results);assert.equal(restored.zones.length,n);
   const d=fs.mkdtempSync(path.join(os.tmpdir(),'704-ten-csv-'));try{const store=createSessionArchiveStore({dataDir:d,zones:[],rules});store.save(e.state);const csv=sessionToCsv(store.get(e.state.sessionId));for(const id of e.state.participantIds)assert.ok(csv.includes(id),id);}finally{fs.rmSync(d,{recursive:true,force:true});}

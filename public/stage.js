@@ -321,13 +321,13 @@ function renderPreviewMask(data, target) {
 
 function renderZone(zone, view, data, communityRow, rotationCanvas) {
   const viewport=stationViewport(zone), id=data.currentRound?.gameId;
-  if(id && (viewport.scale<1 || data.participantIds.length>=9)){const cfg=stationGameConfig(id,data.gameRules.games[id],zone,data.participantIds.length);data={...data,gameRules:{...data.gameRules,games:{...data.gameRules.games,[id]:cfg}}};}
-  const node = el('section', 'zone'); node.dataset.zoneId = zone.id; node.style.cssText = rectStyle(zone.rect);
+  if(id){const cfg=stationGameConfig(id,data.gameRules.games[id],zone,data.participantIds.length);data={...data,gameRules:{...data.gameRules,games:{...data.gameRules.games,[id]:cfg}}};}
+  const node = el('section', 'zone'); node.dataset.zoneId = zone.id; node.dataset.game = id ?? ''; node.style.cssText = rectStyle(zone.rect);
   const inner = el('div', 'zone-inner');
   const content = el('div', 'zone-content');
   content.style.width = '640px'; content.style.height = '640px';
   content.style.transform = `rotate(${zone.rotationDegrees}deg)`;
-  if (viewport.scale<1){content.classList.add('narrow-station');content.style.setProperty('--station-height',viewport.height+'px');content.style.height=viewport.height+'px';content.style.top='calc(50% - '+viewport.height/2+'px)';content.style.transform+=' scale('+viewport.scale+')';}
+  if (viewport.scale<1){content.classList.add('narrow-station');content.style.setProperty('--station-height',viewport.height+'px');content.style.height=viewport.height+'px';content.classList.toggle('long-station',viewport.long);content.style.top='calc(50% - '+(viewport.height-viewport.top*viewport.scale)/2+'px)';content.style.transform+=' scale('+viewport.scale+')';}
   const header = el('div', 'zone-header');
   const body = el('div', 'zone-body');
   content.append(header, body); inner.append(content); node.append(inner);
@@ -418,7 +418,7 @@ function renderZone(zone, view, data, communityRow, rotationCanvas) {
     return node;
   }
   if (round.gameId === 'minesweeper') renderMineZone(body, panel.mine, q, gameConfig, data.gameRules.common.layout);
-  else if (round.gameId === 'zero_sum_grid' && data.participantIds.length>=9){body.classList.add('ten-sum-board');body.append(renderGridQuestion(q));renderKeypad(body,sumStationLayout(data.gameRules.common.layout),panel.entry,panel.lockRemainingMs,128);}
+  else if (round.gameId === 'zero_sum_grid' && data.participantIds.length>=9){body.classList.add('ten-sum-board');const layout=sumStationLayout(data.gameRules.common.layout,zone), question=renderGridQuestion(q);if(layout.sumQuestionRect)positionPlayerRect(question,layout.sumQuestionRect);body.append(question);renderKeypad(body,layout,panel.entry,panel.lockRemainingMs,128);}
   else if (round.gameId === 'zero_sum_grid') renderKeypad(body, data.gameRules?.common?.layout, panel.entry, panel.lockRemainingMs);
   else if (round.gameId === 'cube_count') {
     if (gameConfig.modelRect) renderCubePlayer(body, q, panel, gameConfig, data.gameRules?.common?.layout, rotationCanvas, motionTime(data));
@@ -430,8 +430,8 @@ function renderZone(zone, view, data, communityRow, rotationCanvas) {
   }
   else if (round.gameId === 'map_view') renderMapPlayer(body, q, panel.selection, gameConfig);
   else if (round.gameId === 'memory_poker') renderPokerZone(body, panel, q, round.elapsedMs, gameConfig, communityRow);
-  else if (round.gameId === 'memory_sequence') renderSequenceZone(body, panel.sequence, round, false, flashSequenceError);
-  else if (round.gameId==='cup_shuffle') body.append(cupBoard(q,panel.cups,round.elapsedMs));
+  else if (round.gameId === 'memory_sequence') renderSequenceZone(body, panel.sequence, round, false, flashSequenceError,gameConfig.sequenceBoardRect);
+  else if (round.gameId==='cup_shuffle') body.append(cupBoard(q,panel.cups,round.elapsedMs,gameConfig.cupExtra));
   else if (round.gameId === 'slitherlink') renderSlitherlinkZone(body, panel.slither, q, gameConfig);
   if (round.gameId === 'memory_sequence' && panel.error) {
     const detail=header.querySelector('.zone-detail'); detail.textContent=panel.error; detail.classList.add('sequence-error-detail');
@@ -652,6 +652,7 @@ function renderChoices(body, choices, selection, kind, choiceOrder = null, confi
   }
   body.classList.add('puzzle-choice-body');
   const confirm = el('div', 'ready-button confirm-button puzzle-confirm');
+  if (config.modelRotateButtons) confirm.classList.add('with-model-controls');
   if (!config.modelRotateButtons) confirm.append(el('span', 'choice-selection-count', `已選 ${selection ? 1 : 0} / 1`));
   confirm.append(el('span', '', '確定'));
   for (const [node, rect] of [[grid, config.choiceGridRect], [confirm, config.confirmRect]]) {
@@ -771,7 +772,7 @@ function renderPokerZone(body, panel, q, elapsedMs, config, communityRow) {
   }
 }
 
-function renderSequenceZone(body, sequence = {}, round, forceReveal = false, flashWrong = false) {
+function renderSequenceZone(body, sequence = {}, round, forceReveal = false, flashWrong = false, rect = null) {
   const memoryMs = (round.question?.memorySeconds ?? 0) * 1000;
   const memory = forceReveal || round.elapsedMs < memoryMs;
   const cols = round.question?.cols ?? 10, rows = round.question?.rows ?? 8;
@@ -787,6 +788,7 @@ function renderSequenceZone(body, sequence = {}, round, forceReveal = false, fla
     grid.append(cell);
   }
   const board = el('div', 'sequence-board-wrap');
+  if(rect)positionPlayerRect(board,rect);
   board.append(grid);
   if (!forceReveal && flashWrong) {
     const flash = el('div', 'sequence-wrong-flash');
@@ -820,7 +822,7 @@ function renderZoneResult(header, body, panel, data) {
   if(gameId==='zero_sum_grid' && data.participantIds.length>=9 && answer){header.append(playerIdentity(panel.zoneId,'portrait','zone-result-identity'),el('div','zone-result-heading','本輪解答'),el('div','zone-result-detail','本輪獲得 '+(resultRow?.score??0)+' 分'));body.classList.add('ten-sum-result');body.append(renderGridQuestion(question,answer));return;}
   if(gameId==='cup_shuffle'){
     header.append(playerIdentity(panel.zoneId,'portrait','zone-result-identity'),el('div','zone-result-heading','杯球揭曉'),el('div','zone-result-detail','本關獲得 '+(resultRow?.score??0)+' 分'));
-    body.append(cupBoard(question,panel.cups));return;
+    body.append(cupBoard(question,panel.cups,0,config.cupExtra));return;
   }
   if(gameId==='memory_poker'){
     header.append(playerIdentity(panel.zoneId,'portrait','zone-result-identity'),el('div','zone-result-heading','本輪牌型'),el('div','zone-result-detail','本輪獲得 '+(resultRow?.score ?? 0)+' 分'));
@@ -844,7 +846,8 @@ function renderZoneResult(header, body, panel, data) {
       body.append(el('div','slither-result-key','金線：正解　青線：你畫對的邊　紅虛線：多畫的邊'));
     } else if (gameId === 'cube_count') {
       body.append(el('div', 'personal-answer-title', `正確答案：${answer.total} 個小方塊`));
-      body.append(createCubeViewSvg(question, panel.camera?.azimuthDegrees ?? 45, panel.camera?.elevationDegrees ?? 35,
+      if(question.bankId)body.append(spatialImage(question.bankId,panel.camera?.azimuthDegrees ?? 45,panel.camera?.elevationDegrees ?? 35));
+      else body.append(createCubeViewSvg(question, panel.camera?.azimuthDegrees ?? 45, panel.camera?.elevationDegrees ?? 35,
         { viewWidth: 600, viewHeight: 380, margin: 20 }));
     } else if (gameId === 'solid_puzzle') {
       body.append(renderPuzzleFloor(question, answer));

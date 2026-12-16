@@ -283,3 +283,88 @@
 .large-field-awards .final-player-standing .final-player-award{font-size:36px;line-height:1.15}
 .large-field-awards .final-player-rank-label{font-size:19px;line-height:25px}
 .large-field-awards .final-player-points{padding-top:0}.large-field-awards .final-player-points span{font-size:21px}.large-field-awards .final-player-points .result-score-value{font-size:34px;line-height:40px}
+
+/* The physical long wall has four narrow, tall stations. Its upper inset and
+   interactive geometry come from stationViewport, also used by TouchService. */
+.zone-content.narrow-station{grid-template-rows:128px minmax(0,1fr)}
+.zone-content.narrow-station>.zone-body{height:100%;min-height:0;position:relative}
+.zone-content.player-results-content{grid-template-rows:160px minmax(0,1fr)}
+.zone-content.player-results-content>.zone-header{height:100%;min-height:0;grid-template-columns:148px minmax(0,1fr);grid-template-rows:auto auto;gap:4px 8px;padding:8px 12px;align-content:center}
+.zone-content.player-results-content>.zone-body{height:100%;min-height:0;position:relative}
+.zone-content.player-answer-content,.zone[data-game=cup_shuffle] .player-results-content{grid-template-rows:128px minmax(0,1fr)}
+.zone-content.player-results-content .zone-result-heading,.zone-content.player-results-content .zone-result-detail{min-width:0;max-width:100%;white-space:normal;line-height:1.18}
+.zone-content.player-results-content .zone-result-heading{font-size:31px}
+.zone-content.player-results-content .zone-result-detail{font-size:26px}
+.zone-content.player-results-content .zone-result-identity .scientist-avatar{width:74px;height:74px}
+.zone-content.player-results-content .zone-result-identity .scientist-name{font-size:24px}
+.long-station>.zone-body:has(.sequence-board-wrap){position:relative}
+.long-station .player-game-title,.long-station .player-time-value{font-size:34px}
+.long-station .player-answer-panel>.spatial-bank-image{width:94%;max-height:75%;object-fit:contain}
+.zone .number-pad .key,.zone .numeric-confirm{line-height:1.12;padding:0;min-width:0;min-height:0;letter-spacing:0}
+.zone .number-pad .key{font-size:34px}
+.zone .number-pad .key:is(.clear,.backspace,.confirm){font-size:24px;white-space:nowrap}
+.zone .numeric-confirm{font-size:30px}
+.zone .ten-sum-board .floor-title,.zone .ten-sum-result .floor-title{white-space:normal;line-height:1.15;font-size:30px}
+.zone .sum-grid-question .rectangle-question-id{display:block;line-height:1.15;font-size:19px;margin:2px 0}
+.zone .sum-grid-question .floor-subtitle{font-size:22px;line-height:1.2;margin:0}
+.zone .sum-grid-question .sum-grid-target{font-size:43px}
+.long-station .ten-sum-board .rectangle-board-area{width:300px;height:300px}
+.zone .ten-sum-result .rectangle-board-area{width:min(96cqw,69cqh);height:min(96cqw,69cqh)}
+.zone .ten-sum-result .sum-grid-question{container-type:size}
+.zone .solid-player-body .choice-tile strong{line-height:1.3;font-size:23px}
+.zone .maze-locate-confirm{font-size:25px;line-height:1.15;padding:0}
+.zone .slither-clear,.zone .slither-undo{font-size:23px;line-height:1.2;padding:0}
+.zone-content>.door-poker-summary{justify-content:flex-start;gap:3px;padding:4px}
+.door-poker-summary>.round-completion-label{font-size:26px;line-height:1.2}
+.door-poker-summary>.poker-hand-strip .hand-card{width:38px;height:57px}
+.door-poker-summary .poker-standings{flex:1;min-height:0;display:grid;align-content:start;grid-auto-rows:auto;gap:3px}
+.door-poker-summary .poker-standing{grid-template-columns:82px 170px minmax(0,1fr) 110px;gap:4px;height:56px}
+.door-poker-summary .poker-standing>*{min-width:0}
+.door-poker-summary .poker-standing>.player-identity{padding:0;gap:6px;grid-template-columns:34px minmax(0,1fr)}
+.door-poker-summary .poker-standing .poker-hand-strip{gap:3px}
+.door-poker-summary .poker-standing .hand-card{width:30px;height:45px;border-width:2px;border-radius:4px}
+.door-poker-summary .poker-standing .scientist-name,.door-poker-summary .poker-standing .poker-place,.door-poker-summary .poker-standing .poker-type{font-size:18px;line-height:1.2}
+
+.long-station.player-results-content{grid-template-rows:128px minmax(0,1fr)}
+.long-station.player-results-content>.zone-header{display:grid;grid-template-columns:124px minmax(0,1fr);grid-template-rows:1fr 1fr;align-items:center;justify-items:stretch;padding:4px 10px;gap:2px 8px}
+.long-station.player-results-content .zone-result-identity{grid-column:1;grid-row:1/3;justify-self:center;gap:0}
+.long-station.player-results-content .zone-result-identity .scientist-avatar{width:58px;height:58px}
+.long-station.player-results-content .zone-result-identity .scientist-name{font-size:19px;line-height:1.15}
+.long-station.player-results-content .zone-result-heading{grid-column:2;grid-row:1;align-self:end;font-size:27px;line-height:1.1}
+.long-station.player-results-content .zone-result-detail{grid-column:2;grid-row:2;align-self:start;font-size:22px;line-height:1.1}
+.long-station .player-total-panel>.player-total-label{font-size:26px;line-height:1.2}
+.long-station .player-total-panel>.round-completion-label{font-size:23px;line-height:1.25}
+.long-station.player-results-content>.player-total-panel{height:100%;min-height:0;gap:6px}
+.long-station .player-answer-panel>.personal-answer-title{font-size:30px;line-height:1.15;margin:4px 0 0}
+.long-station .player-answer-panel>svg{width:100%;height:calc(100% - 48px);max-height:calc(100% - 48px)}
+.long-station.player-answer-content{grid-template-rows:128px minmax(0,1fr)}
+.long-station.player-answer-content>.zone-body{height:100%;min-height:0}
+.long-station .ten-sum-result>.sum-grid-question{width:100%;height:100%;padding:3px 8px}
+.long-station .ten-sum-result .rectangle-board-area{width:min(96%,430px);height:min(72%,430px);max-width:none;max-height:none}
+.long-station .ten-sum-result .floor-subtitle{font-size:22px}
+.long-station .poker-hand-result{gap:8px;padding:4px 8px;height:100%}
+.long-station .poker-hand-result>.poker-hand-strip .hand-card{width:64px;height:96px;border-width:4px}
+.long-station .poker-hand-result>.round-completion-label{font-size:31px;line-height:1.15}
+.long-station .cup-board text.cup-caption{font-size:34px}
+.long-station .zone-detail{font-size:21px;line-height:1.15}
+.long-station .player-game-header{grid-template-rows:44px 48px 36px}
+.long-station .player-game-header>.zone-detail{height:36px;line-height:36px}
+.long-station .player-game-header>.zone-player-identity .scientist-avatar{width:40px;height:40px}
+.long-station .player-game-header>.zone-player-identity .scientist-name{font-size:22px}
+.long-station .player-game-clock{font-size:21px}
+.long-station .player-game-clock .player-time-value{font-size:32px}
+.long-station .slither-result-key{font-size:22px;line-height:1.2}
+
+/* The original maze tile paints its own 640x640 surface. These replacements
+   draw the SVG directly so it fills the rendered tile without a clipping layer. */
+.maze-personal-view{background:#111d2b}
+.maze-personal-view>svg{display:block;width:100%;height:100%}
+
+/* The rotated venue uses a short logical line box. Keep standard wall result
+   text inside its own 128px header instead of inheriting the large portrait card. */
+.zone-content.player-results-content:not(.long-station)>.zone-header:not(.personal-countdown-header){grid-template-columns:164px minmax(0,1fr);grid-template-rows:1fr 1fr;padding:8px 16px;align-items:center;justify-items:stretch}
+.zone-content.player-results-content:not(.long-station) .zone-result-identity{grid-column:1;grid-row:1/3;width:100%;height:100%}
+.zone-content.player-results-content:not(.long-station) .zone-result-heading{grid-column:2;grid-row:1;align-self:end;font-size:30px;line-height:1.1}
+.zone-content.player-results-content:not(.long-station) .zone-result-detail{grid-column:2;grid-row:2;align-self:start;font-size:24px;line-height:1.1}
+.zone-content.player-results-content:not(.long-station) .zone-result-identity .scientist-avatar{width:68px;height:68px}
+.zone-content.player-results-content:not(.long-station) .zone-result-identity .scientist-name{font-size:22px;line-height:1.1}

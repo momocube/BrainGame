@@ -1,0 +1,2516 @@
+{
+  "bankVersion": "1.0.0",
+  "date": "2026-12-14",
+  "reference": "v57@618c92b9",
+  "answerMode": "direct_map_cell",
+  "roundPlan": [
+    {
+      "rounds": [
+        1,
+        6
+      ],
+      "difficulty": "easy",
+      "mapSize": 7
+    },
+    {
+      "rounds": [
+        7,
+        20
+      ],
+      "difficulty": "medium",
+      "mapSize": 9
+    }
+  ],
+  "questions": [
+    {
+      "id": "ML-001",
+      "kind": "maze_locate",
+      "mazeId": "ML-001",
+      "mapId": "map-ML-001",
+      "mapSize": 7,
+      "layout": [
+        ".......",
+        "##.###.",
+        "...#.#.",
+        "##.#.#.",
+        ".....#.",
+        "####.##",
+        "......."
+      ],
+      "difficulty": "easy",
+      "correctId": "C7:north",
+      "correct": {
+        "id": "C7:north",
+        "cell": "C7",
+        "heading": "north"
+      }
+    },
+    {
+      "id": "ML-002",
+      "kind": "maze_locate",
+      "mazeId": "ML-002",
+      "mapId": "map-ML-002",
+      "mapSize": 7,
+      "layout": [
+        ".......",
+        ".#####.",
+        "...#...",
+        "##.####",
+        ".#.#...",
+        ".#.#.#.",
+        ".....#."
+      ],
+      "difficulty": "easy",
+      "correctId": "G2:east",
+      "correct": {
+        "id": "G2:east",
+        "cell": "G2",
+        "heading": "east"
+      }
+    },
+    {
+      "id": "ML-003",
+      "kind": "maze_locate",
+      "mazeId": "ML-003",
+      "mapId": "map-ML-003",
+      "mapSize": 7,
+      "layout": [
+        ".......",
+        ".#####.",
+        "...#...",
+        "##.#.##",
+        "...#...",
+        ".###.#.",
+        "...#..."
+      ],
+      "difficulty": "easy",
+      "correctId": "C5:south",
+      "correct": {
+        "id": "C5:south",
+        "cell": "C5",
+        "heading": "south"
+      }
+    },
+    {
+      "id": "ML-004",
+      "kind": "maze_locate",
+      "mazeId": "ML-004",
+      "mapId": "map-ML-004",
+      "mapSize": 7,
+      "layout": [
+        ".......",
+        ".######",
+        ".....#.",
+        ".#.###.",
+        ".#...#.",
+        ".#####.",
+        "......."
+      ],
+      "difficulty": "easy",
+      "correctId": "C4:west",
+      "correct": {
+        "id": "C4:west",
+        "cell": "C4",
+        "heading": "west"
+      }
+    },
+    {
+      "id": "ML-005",
+      "kind": "maze_locate",
+      "mazeId": "ML-005",
+      "mapId": "map-ML-005",
+      "mapSize": 7,
+      "layout": [
+        ".......",
+        ".#####.",
+        "...#...",
+        "##.#.#.",
+        ".#...#.",
+        ".#####.",
+        "......."
+      ],
+      "difficulty": "easy",
+      "correctId": "E7:north",
+      "correct": {
+        "id": "E7:north",
+        "cell": "E7",
+        "heading": "north"
+      }
+    },
+    {
+      "id": "ML-006",
+      "kind": "maze_locate",
+      "mazeId": "ML-006",
+      "mapId": "map-ML-006",
+      "mapSize": 7,
+      "layout": [
+        ".....#.",
+        "##.###.",
+        ".#.....",
+        ".#.###.",
+        ".#.#...",
+        ".#.###.",
+        ".....#."
+      ],
+      "difficulty": "easy",
+      "correctId": "G3:west",
+      "correct": {
+        "id": "G3:west",
+        "cell": "G3",
+        "heading": "west"
+      }
+    },
+    {
+      "id": "ML-007",
+      "kind": "maze_locate",
+      "mazeId": "ML-007",
+      "mapId": "map-ML-007",
+      "mapSize": 7,
+      "layout": [
+        "...#...",
+        ".#.#.#.",
+        ".#...#.",
+        ".#.###.",
+        ".#...#.",
+        ".#.#.##",
+        "...#..."
+      ],
+      "difficulty": "easy",
+      "correctId": "D3:south",
+      "correct": {
+        "id": "D3:south",
+        "cell": "D3",
+        "heading": "south"
+      }
+    },
+    {
+      "id": "ML-008",
+      "kind": "maze_locate",
+      "mazeId": "ML-008",
+      "mapId": "map-ML-008",
+      "mapSize": 7,
+      "layout": [
+        "...#...",
+        ".#.###.",
+        ".....#.",
+        "##.###.",
+        ".....#.",
+        ".###.#.",
+        "......."
+      ],
+      "difficulty": "easy",
+      "correctId": "E5:west",
+      "correct": {
+        "id": "E5:west",
+        "cell": "E5",
+        "heading": "west"
+      }
+    },
+    {
+      "id": "ML-009",
+      "kind": "maze_locate",
+      "mazeId": "ML-009",
+      "mapId": "map-ML-009",
+      "mapSize": 7,
+      "layout": [
+        "...#...",
+        "##.#.#.",
+        "...#...",
+        ".#####.",
+        ".#...#.",
+        ".#.###.",
+        "......."
+      ],
+      "difficulty": "easy",
+      "correctId": "D7:north",
+      "correct": {
+        "id": "D7:north",
+        "cell": "D7",
+        "heading": "north"
+      }
+    },
+    {
+      "id": "ML-010",
+      "kind": "maze_locate",
+      "mazeId": "ML-010",
+      "mapId": "map-ML-010",
+      "mapSize": 7,
+      "layout": [
+        ".......",
+        ".###.##",
+        ".#.....",
+        ".#.###.",
+        ".#...#.",
+        ".###.#.",
+        "...#..."
+      ],
+      "difficulty": "easy",
+      "correctId": "C3:east",
+      "correct": {
+        "id": "C3:east",
+        "cell": "C3",
+        "heading": "east"
+      }
+    },
+    {
+      "id": "ML-011",
+      "kind": "maze_locate",
+      "mazeId": "ML-011",
+      "mapId": "map-ML-011",
+      "mapSize": 7,
+      "layout": [
+        ".....#.",
+        "##.###.",
+        ".#.#...",
+        ".#.#.#.",
+        ".....#.",
+        ".###.##",
+        ".#....."
+      ],
+      "difficulty": "easy",
+      "correctId": "C7:west",
+      "correct": {
+        "id": "C7:west",
+        "cell": "C7",
+        "heading": "west"
+      }
+    },
+    {
+      "id": "ML-012",
+      "kind": "maze_locate",
+      "mazeId": "ML-012",
+      "mapId": "map-ML-012",
+      "mapSize": 7,
+      "layout": [
+        "...#...",
+        ".#####.",
+        ".#...#.",
+        ".#.###.",
+        ".....#.",
+        ".###.#.",
+        "...#..."
+      ],
+      "difficulty": "easy",
+      "correctId": "E4:west",
+      "correct": {
+        "id": "E4:west",
+        "cell": "E4",
+        "heading": "west"
+      }
+    },
+    {
+      "id": "ML-013",
+      "kind": "maze_locate",
+      "mazeId": "ML-013",
+      "mapId": "map-ML-013",
+      "mapSize": 7,
+      "layout": [
+        "...#...",
+        ".###.##",
+        ".......",
+        ".#####.",
+        ".#...#.",
+        ".#.#.#.",
+        "...#..."
+      ],
+      "difficulty": "easy",
+      "correctId": "E1:north",
+      "correct": {
+        "id": "E1:north",
+        "cell": "E1",
+        "heading": "north"
+      }
+    },
+    {
+      "id": "ML-014",
+      "kind": "maze_locate",
+      "mazeId": "ML-014",
+      "mapId": "map-ML-014",
+      "mapSize": 7,
+      "layout": [
+        "...#...",
+        ".#.#.##",
+        ".#.#...",
+        "##.###.",
+        ".#...#.",
+        ".###.#.",
+        "......."
+      ],
+      "difficulty": "easy",
+      "correctId": "G4:east",
+      "correct": {
+        "id": "G4:east",
+        "cell": "G4",
+        "heading": "east"
+      }
+    },
+    {
+      "id": "ML-015",
+      "kind": "maze_locate",
+      "mazeId": "ML-015",
+      "mapId": "map-ML-015",
+      "mapSize": 7,
+      "layout": [
+        ".....#.",
+        ".#####.",
+        ".....#.",
+        ".###.#.",
+        "...#.#.",
+        "##.#.#.",
+        "...#..."
+      ],
+      "difficulty": "easy",
+      "correctId": "A1:south",
+      "correct": {
+        "id": "A1:south",
+        "cell": "A1",
+        "heading": "south"
+      }
+    },
+    {
+      "id": "ML-016",
+      "kind": "maze_locate",
+      "mazeId": "ML-016",
+      "mapId": "map-ML-016",
+      "mapSize": 7,
+      "layout": [
+        ".......",
+        "##.#.##",
+        ".#.#.#.",
+        ".###.#.",
+        ".....#.",
+        ".###.#.",
+        ".#....."
+      ],
+      "difficulty": "easy",
+      "correctId": "E7:south",
+      "correct": {
+        "id": "E7:south",
+        "cell": "E7",
+        "heading": "south"
+      }
+    },
+    {
+      "id": "ML-017",
+      "kind": "maze_locate",
+      "mazeId": "ML-017",
+      "mapId": "map-ML-017",
+      "mapSize": 7,
+      "layout": [
+        ".......",
+        "######.",
+        ".....#.",
+        ".###.#.",
+        ".#...#.",
+        ".#.#.#.",
+        "...#..."
+      ],
+      "difficulty": "easy",
+      "correctId": "F5:north",
+      "correct": {
+        "id": "F5:north",
+        "cell": "F5",
+        "heading": "north"
+      }
+    },
+    {
+      "id": "ML-018",
+      "kind": "maze_locate",
+      "mazeId": "ML-018",
+      "mapId": "map-ML-018",
+      "mapSize": 7,
+      "layout": [
+        "...#...",
+        ".#.#.#.",
+        ".#.#.#.",
+        ".#.#.##",
+        ".#.#.#.",
+        ".#.#.#.",
+        ".#....."
+      ],
+      "difficulty": "easy",
+      "correctId": "G3:east",
+      "correct": {
+        "id": "G3:east",
+        "cell": "G3",
+        "heading": "east"
+      }
+    },
+    {
+      "id": "ML-019",
+      "kind": "maze_locate",
+      "mazeId": "ML-019",
+      "mapId": "map-ML-019",
+      "mapSize": 7,
+      "layout": [
+        ".....#.",
+        ".###.#.",
+        "...#.#.",
+        "##.#.#.",
+        "...#...",
+        ".###.##",
+        "...#..."
+      ],
+      "difficulty": "easy",
+      "correctId": "D5:south",
+      "correct": {
+        "id": "D5:south",
+        "cell": "D5",
+        "heading": "south"
+      }
+    },
+    {
+      "id": "ML-020",
+      "kind": "maze_locate",
+      "mazeId": "ML-020",
+      "mapId": "map-ML-020",
+      "mapSize": 7,
+      "layout": [
+        ".......",
+        ".#####.",
+        ".....#.",
+        ".#.###.",
+        ".#.#...",
+        ".#.####",
+        "......."
+      ],
+      "difficulty": "easy",
+      "correctId": "C5:west",
+      "correct": {
+        "id": "C5:west",
+        "cell": "C5",
+        "heading": "west"
+      }
+    },
+    {
+      "id": "ML-021",
+      "kind": "maze_locate",
+      "mazeId": "ML-021",
+      "mapId": "map-ML-021",
+      "mapSize": 7,
+      "layout": [
+        ".......",
+        ".###.#.",
+        ".#.#.#.",
+        ".#.#.#.",
+        ".#.#.#.",
+        ".#.#.#.",
+        "...#.#."
+      ],
+      "difficulty": "easy",
+      "correctId": "C5:north",
+      "correct": {
+        "id": "C5:north",
+        "cell": "C5",
+        "heading": "north"
+      }
+    },
+    {
+      "id": "ML-022",
+      "kind": "maze_locate",
+      "mazeId": "ML-022",
+      "mapId": "map-ML-022",
+      "mapSize": 7,
+      "layout": [
+        ".......",
+        "####.#.",
+        "...#.#.",
+        ".#.#.##",
+        ".#.....",
+        ".#####.",
+        "......."
+      ],
+      "difficulty": "easy",
+      "correctId": "E4:east",
+      "correct": {
+        "id": "E4:east",
+        "cell": "E4",
+        "heading": "east"
+      }
+    },
+    {
+      "id": "ML-023",
+      "kind": "maze_locate",
+      "mazeId": "ML-023",
+      "mapId": "map-ML-023",
+      "mapSize": 7,
+      "layout": [
+        ".......",
+        ".#####.",
+        ".#...#.",
+        ".#.#.#.",
+        ".#.#...",
+        ".#.#.##",
+        ".#.#..."
+      ],
+      "difficulty": "easy",
+      "correctId": "C5:south",
+      "correct": {
+        "id": "C5:south",
+        "cell": "C5",
+        "heading": "south"
+      }
+    },
+    {
+      "id": "ML-024",
+      "kind": "maze_locate",
+      "mazeId": "ML-024",
+      "mapId": "map-ML-024",
+      "mapSize": 7,
+      "layout": [
+        ".#.....",
+        ".###.#.",
+        "...#.#.",
+        ".#.#.#.",
+        ".#...#.",
+        ".###.#.",
+        "...#..."
+      ],
+      "difficulty": "easy",
+      "correctId": "A6:west",
+      "correct": {
+        "id": "A6:west",
+        "cell": "A6",
+        "heading": "west"
+      }
+    },
+    {
+      "id": "ML-025",
+      "kind": "maze_locate",
+      "mazeId": "ML-025",
+      "mapId": "map-ML-025",
+      "mapSize": 7,
+      "layout": [
+        ".......",
+        ".#.###.",
+        ".#...#.",
+        "##.#.#.",
+        "...#.#.",
+        ".#####.",
+        "...#..."
+      ],
+      "difficulty": "easy",
+      "correctId": "E3:north",
+      "correct": {
+        "id": "E3:north",
+        "cell": "E3",
+        "heading": "north"
+      }
+    },
+    {
+      "id": "ML-026",
+      "kind": "maze_locate",
+      "mazeId": "ML-026",
+      "mapId": "map-ML-026",
+      "mapSize": 7,
+      "layout": [
+        ".......",
+        ".#####.",
+        ".#...#.",
+        "##.#.#.",
+        "...#...",
+        "######.",
+        "......."
+      ],
+      "difficulty": "easy",
+      "correctId": "E5:east",
+      "correct": {
+        "id": "E5:east",
+        "cell": "E5",
+        "heading": "east"
+      }
+    },
+    {
+      "id": "ML-027",
+      "kind": "maze_locate",
+      "mazeId": "ML-027",
+      "mapId": "map-ML-027",
+      "mapSize": 7,
+      "layout": [
+        "...#...",
+        ".#.#.##",
+        ".#.#.#.",
+        ".#.#.#.",
+        ".#...#.",
+        ".#.###.",
+        "......."
+      ],
+      "difficulty": "easy",
+      "correctId": "D3:south",
+      "correct": {
+        "id": "D3:south",
+        "cell": "D3",
+        "heading": "south"
+      }
+    },
+    {
+      "id": "ML-028",
+      "kind": "maze_locate",
+      "mazeId": "ML-028",
+      "mapId": "map-ML-028",
+      "mapSize": 7,
+      "layout": [
+        "...#...",
+        "##.#.#.",
+        ".......",
+        ".#####.",
+        ".#...#.",
+        ".#.#.#.",
+        "...#..."
+      ],
+      "difficulty": "easy",
+      "correctId": "C5:west",
+      "correct": {
+        "id": "C5:west",
+        "cell": "C5",
+        "heading": "west"
+      }
+    },
+    {
+      "id": "ML-029",
+      "kind": "maze_locate",
+      "mazeId": "ML-029",
+      "mapId": "map-ML-029",
+      "mapSize": 7,
+      "layout": [
+        "...#...",
+        ".#.###.",
+        "...#...",
+        ".###.#.",
+        ".#...#.",
+        ".#.###.",
+        "......."
+      ],
+      "difficulty": "easy",
+      "correctId": "D7:north",
+      "correct": {
+        "id": "D7:north",
+        "cell": "D7",
+        "heading": "north"
+      }
+    },
+    {
+      "id": "ML-030",
+      "kind": "maze_locate",
+      "mazeId": "ML-030",
+      "mapId": "map-ML-030",
+      "mapSize": 7,
+      "layout": [
+        ".....#.",
+        ".#.#.#.",
+        ".#.#...",
+        ".#####.",
+        ".#...#.",
+        ".#.#.#.",
+        "...#..."
+      ],
+      "difficulty": "easy",
+      "correctId": "A1:east",
+      "correct": {
+        "id": "A1:east",
+        "cell": "A1",
+        "heading": "east"
+      }
+    },
+    {
+      "id": "ML-031",
+      "kind": "maze_locate",
+      "mazeId": "ML-031",
+      "mapId": "map-ML-031",
+      "mapSize": 9,
+      "layout": [
+        ".........",
+        "####.###.",
+        ".....#.#.",
+        ".#.#.#.#.",
+        ".#.#...#.",
+        ".###.###.",
+        ".........",
+        ".#.#.####",
+        "...#....."
+      ],
+      "difficulty": "medium",
+      "correctId": "C2:east",
+      "correct": {
+        "id": "C2:east",
+        "cell": "C2",
+        "heading": "east"
+      }
+    },
+    {
+      "id": "ML-032",
+      "kind": "maze_locate",
+      "mazeId": "ML-032",
+      "mapId": "map-ML-032",
+      "mapSize": 9,
+      "layout": [
+        "...#.....",
+        ".#.#.####",
+        ".........",
+        ".#.#.###.",
+        ".#...#.#.",
+        ".#.###.#.",
+        ".#.....#.",
+        ".#######.",
+        ".....#..."
+      ],
+      "difficulty": "medium",
+      "correctId": "C3:south",
+      "correct": {
+        "id": "C3:south",
+        "cell": "C3",
+        "heading": "south"
+      }
+    },
+    {
+      "id": "ML-033",
+      "kind": "maze_locate",
+      "mazeId": "ML-033",
+      "mapId": "map-ML-033",
+      "mapSize": 9,
+      "layout": [
+        ".....#...",
+        ".#.#####.",
+        ".#...#...",
+        ".#.#.#.##",
+        "...#.....",
+        "######.##",
+        ".........",
+        ".#####.##",
+        ".#......."
+      ],
+      "difficulty": "medium",
+      "correctId": "I8:west",
+      "correct": {
+        "id": "I8:west",
+        "cell": "I8",
+        "heading": "west"
+      }
+    },
+    {
+      "id": "ML-034",
+      "kind": "maze_locate",
+      "mazeId": "ML-034",
+      "mapId": "map-ML-034",
+      "mapSize": 9,
+      "layout": [
+        "...#.....",
+        "##.###.#.",
+        ".........",
+        ".########",
+        ".....#...",
+        ".#.#.#.##",
+        "...#.....",
+        ".########",
+        "........."
+      ],
+      "difficulty": "medium",
+      "correctId": "I1:north",
+      "correct": {
+        "id": "I1:north",
+        "cell": "I1",
+        "heading": "north"
+      }
+    },
+    {
+      "id": "ML-035",
+      "kind": "maze_locate",
+      "mazeId": "ML-035",
+      "mapId": "map-ML-035",
+      "mapSize": 9,
+      "layout": [
+        ".#.#.....",
+        ".#.#.###.",
+        "...#.#.#.",
+        ".###.#.#.",
+        ".#...#.#.",
+        ".#.#.#.#.",
+        ".#.#.....",
+        ".#.#####.",
+        "........."
+      ],
+      "difficulty": "medium",
+      "correctId": "G5:east",
+      "correct": {
+        "id": "G5:east",
+        "cell": "G5",
+        "heading": "east"
+      }
+    },
+    {
+      "id": "ML-036",
+      "kind": "maze_locate",
+      "mazeId": "ML-036",
+      "mapId": "map-ML-036",
+      "mapSize": 9,
+      "layout": [
+        "...#.....",
+        "##.#.#.#.",
+        ".....#.#.",
+        ".#######.",
+        ".#...#...",
+        ".#.###.#.",
+        ".........",
+        "##.###.#.",
+        "...#....."
+      ],
+      "difficulty": "medium",
+      "correctId": "D9:south",
+      "correct": {
+        "id": "D9:south",
+        "cell": "D9",
+        "heading": "south"
+      }
+    },
+    {
+      "id": "ML-037",
+      "kind": "maze_locate",
+      "mazeId": "ML-037",
+      "mapId": "map-ML-037",
+      "mapSize": 9,
+      "layout": [
+        "...#.....",
+        ".#.#.####",
+        ".#.......",
+        ".#.#.###.",
+        ".#.#.#...",
+        ".#####.##",
+        ".#...#...",
+        "##.#.###.",
+        "...#....."
+      ],
+      "difficulty": "medium",
+      "correctId": "C5:west",
+      "correct": {
+        "id": "C5:west",
+        "cell": "C5",
+        "heading": "west"
+      }
+    },
+    {
+      "id": "ML-038",
+      "kind": "maze_locate",
+      "mazeId": "ML-038",
+      "mapId": "map-ML-038",
+      "mapSize": 9,
+      "layout": [
+        ".........",
+        ".#####.##",
+        "...#...#.",
+        ".###.###.",
+        ".........",
+        "####.#.#.",
+        ".#...#.#.",
+        ".#.###.##",
+        "...#....."
+      ],
+      "difficulty": "medium",
+      "correctId": "D1:north",
+      "correct": {
+        "id": "D1:north",
+        "cell": "D1",
+        "heading": "north"
+      }
+    },
+    {
+      "id": "ML-039",
+      "kind": "maze_locate",
+      "mazeId": "ML-039",
+      "mapId": "map-ML-039",
+      "mapSize": 9,
+      "layout": [
+        ".........",
+        ".########",
+        ".#.......",
+        ".#.#.###.",
+        "...#.#...",
+        "######.##",
+        ".#...#.#.",
+        ".#.#.#.#.",
+        "...#....."
+      ],
+      "difficulty": "medium",
+      "correctId": "C3:east",
+      "correct": {
+        "id": "C3:east",
+        "cell": "C3",
+        "heading": "east"
+      }
+    },
+    {
+      "id": "ML-040",
+      "kind": "maze_locate",
+      "mazeId": "ML-040",
+      "mapId": "map-ML-040",
+      "mapSize": 9,
+      "layout": [
+        "...#.....",
+        ".###.###.",
+        ".#...#.#.",
+        ".#.###.#.",
+        ".#.#.#.#.",
+        ".###.#.#.",
+        ".#...#...",
+        ".#.###.#.",
+        ".......#."
+      ],
+      "difficulty": "medium",
+      "correctId": "F9:south",
+      "correct": {
+        "id": "F9:south",
+        "cell": "F9",
+        "heading": "south"
+      }
+    },
+    {
+      "id": "ML-041",
+      "kind": "maze_locate",
+      "mazeId": "ML-041",
+      "mapId": "map-ML-041",
+      "mapSize": 9,
+      "layout": [
+        "...#...#.",
+        ".###.###.",
+        ".#.......",
+        ".#.######",
+        ".#.#.....",
+        ".#.#.####",
+        "...#.#...",
+        ".###.#.##",
+        "........."
+      ],
+      "difficulty": "medium",
+      "correctId": "C7:west",
+      "correct": {
+        "id": "C7:west",
+        "cell": "C7",
+        "heading": "west"
+      }
+    },
+    {
+      "id": "ML-042",
+      "kind": "maze_locate",
+      "mazeId": "ML-042",
+      "mapId": "map-ML-042",
+      "mapSize": 9,
+      "layout": [
+        ".........",
+        ".###.#.##",
+        "...#.#...",
+        "##.#.###.",
+        "...#...#.",
+        ".###.###.",
+        "...#...#.",
+        ".#.#.#.#.",
+        "...#.#.#."
+      ],
+      "difficulty": "medium",
+      "correctId": "F5:north",
+      "correct": {
+        "id": "F5:north",
+        "cell": "F5",
+        "heading": "north"
+      }
+    },
+    {
+      "id": "ML-043",
+      "kind": "maze_locate",
+      "mazeId": "ML-043",
+      "mapId": "map-ML-043",
+      "mapSize": 9,
+      "layout": [
+        ".........",
+        ".###.###.",
+        ".#.#...#.",
+        "##.###.##",
+        ".........",
+        ".#######.",
+        ".#.....#.",
+        ".###.#.#.",
+        ".#...#..."
+      ],
+      "difficulty": "medium",
+      "correctId": "A3:east",
+      "correct": {
+        "id": "A3:east",
+        "cell": "A3",
+        "heading": "east"
+      }
+    },
+    {
+      "id": "ML-044",
+      "kind": "maze_locate",
+      "mazeId": "ML-044",
+      "mapId": "map-ML-044",
+      "mapSize": 9,
+      "layout": [
+        ".....#...",
+        "####.#.#.",
+        ".........",
+        ".########",
+        "...#...#.",
+        "##.#.#.#.",
+        ".....#...",
+        ".#.#####.",
+        "...#....."
+      ],
+      "difficulty": "medium",
+      "correctId": "E9:south",
+      "correct": {
+        "id": "E9:south",
+        "cell": "E9",
+        "heading": "south"
+      }
+    },
+    {
+      "id": "ML-045",
+      "kind": "maze_locate",
+      "mazeId": "ML-045",
+      "mapId": "map-ML-045",
+      "mapSize": 9,
+      "layout": [
+        ".........",
+        ".#.#.#.#.",
+        ".#...#...",
+        "####.#.#.",
+        ".....#.#.",
+        ".########",
+        ".#.......",
+        ".#######.",
+        "........."
+      ],
+      "difficulty": "medium",
+      "correctId": "A6:west",
+      "correct": {
+        "id": "A6:west",
+        "cell": "A6",
+        "heading": "west"
+      }
+    },
+    {
+      "id": "ML-046",
+      "kind": "maze_locate",
+      "mazeId": "ML-046",
+      "mapId": "map-ML-046",
+      "mapSize": 9,
+      "layout": [
+        ".....#...",
+        ".#.#.#.#.",
+        ".#.#.#.#.",
+        ".#.#.#.##",
+        ".#.#.....",
+        ".#.###.#.",
+        ".#...#.#.",
+        "####.###.",
+        ".....#..."
+      ],
+      "difficulty": "medium",
+      "correctId": "C3:north",
+      "correct": {
+        "id": "C3:north",
+        "cell": "C3",
+        "heading": "north"
+      }
+    },
+    {
+      "id": "ML-047",
+      "kind": "maze_locate",
+      "mazeId": "ML-047",
+      "mapId": "map-ML-047",
+      "mapSize": 9,
+      "layout": [
+        "...#...#.",
+        ".###.###.",
+        ".........",
+        "####.#.##",
+        ".....#...",
+        ".#####.##",
+        ".#...#...",
+        ".###.#.#.",
+        "...#...#."
+      ],
+      "difficulty": "medium",
+      "correctId": "C6:east",
+      "correct": {
+        "id": "C6:east",
+        "cell": "C6",
+        "heading": "east"
+      }
+    },
+    {
+      "id": "ML-048",
+      "kind": "maze_locate",
+      "mazeId": "ML-048",
+      "mapId": "map-ML-048",
+      "mapSize": 9,
+      "layout": [
+        ".........",
+        ".#####.##",
+        "...#.....",
+        "##.#####.",
+        ".....#...",
+        ".#####.#.",
+        ".......#.",
+        "######.#.",
+        ".......#."
+      ],
+      "difficulty": "medium",
+      "correctId": "C9:south",
+      "correct": {
+        "id": "C9:south",
+        "cell": "C9",
+        "heading": "south"
+      }
+    },
+    {
+      "id": "ML-049",
+      "kind": "maze_locate",
+      "mazeId": "ML-049",
+      "mapId": "map-ML-049",
+      "mapSize": 9,
+      "layout": [
+        ".........",
+        ".#####.##",
+        ".....#...",
+        ".#.#.#.#.",
+        ".#.#.#.#.",
+        "####.#.#.",
+        ".#.....#.",
+        ".#.#.###.",
+        "...#.#..."
+      ],
+      "difficulty": "medium",
+      "correctId": "C4:west",
+      "correct": {
+        "id": "C4:west",
+        "cell": "C4",
+        "heading": "west"
+      }
+    },
+    {
+      "id": "ML-050",
+      "kind": "maze_locate",
+      "mazeId": "ML-050",
+      "mapId": "map-ML-050",
+      "mapSize": 9,
+      "layout": [
+        ".......#.",
+        ".#.###.#.",
+        ".#...#.#.",
+        ".#.###.#.",
+        ".#.#.....",
+        ".#.#.#.##",
+        "...#.#...",
+        ".#######.",
+        ".....#..."
+      ],
+      "difficulty": "medium",
+      "correctId": "E3:north",
+      "correct": {
+        "id": "E3:north",
+        "cell": "E3",
+        "heading": "north"
+      }
+    },
+    {
+      "id": "ML-051",
+      "kind": "maze_locate",
+      "mazeId": "ML-051",
+      "mapId": "map-ML-051",
+      "mapSize": 9,
+      "layout": [
+        "...#.....",
+        ".#.#####.",
+        ".#.......",
+        ".#.#.###.",
+        ".#.#.#...",
+        ".#.###.##",
+        ".#...#.#.",
+        "####.#.#.",
+        "........."
+      ],
+      "difficulty": "medium",
+      "correctId": "I4:east",
+      "correct": {
+        "id": "I4:east",
+        "cell": "I4",
+        "heading": "east"
+      }
+    },
+    {
+      "id": "ML-052",
+      "kind": "maze_locate",
+      "mazeId": "ML-052",
+      "mapId": "map-ML-052",
+      "mapSize": 9,
+      "layout": [
+        "...#.....",
+        ".#####.##",
+        ".#.....#.",
+        ".#.#.###.",
+        ".#.#.....",
+        ".#.#####.",
+        ".#.....#.",
+        ".#####.#.",
+        "........."
+      ],
+      "difficulty": "medium",
+      "correctId": "C9:south",
+      "correct": {
+        "id": "C9:south",
+        "cell": "C9",
+        "heading": "south"
+      }
+    },
+    {
+      "id": "ML-053",
+      "kind": "maze_locate",
+      "mazeId": "ML-053",
+      "mapId": "map-ML-053",
+      "mapSize": 9,
+      "layout": [
+        ".........",
+        "##.#.####",
+        "...#...#.",
+        ".#####.#.",
+        ".......#.",
+        ".#######.",
+        ".#.......",
+        ".#.#####.",
+        ".......#."
+      ],
+      "difficulty": "medium",
+      "correctId": "A5:west",
+      "correct": {
+        "id": "A5:west",
+        "cell": "A5",
+        "heading": "west"
+      }
+    },
+    {
+      "id": "ML-054",
+      "kind": "maze_locate",
+      "mazeId": "ML-054",
+      "mapId": "map-ML-054",
+      "mapSize": 9,
+      "layout": [
+        ".....#...",
+        ".###.#.#.",
+        ".#...#.#.",
+        ".#.###.#.",
+        ".#.#.....",
+        ".#.#.#.#.",
+        ".#.#.#...",
+        ".###.###.",
+        ".....#..."
+      ],
+      "difficulty": "medium",
+      "correctId": "F9:north",
+      "correct": {
+        "id": "F9:north",
+        "cell": "F9",
+        "heading": "north"
+      }
+    },
+    {
+      "id": "ML-055",
+      "kind": "maze_locate",
+      "mazeId": "ML-055",
+      "mapId": "map-ML-055",
+      "mapSize": 9,
+      "layout": [
+        ".........",
+        ".#######.",
+        ".#...#...",
+        ".#.#.#.##",
+        "...#.#...",
+        "########.",
+        ".#...#...",
+        ".#.#.###.",
+        "...#....."
+      ],
+      "difficulty": "medium",
+      "correctId": "G7:east",
+      "correct": {
+        "id": "G7:east",
+        "cell": "G7",
+        "heading": "east"
+      }
+    },
+    {
+      "id": "ML-056",
+      "kind": "maze_locate",
+      "mazeId": "ML-056",
+      "mapId": "map-ML-056",
+      "mapSize": 9,
+      "layout": [
+        "...#.#...",
+        ".#.#.#.#.",
+        ".#.#.....",
+        ".#.###.#.",
+        ".#.......",
+        ".#####.#.",
+        ".......#.",
+        "######.#.",
+        "........."
+      ],
+      "difficulty": "medium",
+      "correctId": "F7:south",
+      "correct": {
+        "id": "F7:south",
+        "cell": "F7",
+        "heading": "south"
+      }
+    },
+    {
+      "id": "ML-057",
+      "kind": "maze_locate",
+      "mazeId": "ML-057",
+      "mapId": "map-ML-057",
+      "mapSize": 9,
+      "layout": [
+        ".........",
+        ".#####.#.",
+        ".#.......",
+        "##.#.####",
+        ".#.#.....",
+        ".#####.##",
+        ".........",
+        "####.###.",
+        ".....#..."
+      ],
+      "difficulty": "medium",
+      "correctId": "G7:west",
+      "correct": {
+        "id": "G7:west",
+        "cell": "G7",
+        "heading": "west"
+      }
+    },
+    {
+      "id": "ML-058",
+      "kind": "maze_locate",
+      "mazeId": "ML-058",
+      "mapId": "map-ML-058",
+      "mapSize": 9,
+      "layout": [
+        ".....#...",
+        ".###.#.#.",
+        ".#.....#.",
+        ".#.#####.",
+        ".#.....#.",
+        ".###.#.#.",
+        ".....#.#.",
+        ".###.####",
+        "...#....."
+      ],
+      "difficulty": "medium",
+      "correctId": "H5:north",
+      "correct": {
+        "id": "H5:north",
+        "cell": "H5",
+        "heading": "north"
+      }
+    },
+    {
+      "id": "ML-059",
+      "kind": "maze_locate",
+      "mazeId": "ML-059",
+      "mapId": "map-ML-059",
+      "mapSize": 9,
+      "layout": [
+        ".........",
+        "####.#.#.",
+        ".#...#.#.",
+        ".#.###.#.",
+        ".....#.#.",
+        "####.#.#.",
+        ".#...#...",
+        ".#.######",
+        "........."
+      ],
+      "difficulty": "medium",
+      "correctId": "E1:east",
+      "correct": {
+        "id": "E1:east",
+        "cell": "E1",
+        "heading": "east"
+      }
+    },
+    {
+      "id": "ML-060",
+      "kind": "maze_locate",
+      "mazeId": "ML-060",
+      "mapId": "map-ML-060",
+      "mapSize": 9,
+      "layout": [
+        ".#.......",
+        ".#######.",
+        ".......#.",
+        ".#.#####.",
+        ".#.#...#.",
+        ".#.#.#.#.",
+        ".#.#.#...",
+        "##.#.#.##",
+        ".....#..."
+      ],
+      "difficulty": "medium",
+      "correctId": "B1:south",
+      "correct": {
+        "id": "B1:south",
+        "cell": "B1",
+        "heading": "south"
+      }
+    },
+    {
+      "id": "ML-061",
+      "kind": "maze_locate",
+      "mazeId": "ML-061",
+      "mapId": "map-ML-061",
+      "mapSize": 9,
+      "layout": [
+        ".....#...",
+        ".#######.",
+        ".......#.",
+        "######.#.",
+        ".......#.",
+        ".###.###.",
+        "...#.....",
+        ".#.###.##",
+        "........."
+      ],
+      "difficulty": "medium",
+      "correctId": "E7:west",
+      "correct": {
+        "id": "E7:west",
+        "cell": "E7",
+        "heading": "west"
+      }
+    },
+    {
+      "id": "ML-062",
+      "kind": "maze_locate",
+      "mazeId": "ML-062",
+      "mapId": "map-ML-062",
+      "mapSize": 9,
+      "layout": [
+        ".#.......",
+        ".#.#####.",
+        ".#.....#.",
+        ".#.###.#.",
+        ".#...#...",
+        ".###.###.",
+        "...#.#.#.",
+        ".###.#.#.",
+        ".......#."
+      ],
+      "difficulty": "medium",
+      "correctId": "E3:north",
+      "correct": {
+        "id": "E3:north",
+        "cell": "E3",
+        "heading": "north"
+      }
+    },
+    {
+      "id": "ML-063",
+      "kind": "maze_locate",
+      "mazeId": "ML-063",
+      "mapId": "map-ML-063",
+      "mapSize": 9,
+      "layout": [
+        ".......#.",
+        ".#.#####.",
+        ".#...#...",
+        "####.###.",
+        ".#...#...",
+        ".#.###.#.",
+        "...#...#.",
+        ".#.#.####",
+        ".#......."
+      ],
+      "difficulty": "medium",
+      "correctId": "A2:east",
+      "correct": {
+        "id": "A2:east",
+        "cell": "A2",
+        "heading": "east"
+      }
+    },
+    {
+      "id": "ML-064",
+      "kind": "maze_locate",
+      "mazeId": "ML-064",
+      "mapId": "map-ML-064",
+      "mapSize": 9,
+      "layout": [
+        ".......#.",
+        ".#######.",
+        ".....#.#.",
+        "####.#.#.",
+        "...#.#.#.",
+        "##.#.#.#.",
+        ".......#.",
+        ".###.###.",
+        "...#....."
+      ],
+      "difficulty": "medium",
+      "correctId": "E3:south",
+      "correct": {
+        "id": "E3:south",
+        "cell": "E3",
+        "heading": "south"
+      }
+    },
+    {
+      "id": "ML-065",
+      "kind": "maze_locate",
+      "mazeId": "ML-065",
+      "mapId": "map-ML-065",
+      "mapSize": 9,
+      "layout": [
+        ".......#.",
+        ".#####.#.",
+        "...#.#.#.",
+        ".###.#.#.",
+        "...#.....",
+        ".#.#.####",
+        ".#.#...#.",
+        ".#.#.###.",
+        ".#.#....."
+      ],
+      "difficulty": "medium",
+      "correctId": "E8:west",
+      "correct": {
+        "id": "E8:west",
+        "cell": "E8",
+        "heading": "west"
+      }
+    },
+    {
+      "id": "ML-066",
+      "kind": "maze_locate",
+      "mazeId": "ML-066",
+      "mapId": "map-ML-066",
+      "mapSize": 9,
+      "layout": [
+        "...#.....",
+        ".#.#.###.",
+        ".#.#...#.",
+        ".#.#.#.#.",
+        ".#...#.#.",
+        ".#.#####.",
+        ".#.#.#...",
+        ".#.#.#.##",
+        "...#....."
+      ],
+      "difficulty": "medium",
+      "correctId": "G3:north",
+      "correct": {
+        "id": "G3:north",
+        "cell": "G3",
+        "heading": "north"
+      }
+    },
+    {
+      "id": "ML-067",
+      "kind": "maze_locate",
+      "mazeId": "ML-067",
+      "mapId": "map-ML-067",
+      "mapSize": 9,
+      "layout": [
+        ".........",
+        ".########",
+        ".....#...",
+        "####.#.##",
+        "...#.#...",
+        ".#.#.###.",
+        ".#.......",
+        ".#####.##",
+        ".#......."
+      ],
+      "difficulty": "medium",
+      "correctId": "I6:east",
+      "correct": {
+        "id": "I6:east",
+        "cell": "I6",
+        "heading": "east"
+      }
+    },
+    {
+      "id": "ML-068",
+      "kind": "maze_locate",
+      "mazeId": "ML-068",
+      "mapId": "map-ML-068",
+      "mapSize": 9,
+      "layout": [
+        ".........",
+        "####.####",
+        ".........",
+        "########.",
+        ".#.......",
+        ".#.#####.",
+        ".#.#.#...",
+        ".#.#.#.#.",
+        "...#...#."
+      ],
+      "difficulty": "medium",
+      "correctId": "E9:south",
+      "correct": {
+        "id": "E9:south",
+        "cell": "E9",
+        "heading": "south"
+      }
+    },
+    {
+      "id": "ML-069",
+      "kind": "maze_locate",
+      "mazeId": "ML-069",
+      "mapId": "map-ML-069",
+      "mapSize": 9,
+      "layout": [
+        "...#.....",
+        ".#.###.##",
+        ".#...#...",
+        ".###.#.#.",
+        ".#.....#.",
+        ".#.#####.",
+        ".#.....#.",
+        ".#.###.#.",
+        ".......#."
+      ],
+      "difficulty": "medium",
+      "correctId": "I6:west",
+      "correct": {
+        "id": "I6:west",
+        "cell": "I6",
+        "heading": "west"
+      }
+    },
+    {
+      "id": "ML-070",
+      "kind": "maze_locate",
+      "mazeId": "ML-070",
+      "mapId": "map-ML-070",
+      "mapSize": 9,
+      "layout": [
+        ".#...#...",
+        ".###.###.",
+        "...#.#...",
+        ".#.#.#.##",
+        ".#...#.#.",
+        "##.###.#.",
+        ".........",
+        ".#.#####.",
+        ".#......."
+      ],
+      "difficulty": "medium",
+      "correctId": "I3:north",
+      "correct": {
+        "id": "I3:north",
+        "cell": "I3",
+        "heading": "north"
+      }
+    },
+    {
+      "id": "ML-071",
+      "kind": "maze_locate",
+      "mazeId": "ML-071",
+      "mapId": "map-ML-071",
+      "mapSize": 9,
+      "layout": [
+        ".........",
+        "####.###.",
+        ".#.....#.",
+        ".#####.#.",
+        ".......#.",
+        "####.####",
+        ".#.......",
+        ".#.#####.",
+        "........."
+      ],
+      "difficulty": "medium",
+      "correctId": "C3:east",
+      "correct": {
+        "id": "C3:east",
+        "cell": "C3",
+        "heading": "east"
+      }
+    },
+    {
+      "id": "ML-072",
+      "kind": "maze_locate",
+      "mazeId": "ML-072",
+      "mapId": "map-ML-072",
+      "mapSize": 9,
+      "layout": [
+        ".#...#...",
+        ".#.#.#.##",
+        ".#.#.....",
+        ".#.#.#.##",
+        ".....#...",
+        ".#####.#.",
+        ".#.....#.",
+        ".#######.",
+        "........."
+      ],
+      "difficulty": "medium",
+      "correctId": "B7:south",
+      "correct": {
+        "id": "B7:south",
+        "cell": "B7",
+        "heading": "south"
+      }
+    },
+    {
+      "id": "ML-073",
+      "kind": "maze_locate",
+      "mazeId": "ML-073",
+      "mapId": "map-ML-073",
+      "mapSize": 9,
+      "layout": [
+        ".........",
+        ".#######.",
+        "...#...#.",
+        ".#.#.####",
+        ".#.#...#.",
+        ".#.###.#.",
+        ".#.....#.",
+        ".#######.",
+        "........."
+      ],
+      "difficulty": "medium",
+      "correctId": "C3:west",
+      "correct": {
+        "id": "C3:west",
+        "cell": "C3",
+        "heading": "west"
+      }
+    },
+    {
+      "id": "ML-074",
+      "kind": "maze_locate",
+      "mazeId": "ML-074",
+      "mapId": "map-ML-074",
+      "mapSize": 9,
+      "layout": [
+        ".........",
+        ".#######.",
+        ".........",
+        ".###.####",
+        "...#.....",
+        "##.#.####",
+        ".#.#...#.",
+        ".#.#####.",
+        "........."
+      ],
+      "difficulty": "medium",
+      "correctId": "F5:north",
+      "correct": {
+        "id": "F5:north",
+        "cell": "F5",
+        "heading": "north"
+      }
+    },
+    {
+      "id": "ML-075",
+      "kind": "maze_locate",
+      "mazeId": "ML-075",
+      "mapId": "map-ML-075",
+      "mapSize": 9,
+      "layout": [
+        ".....#.#.",
+        ".#####.#.",
+        ".........",
+        "####.#.#.",
+        ".#...#.#.",
+        ".#####.#.",
+        ".......#.",
+        ".###.###.",
+        "...#....."
+      ],
+      "difficulty": "medium",
+      "correctId": "C3:east",
+      "correct": {
+        "id": "C3:east",
+        "cell": "C3",
+        "heading": "east"
+      }
+    },
+    {
+      "id": "ML-076",
+      "kind": "maze_locate",
+      "mazeId": "ML-076",
+      "mapId": "map-ML-076",
+      "mapSize": 9,
+      "layout": [
+        ".....#...",
+        "##.#.#.#.",
+        ".#.#.....",
+        ".###.####",
+        ".........",
+        "##.#####.",
+        ".#.#...#.",
+        ".###.#.#.",
+        ".....#..."
+      ],
+      "difficulty": "medium",
+      "correctId": "B5:south",
+      "correct": {
+        "id": "B5:south",
+        "cell": "B5",
+        "heading": "south"
+      }
+    },
+    {
+      "id": "ML-077",
+      "kind": "maze_locate",
+      "mazeId": "ML-077",
+      "mapId": "map-ML-077",
+      "mapSize": 9,
+      "layout": [
+        ".....#...",
+        ".###.###.",
+        ".#.....#.",
+        "##.#.#.#.",
+        ".....#...",
+        ".########",
+        ".........",
+        "####.###.",
+        "........."
+      ],
+      "difficulty": "medium",
+      "correctId": "E5:west",
+      "correct": {
+        "id": "E5:west",
+        "cell": "E5",
+        "heading": "west"
+      }
+    },
+    {
+      "id": "ML-078",
+      "kind": "maze_locate",
+      "mazeId": "ML-078",
+      "mapId": "map-ML-078",
+      "mapSize": 9,
+      "layout": [
+        "...#.#...",
+        ".#.#.#.##",
+        ".#.....#.",
+        ".#######.",
+        "...#.....",
+        ".#.###.#.",
+        ".#.....#.",
+        ".#.###.#.",
+        ".#.....#."
+      ],
+      "difficulty": "medium",
+      "correctId": "H9:north",
+      "correct": {
+        "id": "H9:north",
+        "cell": "H9",
+        "heading": "north"
+      }
+    },
+    {
+      "id": "ML-079",
+      "kind": "maze_locate",
+      "mazeId": "ML-079",
+      "mapId": "map-ML-079",
+      "mapSize": 9,
+      "layout": [
+        ".....#...",
+        ".###.#.#.",
+        "...#.#.#.",
+        ".#####.##",
+        ".#.#.#...",
+        ".#.#.###.",
+        ".........",
+        ".#####.#.",
+        ".....#.#."
+      ],
+      "difficulty": "medium",
+      "correctId": "G3:east",
+      "correct": {
+        "id": "G3:east",
+        "cell": "G3",
+        "heading": "east"
+      }
+    },
+    {
+      "id": "ML-080",
+      "kind": "maze_locate",
+      "mazeId": "ML-080",
+      "mapId": "map-ML-080",
+      "mapSize": 9,
+      "layout": [
+        ".........",
+        ".#######.",
+        ".#...#...",
+        ".#.###.##",
+        ".#.....#.",
+        ".#####.#.",
+        ".#...#...",
+        ".#.#.####",
+        "...#....."
+      ],
+      "difficulty": "medium",
+      "correctId": "C7:south",
+      "correct": {
+        "id": "C7:south",
+        "cell": "C7",
+        "heading": "south"
+      }
+    },
+    {
+      "id": "ML-081",
+      "kind": "maze_locate",
+      "mazeId": "ML-081",
+      "mapId": "map-ML-081",
+      "mapSize": 9,
+      "layout": [
+        ".....#...",
+        ".#.###.##",
+        ".....#.#.",
+        "####.#.#.",
+        ".#.#.#...",
+        ".#.#.###.",
+        ".#...#...",
+        ".#.###.##",
+        "........."
+      ],
+      "difficulty": "medium",
+      "correctId": "I6:west",
+      "correct": {
+        "id": "I6:west",
+        "cell": "I6",
+        "heading": "west"
+      }
+    },
+    {
+      "id": "ML-082",
+      "kind": "maze_locate",
+      "mazeId": "ML-082",
+      "mapId": "map-ML-082",
+      "mapSize": 9,
+      "layout": [
+        ".........",
+        ".###.###.",
+        ".#.....#.",
+        ".#.#.#.##",
+        ".#.#.#...",
+        ".#######.",
+        ".......#.",
+        "########.",
+        "........."
+      ],
+      "difficulty": "medium",
+      "correctId": "C5:north",
+      "correct": {
+        "id": "C5:north",
+        "cell": "C5",
+        "heading": "north"
+      }
+    },
+    {
+      "id": "ML-083",
+      "kind": "maze_locate",
+      "mazeId": "ML-083",
+      "mapId": "map-ML-083",
+      "mapSize": 9,
+      "layout": [
+        ".........",
+        ".###.###.",
+        "...#...#.",
+        "##.###.#.",
+        ".#...#.#.",
+        ".#.#.####",
+        ".#.#.....",
+        ".#.###.#.",
+        ".....#..."
+      ],
+      "difficulty": "medium",
+      "correctId": "A6:east",
+      "correct": {
+        "id": "A6:east",
+        "cell": "A6",
+        "heading": "east"
+      }
+    },
+    {
+      "id": "ML-084",
+      "kind": "maze_locate",
+      "mazeId": "ML-084",
+      "mapId": "map-ML-084",
+      "mapSize": 9,
+      "layout": [
+        ".......#.",
+        ".###.#.#.",
+        "...#...#.",
+        ".#####.#.",
+        ".#.....#.",
+        ".#.###.#.",
+        ".#.#...#.",
+        ".#.#.#.#.",
+        ".....#..."
+      ],
+      "difficulty": "medium",
+      "correctId": "C7:south",
+      "correct": {
+        "id": "C7:south",
+        "cell": "C7",
+        "heading": "south"
+      }
+    },
+    {
+      "id": "ML-085",
+      "kind": "maze_locate",
+      "mazeId": "ML-085",
+      "mapId": "map-ML-085",
+      "mapSize": 9,
+      "layout": [
+        ".....#...",
+        "##.###.#.",
+        ".#.....#.",
+        ".#######.",
+        ".........",
+        "########.",
+        "...#...#.",
+        ".###.#.#.",
+        ".....#..."
+      ],
+      "difficulty": "medium",
+      "correctId": "A4:west",
+      "correct": {
+        "id": "A4:west",
+        "cell": "A4",
+        "heading": "west"
+      }
+    },
+    {
+      "id": "ML-086",
+      "kind": "maze_locate",
+      "mazeId": "ML-086",
+      "mapId": "map-ML-086",
+      "mapSize": 9,
+      "layout": [
+        ".........",
+        ".#####.#.",
+        ".#...#.#.",
+        ".#.#.###.",
+        "...#...#.",
+        "##.#####.",
+        "...#.#...",
+        ".#.#.###.",
+        "........."
+      ],
+      "difficulty": "medium",
+      "correctId": "G3:north",
+      "correct": {
+        "id": "G3:north",
+        "cell": "G3",
+        "heading": "north"
+      }
+    },
+    {
+      "id": "ML-087",
+      "kind": "maze_locate",
+      "mazeId": "ML-087",
+      "mapId": "map-ML-087",
+      "mapSize": 9,
+      "layout": [
+        "...#.....",
+        ".#.#.#.#.",
+        ".#...#...",
+        ".###.#.#.",
+        "...#.#...",
+        "##.######",
+        ".#...#...",
+        ".###.###.",
+        "........."
+      ],
+      "difficulty": "medium",
+      "correctId": "I4:east",
+      "correct": {
+        "id": "I4:east",
+        "cell": "I4",
+        "heading": "east"
+      }
+    },
+    {
+      "id": "ML-088",
+      "kind": "maze_locate",
+      "mazeId": "ML-088",
+      "mapId": "map-ML-088",
+      "mapSize": 9,
+      "layout": [
+        ".....#...",
+        "##.###.#.",
+        "...#...#.",
+        ".###.###.",
+        ".#...#...",
+        ".#.#####.",
+        ".#.#...#.",
+        ".#.#.#.#.",
+        ".....#..."
+      ],
+      "difficulty": "medium",
+      "correctId": "C9:south",
+      "correct": {
+        "id": "C9:south",
+        "cell": "C9",
+        "heading": "south"
+      }
+    },
+    {
+      "id": "ML-089",
+      "kind": "maze_locate",
+      "mazeId": "ML-089",
+      "mapId": "map-ML-089",
+      "mapSize": 9,
+      "layout": [
+        ".#.....#.",
+        ".#.#####.",
+        ".......#.",
+        "##.#####.",
+        ".......#.",
+        ".#.###.#.",
+        ".#.#.#.#.",
+        "##.#.#.#.",
+        ".....#..."
+      ],
+      "difficulty": "medium",
+      "correctId": "I5:west",
+      "correct": {
+        "id": "I5:west",
+        "cell": "I5",
+        "heading": "west"
+      }
+    },
+    {
+      "id": "ML-090",
+      "kind": "maze_locate",
+      "mazeId": "ML-090",
+      "mapId": "map-ML-090",
+      "mapSize": 9,
+      "layout": [
+        ".........",
+        ".#.#####.",
+        ".#...#...",
+        ".#.#.#.#.",
+        "...#.#...",
+        ".########",
+        "...#.....",
+        ".###.###.",
+        ".....#..."
+      ],
+      "difficulty": "medium",
+      "correctId": "F1:north",
+      "correct": {
+        "id": "F1:north",
+        "cell": "F1",
+        "heading": "north"
+      }
+    },
+    {
+      "id": "ML-091",
+      "kind": "maze_locate",
+      "mazeId": "ML-091",
+      "mapId": "map-ML-091",
+      "mapSize": 9,
+      "layout": [
+        "...#.....",
+        ".#.#.####",
+        ".#.......",
+        ".#####.##",
+        ".#.......",
+        ".########",
+        ".........",
+        "######.#.",
+        ".......#."
+      ],
+      "difficulty": "medium",
+      "correctId": "E5:east",
+      "correct": {
+        "id": "E5:east",
+        "cell": "E5",
+        "heading": "east"
+      }
+    },
+    {
+      "id": "ML-092",
+      "kind": "maze_locate",
+      "mazeId": "ML-092",
+      "mapId": "map-ML-092",
+      "mapSize": 9,
+      "layout": [
+        ".........",
+        ".#######.",
+        ".#.......",
+        ".#.#####.",
+        ".#...#...",
+        "####.#.##",
+        "...#.#...",
+        ".###.###.",
+        "........."
+      ],
+      "difficulty": "medium",
+      "correctId": "B9:south",
+      "correct": {
+        "id": "B9:south",
+        "cell": "B9",
+        "heading": "south"
+      }
+    },
+    {
+      "id": "ML-093",
+      "kind": "maze_locate",
+      "mazeId": "ML-093",
+      "mapId": "map-ML-093",
+      "mapSize": 9,
+      "layout": [
+        ".#.......",
+        ".#.#.#.#.",
+        "...#.#.#.",
+        ".#.#.#.#.",
+        ".#.#...#.",
+        ".###.####",
+        ".#.....#.",
+        ".#####.#.",
+        "........."
+      ],
+      "difficulty": "medium",
+      "correctId": "A9:west",
+      "correct": {
+        "id": "A9:west",
+        "cell": "A9",
+        "heading": "west"
+      }
+    },
+    {
+      "id": "ML-094",
+      "kind": "maze_locate",
+      "mazeId": "ML-094",
+      "mapId": "map-ML-094",
+      "mapSize": 9,
+      "layout": [
+        "...#...#.",
+        "##.#.#.#.",
+        ".....#...",
+        ".#.###.#.",
+        ".#.#...#.",
+        "##.#.####",
+        ".#.#.#...",
+        ".#.###.#.",
+        ".......#."
+      ],
+      "difficulty": "medium",
+      "correctId": "D7:north",
+      "correct": {
+        "id": "D7:north",
+        "cell": "D7",
+        "heading": "north"
+      }
+    },
+    {
+      "id": "ML-095",
+      "kind": "maze_locate",
+      "mazeId": "ML-095",
+      "mapId": "map-ML-095",
+      "mapSize": 9,
+      "layout": [
+        ".........",
+        ".#.###.##",
+        ".#.#...#.",
+        ".###.###.",
+        "...#.#...",
+        ".#.#.#.##",
+        ".#.#.#.#.",
+        ".###.#.#.",
+        "........."
+      ],
+      "difficulty": "medium",
+      "correctId": "A5:east",
+      "correct": {
+        "id": "A5:east",
+        "cell": "A5",
+        "heading": "east"
+      }
+    },
+    {
+      "id": "ML-096",
+      "kind": "maze_locate",
+      "mazeId": "ML-096",
+      "mapId": "map-ML-096",
+      "mapSize": 9,
+      "layout": [
+        "...#.....",
+        ".#.#.###.",
+        "...#.#.#.",
+        ".#.###.#.",
+        "...#...#.",
+        ".###.###.",
+        ".#.....#.",
+        ".#.###.#.",
+        ".....#..."
+      ],
+      "difficulty": "medium",
+      "correctId": "D1:south",
+      "correct": {
+        "id": "D1:south",
+        "cell": "D1",
+        "heading": "south"
+      }
+    },
+    {
+      "id": "ML-097",
+      "kind": "maze_locate",
+      "mazeId": "ML-097",
+      "mapId": "map-ML-097",
+      "mapSize": 9,
+      "layout": [
+        ".........",
+        ".#.#.###.",
+        ".#.#...#.",
+        ".#.###.#.",
+        ".#...#.#.",
+        ".###.#.#.",
+        ".....#...",
+        ".###.#.##",
+        "...#.#..."
+      ],
+      "difficulty": "medium",
+      "correctId": "A7:west",
+      "correct": {
+        "id": "A7:west",
+        "cell": "A7",
+        "heading": "west"
+      }
+    },
+    {
+      "id": "ML-098",
+      "kind": "maze_locate",
+      "mazeId": "ML-098",
+      "mapId": "map-ML-098",
+      "mapSize": 9,
+      "layout": [
+        "...#.....",
+        ".###.###.",
+        ".........",
+        ".###.####",
+        "...#.#...",
+        "##.#.###.",
+        "...#.....",
+        ".#######.",
+        "...#....."
+      ],
+      "difficulty": "medium",
+      "correctId": "E5:north",
+      "correct": {
+        "id": "E5:north",
+        "cell": "E5",
+        "heading": "north"
+      }
+    },
+    {
+      "id": "ML-099",
+      "kind": "maze_locate",
+      "mazeId": "ML-099",
+      "mapId": "map-ML-099",
+      "mapSize": 9,
+      "layout": [
+        ".....#...",
+        ".#.#.###.",
+        ".#.#...#.",
+        "##.###.#.",
+        "...#...#.",
+        ".###.###.",
+        ".#.#...#.",
+        ".#.###.#.",
+        "........."
+      ],
+      "difficulty": "medium",
+      "correctId": "I4:east",
+      "correct": {
+        "id": "I4:east",
+        "cell": "I4",
+        "heading": "east"
+      }
+    },
+    {
+      "id": "ML-100",
+      "kind": "maze_locate",
+      "mazeId": "ML-100",
+      "mapId": "map-ML-100",
+      "mapSize": 9,
+      "layout": [
+        "...#.....",
+        ".#.#.###.",
+        ".#.....#.",
+        ".###.#.##",
+        ".#.#.#...",
+        "##.###.##",
+        ".....#...",
+        ".#.#.###.",
+        "...#....."
+      ],
+      "difficulty": "medium",
+      "correctId": "C7:south",
+      "correct": {
+        "id": "C7:south",
+        "cell": "C7",
+        "heading": "south"
+      }
+    },
+    {
+      "id": "ML-101",
+      "kind": "maze_locate",
+      "mazeId": "ML-101",
+      "mapId": "map-ML-101",
+      "mapSize": 9,
+      "layout": [
+        ".....#...",
+        ".#####.#.",
+        ".....#.#.",
+        ".###.#.#.",
+        ".#.....#.",
+        ".#.#.#.#.",
+        "...#...#.",
+        ".#######.",
+        "........."
+      ],
+      "difficulty": "medium",
+      "correctId": "C4:west",
+      "correct": {
+        "id": "C4:west",
+        "cell": "C4",
+        "heading": "west"
+      }
+    },
+    {
+      "id": "ML-102",
+      "kind": "maze_locate",
+      "mazeId": "ML-102",
+      "mapId": "map-ML-102",
+      "mapSize": 9,
+      "layout": [
+        ".#.......",
+        ".#.###.#.",
+        "...#.#.#.",
+        ".###.#.#.",
+        "...#.....",
+        ".#####.##",
+        "...#.#...",
+        "##.#.###.",
+        "........."
+      ],
+      "difficulty": "medium",
+      "correctId": "G7:north",
+      "correct": {
+        "id": "G7:north",
+        "cell": "G7",
+        "heading": "north"
+      }
+    }
+  ]
+}

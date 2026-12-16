@@ -11,6 +11,7 @@ import { handleMouseInput } from '../src/mouse-input.mjs';
 import { EXIT_BUTTONS, EXIT_CONTROL_ZONE } from '../public/exit-control.mjs';
 import { edgeEndpoints } from '../src/slitherlink.mjs';
 import { SCIENTISTS } from '../public/scientists.mjs';
+import {stationGameConfig,stationViewport} from '../public/station-layout.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rules = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/game-rules.v1.json'), 'utf8'));
@@ -146,8 +147,9 @@ function zoneTouchEvent(id, phase, u, v, zone, zoneId) {
   const sideways = zone.rotationDegrees === 90 || zone.rotationDegrees === 270;
   const width = sideways ? zone.rect.height : zone.rect.width;
   const height = sideways ? zone.rect.width : zone.rect.height;
-  const screenUDesign = (u * 640 + (width - 640) / 2) / width;
-  const screenVDesign = (v * 640 + (height - 640) / 2) / height;
+  const viewport=stationViewport(zone);
+  const screenUDesign = viewport.scale<1 ? u : (u*640+(width-640)/2)/width;
+  const screenVDesign = viewport.scale<1 ? (v*640+viewport.top)*viewport.scale/height : (v*640+(height-640)/2)/height;
   let screenU = screenUDesign, screenV = screenVDesign;
   if (zone.rotationDegrees === 90) { screenU = 1 - screenVDesign; screenV = screenUDesign; }
   else if (zone.rotationDegrees === 180) { screenU = 1 - screenUDesign; screenV = 1 - screenVDesign; }
@@ -297,7 +299,7 @@ test('rectangle detective judges every size in five distinct maps and reveals th
   assert.equal(engine.state.phase,'lobby');
 });
 
-test('all ten sequence rounds allow at least five seconds to memorize and allow exactly six seconds after covering', () => {
+test('all ten sequence rounds allow at least five seconds to memorize and exactly twelve seconds after covering', () => {
   const e=createEngine('memory_sequence',{seed:704});
   for(let i=0;i<10;i++){
     const round=e.state.currentRound, player=e.currentPlayer('P1'), memory=i<2?6000:5000;
@@ -308,7 +310,7 @@ test('all ten sequence rounds allow at least five seconds to memorize and allow 
     e.act('P1',{type:'cell',index:player.values.indexOf(1)});assert.equal(player.progress,0);
     advance(e,1);
     e.act('P1',{type:'cell',index:player.values.indexOf(1)});assert.equal(player.progress,1);
-    advance(e,5999);assert.equal(e.state.phase,'playing');
+    advance(e,11999);assert.equal(e.state.phase,'playing');
     e.act('P1',{type:'cell',index:player.values.indexOf(2)});assert.equal(player.progress,2);
     advance(e,1);assert.equal(e.state.phase,'round_results');
     advance(e,5000);if(i<9)advance(e,3000);
@@ -324,7 +326,8 @@ test('difficulty boundaries generate valid questions for every round band', () =
     solid_puzzle: Array.from({length:10},(_,i)=>i+1),
     memory_poker: [1, 3, 5],
     map_view: [1, 7, 15],
-    memory_sequence: Array.from({ length: 10 }, (_, index) => index + 1)
+    memory_sequence: Array.from({ length: 10 }, (_, index) => index + 1),
+    cup_shuffle:[1,2,3,4,5]
   };
 
   for (const [gameId, rounds] of Object.entries(samples)) {
@@ -356,11 +359,14 @@ test('difficulty boundaries generate valid questions for every round band', () =
         assert.equal(question.community.length, 3);
         assert.equal(new Set(cards.map((card) => card.label)).size, 19);
       } else if (gameId === 'map_view') {
-        assert.equal(question.choices.length, rules.games.map_view.optionCount);
-        assert.equal(question.choices.filter((choice) => choice.correct).length, 1);
+        assert.match(question.mazeId,/^ML-\d{3}$/);
+        assert.equal(question.mapSize,round<=6 ? 7 : 9);
         assert.equal(question.kind, 'maze_locate');
         assert.equal(question.difficulty, rules.games.map_view.difficultyBands.find((band) => round >= band.firstRound && round <= band.lastRound).mazeDifficulty);
         assert.equal(question.correct.id, question.correctId);
+      } else if (gameId === 'cup_shuffle') {
+        assert.equal(question.rows, [1,2,3,3,3][round-1]);
+        assert.equal(question.balls, [1,2,3,2,3][round-1]);
       } else if (gameId === 'memory_sequence') {
         assert.equal(question.count, rules.games.memory_sequence.numberCountByRound[round - 1]);
         assert.equal(question.memorySeconds, rules.games.memory_sequence.memorySecondsByRound[round - 1]);
@@ -655,16 +661,23 @@ test('all four locking games reject answers until exactly five active seconds ha
     const player = engine.state.currentRound.players.P1;
     const numeric = ['zero_sum_grid', 'cube_count'].includes(gameId);
     const wrong = numeric ? (gameId === 'zero_sum_grid' ? (question.answers.length + 1) % 17 : 0)
+      : gameId==='map_view' ? (question.correct.heading==='north'?'south':'north')
       : question.choices.find(choice => choice.id !== question.correctId).id;
+    const selectWrong = () => {
+      if (gameId==='map_view') {
+        engine.act('P1',{type:'select_position',cell:question.correct.cell});
+        engine.act('P1',{type:'select_heading',heading:wrong});
+      } else engine.act('P1',{type:'select',id:wrong});
+    };
     if (numeric) submitNumber(engine, 'P1', wrong || 1);
-    else { engine.act('P1', {type:'select',id:wrong}); engine.act('P1',{type:'confirm'}); }
+    else { selectWrong(); engine.act('P1',{type:'confirm'}); }
     assert.equal(player.wrongUntilMs, 5000, gameId);
     advance(engine, 4999);
     if (numeric) { engine.act('P1',{key:'1'}); assert.equal(player.entry,''); }
-    else { engine.act('P1',{type:'select',id:wrong}); assert.equal(player.selection,null); }
+    else { selectWrong(); assert.equal(player.selection,null); }
     advance(engine, 1);
     if (numeric) { engine.act('P1',{key:'1'}); assert.equal(player.entry,'1'); }
-    else { engine.act('P1',{type:'select',id:wrong}); assert.equal(player.selection,wrong); }
+    else { selectWrong(); assert.deepEqual(player.selection,gameId==='map_view'?{cell:question.correct.cell,heading:wrong}:wrong); }
   }
 });
 
@@ -1945,8 +1958,8 @@ test('normal stage mouse input selects any shared wall and handles real-duration
 test('mouse input hits numeric keys across player layouts and ignores stale phases', () => {
   for (const count of [1, 4, 5, 6, 7, 8]) {
     const engine = createEngine('cube_count', { participants: Array.from({ length: count }, (_, i) => `P${i + 1}`) });
-    const layout = rules.common.layout, rect = layout.numericKeypadRect;
     for (const zoneId of engine.state.participantIds) {
+      const layout = {...rules.common.layout,...stationGameConfig('cube_count',rules.games.cube_count,engine.zoneById.get(zoneId),count)}, rect=layout.numericKeypadRect;
       const index = layout.numericKeypadKeys.indexOf('7');
       const u = (rect.x + (index % layout.numericKeypadColumns + 0.5) * rect.width / layout.numericKeypadColumns) / 640;
       const v = (rect.y + (Math.floor(index / layout.numericKeypadColumns) + 0.5) * rect.height / layout.numericKeypadRows) / 640;

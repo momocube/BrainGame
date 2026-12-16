@@ -5,6 +5,7 @@ import {GameEngine, preflightGameQuestions, solidLayers} from '../src/game-engin
 import {guideRuns} from '../public/voxel-guides.mjs';
 import {allViews} from '../public/maze-locate/maze-map.mjs';
 import {mazeWallSpans} from '../public/maze-locate/render.mjs';
+import {loadMazeBank,parseMazeCell} from '../src/maze-bank.mjs';
 import {createStageSnapshot} from '../src/stage-view.mjs';
 const read=f=>JSON.parse(fs.readFileSync(new URL('../config/'+f,import.meta.url)));
 const rules=read('game-rules.v1.json'),zones={...read('player-zones.704.json'),profilePlan:read('player-layouts.704.json')};
@@ -25,18 +26,29 @@ test('all ten actual puzzle models are distinct and no adjacent correct piece re
   }
 });
 test('rendered maze walls identify just one position and heading in both sizes',()=>{
-  const e=start('map_view');
-  for(let n=0;n<20;n++){
-    const q=e.state.currentRound.question,grid=q.layout.map(r=>[...r].map(c=>+(c==='#')));
-    const pictures=allViews(grid).map(v=>{
-      const spans=mazeWallSpans(grid,v.row,v.column,v.heading);
-      const rays=Array.from({length:19},(_,i)=>{const x=50+i*50, s=spans.find(s=>x>=s.left && x<=s.right);
-        return Math.round(100/(1/s.zLeft+(x-s.left)/(s.right-s.left)*(1/s.zRight-1/s.zLeft)));});
-      return {id:v.cell+':'+v.heading,key:rays.join(',')};
-    });
-    const key=pictures.find(v=>v.id===q.correctId).key;
-    assert.deepEqual(pictures.filter(v=>v.key===key).map(v=>v.id),[q.correctId]);
-    e.finishRound('time');e.tick(5000);if(n<19)e.tick(3000);
+  // Compare the nearest ceiling boundary at every pixel column of a 310×186 picture.
+  for(const q of loadMazeBank('fixed-v1').questions){
+    const grid=q.layout.map(r=>[...r].map(c=>+(c==='#')));
+    function ceiling({row,column,heading}){
+      const spans=mazeWallSpans(grid,row,column,heading);
+      let i=0;
+      return Array.from({length:310},(_,col)=>{
+        const x=(col+.5)*1000/310;
+        while(x>spans[i].right)i++;
+        const s=spans[i],t=(x-s.left)/(s.right-s.left);
+        return (300-160*((1-t)/s.zLeft+t/s.zRight))*310/1000;
+      });
+    }
+    const answer=ceiling({...parseMazeCell(q.correct.cell),heading:q.correct.heading});
+    for(const v of allViews(grid)){
+      if(v.cell+':'+v.heading===q.correctId)continue;
+      let run=0,longest=0;
+      for(const [i,y] of ceiling(v).entries()){
+        run=Math.abs(y-answer[i])>=2?run+1:0;
+        longest=Math.max(longest,run);
+      }
+      assert.ok(longest>=6,q.id+' vs '+v.cell+':'+v.heading+' only '+longest+' distinguishable pixels');
+    }
   }
 });
 test('occluded portions of a guide are dashed; exposed portions and front surface stay solid',()=>{

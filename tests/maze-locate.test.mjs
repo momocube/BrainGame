@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import test from 'node:test';
@@ -18,7 +19,7 @@ const zones = {
 const bandFor = (round) => rules.games.map_view.difficultyBands.find((b) => round >= b.firstRound && round <= b.lastRound);
 
 test('all 102 maze ceilings follow the nearest real wall at every sampled viewing ray', () => {
-  const bank = loadMazeBank();
+  const bank = loadMazeBank('legacy-v1');
   const directions = { north: [-1, 0], east: [0, 1], south: [1, 0], west: [0, -1] };
   for (const q of bank.questions) {
     const { row, column } = parseMazeCell(q.answer.cell);
@@ -64,34 +65,37 @@ function startMazeGame(seed = 7) {
   return engine;
 }
 
-test('maze bank: every question has exactly one option showing the answer picture', () => {
+test('fixed maze bank contains 102 direct-input questions in the two approved sizes', () => {
   const bank = loadMazeBank();
-  assert.equal(bank.optionCount, 6);
-  assert.ok(bank.questions.length >= 60);
-  for (const level of ['easy', 'medium', 'hard']) assert.ok(bank.byDifficulty[level].length >= 20, level);
+  assert.equal(bank.optionCount, undefined);
+  assert.equal(bank.questions.length, 102);
+  assert.equal(bank.byDifficulty.easy.length, 30);
+  assert.equal(bank.byDifficulty.medium.length, 72);
   for (const q of bank.questions) {
-    const target = visibleMazePicture(bank.grid, q.answer.cell, q.answer.heading);
-    const matching = q.options.filter((o) => visibleMazePicture(bank.grid, o.cell, o.heading) === target);
-    assert.deepEqual(matching.map((o) => o.label), [q.answer.option], q.id);
-    for (const o of q.options) {
-      const { row, column } = parseMazeCell(o.cell);
-      assert.equal(bank.grid[row][column], 0, `${q.id} option ${o.label} must stand on floor`);
-    }
+    assert.equal(q.kind, 'maze_locate');
+    assert.equal(q.layout.length, q.mapSize);
+    assert.ok(q.layout.every(row => row.length === q.mapSize));
+    assert.equal(q.correctId, q.correct.cell+':'+q.correct.heading);
   }
 });
 
-test('runtime maze bank matches the approved review bank exactly', () => {
-  const review = JSON.parse(fs.readFileSync(path.join(ROOT, 'content/maze-locate/questions/questions.json'), 'utf8'));
-  const runtime = loadMazeBank();
-  assert.equal(runtime.questions.length, 102);
-  assert.equal(runtime.mapId, review.mapId);
-  assert.deepEqual(runtime.questions, review.questions.map(({ id, difficulty, answer, options }) => ({ id, difficulty, answer, options })));
+test('runtime maze bank matches the approved 2026-12-14 bank exactly', () => {
+  const bankFile = path.join(ROOT, 'config/maze-locate.fixed.v1.json');
+  assert.equal(
+    createHash('sha256').update(fs.readFileSync(bankFile)).digest('hex'),
+    'f569403f1608e589eff1026f8a2b959e908d3af2cc02a11ff564641daf34d3dc'
+  );
+  const review = JSON.parse(fs.readFileSync(bankFile, 'utf8'));
+  const runtime = loadMazeBank('fixed-v1');
+  assert.deepEqual(runtime.questions, review.questions);
+  assert.equal(new Set(runtime.questions.map(q=>q.id)).size, 102);
 });
 
 test('maze recovery preserves completed results and avoids repeating them', () => {
   const first = startMazeGame(19);
   const question = first.state.currentRound.question;
-  first.act('P1', { type: 'select', id: question.correctId });
+  first.act('P1', { type: 'select_position', cell: question.correct.cell });
+  first.act('P1', { type: 'select_heading', heading: question.correct.heading });
   first.act('P1', { type: 'confirm' });
   const recovered = new GameEngine({ rules, zones, initialState: structuredClone(first.state), seedFactory: () => 19, onSave() {} });
   recovered.setInputStatus(true, 'test');
@@ -102,10 +106,28 @@ test('maze recovery preserves completed results and avoids repeating them', () =
   assert.notEqual(recovered.state.currentRound.question.mazeId, question.mazeId);
 });
 
+test('resuming a v59 direct-map session preserves its generator and six-second sequence window', () => {
+  const oldRules = structuredClone(rules);
+  oldRules.rulesVersion = '1.0.36';
+  oldRules.games.memory_sequence.answerSeconds = 6;
+  delete oldRules.games.map_view.questionBank;
+  const old = new GameEngine({rules:oldRules,zones,seedFactory:()=>19});
+  old.startSession({initialPlayerCount:1});
+  old.selectGame('map_view'); old.confirmGameSelection(); old.startAfterTutorial(); advance(old,3000);
+  const recovered = new GameEngine({rules,zones,initialState:structuredClone(old.state),seedFactory:()=>19});
+  assert.equal(recovered.rules.games.memory_sequence.answerSeconds,6);
+  recovered.startAfterTutorial(); advance(recovered,3000);
+  assert.match(recovered.state.currentRound.question.mazeId,/^direct-/);
+  assert.equal(createStageSnapshot(recovered,recovered.rules,zones).currentRound.question.directMapInput,true);
+});
+
 test('saved object-view sessions keep their old mode with the new default bank', () => {
   const oldRules = structuredClone(rules);
-  oldRules.rulesVersion = '1.0.19';
+  oldRules.rulesVersion = '1.0.36';
+  oldRules.games.memory_sequence.answerSeconds = 6;
+  delete oldRules.games.map_view.questionBank;
   oldRules.games.map_view.questionMode = 'object_views';
+  Object.assign(oldRules.games.map_view,{choiceGridRect:{x:0,y:192,width:640,height:448},choiceGridColumns:2,choiceGridRows:3,confirmRect:{x:0,y:128,width:640,height:64},answerIncludesPositionAndHeading:false});
   const old = new GameEngine({ rules: oldRules, zones, seedFactory: () => 7, onSave() {} });
   old.setInputStatus(true, 'test'); old.startSession({ initialPlayerCount: 0 }); old.join('P1');
   old.selectGame('map_view'); old.confirmGameSelection(); old.startAfterTutorial(); advance(old, 3_000);
@@ -129,6 +151,7 @@ test('direct maze rounds use only easy and medium maps and accept answers throug
     assert.equal(q.mapSize, round <= 6 ? 7 : 9);
     assert.equal(q.layout.length, q.mapSize);
     assert.ok(q.layout.every((row) => row.length === q.mapSize));
+    assert.deepEqual(q,loadMazeBank('fixed-v1').byId.get(q.mazeId));
     seen.push(q.mazeId);
     engine.act('P1', { type: 'select_position', cell: q.correct.cell });
     engine.act('P1', { type: 'select_heading', heading: q.correct.heading });
@@ -144,7 +167,7 @@ test('direct maze rounds use only easy and medium maps and accept answers throug
   assert.equal(new Set(seen).size, seen.length, 'no question repeats within the 20 rounds');
 });
 
-test('maze projection shows the view and six positions but no answer until results', () => {
+test('maze projection shows the view and walkable cells but no answer or question ID until results', () => {
   const engine = startMazeGame(11);
   const q = engine.state.currentRound.question;
   const view = createStageSnapshot(engine, rules, zones).currentRound.question;
@@ -152,14 +175,13 @@ test('maze projection shows the view and six positions but no answer until resul
   assert.equal(view.correctId, undefined);
   assert.equal(view.correct, undefined);
   assert.equal(view.mazeId, undefined);
-  assert.ok(view.choices.every((c) => Object.keys(c).sort().join() === 'cell,heading,id'));
-  assert.deepEqual(view.choices.map((c) => c.id), ['1', '2', '3', '4', '5', '6']);
-  const { row, column } = parseMazeCell(q.correct.cell);
-  assert.equal(view.viewSvg, renderViewSvg(loadMazeBank().grid, row, column, q.correct.heading));
-  assert.equal(view.layout.length, 23);
+  assert.equal(view.mapId, undefined);
+  assert.equal(view.choices.length, 0);
+  assert.equal(view.layout.length, q.mapSize);
+  assert.equal(view.viewSvg, renderViewSvg(q.layout.map(row=>[...row].map(c=>c==='#'?1:0)), parseMazeCell(q.correct.cell).row, parseMazeCell(q.correct.cell).column, q.correct.heading));
 
-  const wrong = q.choices.find((c) => !c.correct);
-  engine.act('P1', { type: 'select', id: wrong.id });
+  engine.act('P1', { type: 'select_position', cell: q.correct.cell });
+  engine.act('P1', { type: 'select_heading', heading: q.correct.heading==='north'?'south':'north' });
   engine.act('P1', { type: 'confirm' });
   const player = engine.state.currentRound.players.P1;
   assert.equal(player.doneAtMs, null);
@@ -167,7 +189,8 @@ test('maze projection shows the view and six positions but no answer until resul
   assert.ok(player.wrongUntilMs > engine.state.currentRound.elapsedMs, 'a wrong answer locks the player');
 
   advance(engine, rules.games.map_view.wrongAnswerLockSeconds * 1_000);
-  engine.act('P1', { type: 'select', id: q.correctId });
+  engine.act('P1', { type: 'select_position', cell: q.correct.cell });
+  engine.act('P1', { type: 'select_heading', heading: q.correct.heading });
   engine.act('P1', { type: 'confirm' });
   const results = createStageSnapshot(engine, rules, zones).results[0];
   assert.equal(results.answer.correctId, q.correctId);
