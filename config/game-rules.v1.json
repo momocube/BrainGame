@@ -1,7 +1,7 @@
 {
-  "rulesVersion": "1.0.38",
+  "rulesVersion": "1.0.39",
   "status": "prototype_in_progress",
-  "updatedAt": "2026-12-15",
+  "updatedAt": "2026-12-16",
   "common": {
     "sessionDurationSeconds": 2700,
     "countdownSeconds": 3,
@@ -246,10 +246,10 @@
         "height": 156
       },
       "numericConfirmRect": {
-        "x": 552,
-        "y": 132,
-        "width": 68,
-        "height": 68
+        "x": 444,
+        "y": 134,
+        "width": 188,
+        "height": 64
       },
       "endCondition": "n_minus_one_correct_or_deadline_single_player_requires_completion",
       "ranking": "correct_completion_time",
@@ -372,10 +372,10 @@
       "choiceGridColumns": 3,
       "choiceGridRows": 2,
       "confirmRect": {
-        "x": 552,
-        "y": 132,
-        "width": 68,
-        "height": 68
+        "x": 444,
+        "y": 134,
+        "width": 188,
+        "height": 64
       },
       "modelRect": {
         "x": 0,

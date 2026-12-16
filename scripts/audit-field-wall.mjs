@@ -80,7 +80,7 @@ for(const count of (process.argv.slice(2).length?process.argv.slice(2).map(Numbe
  }
  if(id==='P10'){const body=z.querySelector('.zone-body'),r=body.getBoundingClientRect();geometries.push([phase,Math.round((r.width/w.width)*100),Math.round(body.clientHeight)]);}
  }return {issues,geometries};},{s,phase});
- if(proof&&count===10&&((game==='slitherlink'&&phase==='playing')||(game==='zero_sum_grid'&&phase==='reveal')||(game==='memory_poker'&&['select','reveal'].includes(phase))||(game==='minesweeper'&&phase==='playing')||(game==='map_view'&&['playing','reveal'].includes(phase)))){
+ if(proof&&count===10&&((game==='slitherlink'&&phase==='playing')||(game==='zero_sum_grid'&&phase==='reveal')||(['cube_count','solid_puzzle'].includes(game)&&phase==='playing')||(game==='memory_poker'&&['select','reveal'].includes(phase))||(game==='minesweeper'&&phase==='playing')||(game==='map_view'&&['playing','reveal'].includes(phase)))){
    for(const id of ['P1','P4','P8']){
      const img=await page.locator('.zone[data-zone-id="'+id+'"]').screenshot(),inverse=90-s.zones.find(z=>z.id===id).rotationDegrees;
      const upright=await page.evaluate(async({src,degrees})=>{const im=new Image();im.src=src;await im.decode();const canvas=document.createElement('canvas'),side=degrees%180!==0;canvas.width=side?im.height:im.width;canvas.height=side?im.width:im.height;const c=canvas.getContext('2d');c.translate(canvas.width/2,canvas.height/2);c.rotate(degrees*Math.PI/180);c.drawImage(im,-im.width/2,-im.height/2);return canvas.toDataURL('image/png').split(',')[1];},{src:'data:image/png;base64,'+img.toString('base64'),degrees:inverse});

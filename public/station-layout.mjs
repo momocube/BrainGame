@@ -17,30 +17,16 @@ export function stationGameConfig(game,cfg,zone,count=0){
   if(game==='memory_sequence'&&long)return {...cfg,sequenceBoardRect:rect(8,180,624,bottom-208)};
   if(game==='memory_poker'&&long)return {...cfg,cardGridRect:rect(54,378,532,bottom-378),selectionInfoRect:rect(20,215,600,150),confirmRect:rect(24,134,592,76)};
   if((game==='solid_puzzle'||game==='cube_count')&&cfg.modelRect){
-    const confirm=rect(552,132,68,68);
+    const confirm=rect(444,134,188,64);
     const legacyButtons=(cfg.modelRotateButtons?.find(b=>b.direction==='up')?.rect.y??999)<190;
     const controls={...cfg,[game==='cube_count'?'numericConfirmRect':'confirmRect']:confirm,
       modelRotateButtons:legacyButtons?cfg.modelRotateButtons.map(b=>({...b,rect:{...b.rect,y:b.rect.y+66}})):cfg.modelRotateButtons,
       autoRotateRect:rect(575,344,63,70)};
     if(long){
-      controls.modelRect=rect(8,136,380,470);
-      controls.modelRotateButtons=[
-        {direction:'up',rect:rect(476,136,68,60)},
-        {direction:'left',rect:rect(398,206,70,70)},
-        {direction:'right',rect:rect(554,206,70,70)},
-        {direction:'down',rect:rect(476,276,68,70)}
-      ];
-      controls.autoRotateRect=rect(398,356,110,64);
-      if(game==='cube_count'){
-        controls.numericEntryRect=rect(398,426,234,72);
-        controls.numericKeypadRect=rect(398,506,234,196);
-        controls.numericConfirmRect=confirm;
-      }else{
-        controls.confirmRect=confirm;
-        controls.choiceGridRect=rect(398,420,234,272);
-        controls.choiceGridColumns=2;
-        controls.choiceGridRows=3;
-      }
+      controls.modelRect=rect(6,211,430,309);
+      controls.autoRotateRect=rect(444,448,188,66);
+      if(game==='cube_count'){controls.numericEntryRect=rect(8,134,425,64);controls.numericKeypadRect=rect(8,538,624,bottom-538);}
+      else controls.choiceGridRect=rect(8,532,624,bottom-532);
     }else if(scale<1&&game==='cube_count')controls.numericKeypadRect={...cfg.numericKeypadRect,height:bottom-cfg.numericKeypadRect.y};
     return controls;
   }
