@@ -901,7 +901,7 @@ function pokerPhase(elapsedMs, config) {
 function sequencePhase(round, config) {
   const memoryMs = (round.question?.memorySeconds ?? 0) * 1000;
   if (round.elapsedMs < memoryMs) return `記憶 ${secondsLeft(memoryMs - round.elapsedMs)}`;
-  return `作答 ${secondsLeft(config.answerSeconds * 1000 - (round.elapsedMs - memoryMs))}`;
+  return `作答 ${secondsLeft((round.question?.answerSeconds ?? config.answerSeconds) * 1000 - (round.elapsedMs - memoryMs))}`;
 }
 
 function renderGameFloor(data, scene, ranks, ranked) {
@@ -927,7 +927,7 @@ function renderGameFloor(data, scene, ranks, ranked) {
     if (!card) {
       card = el('div', 'station-score rank-scoreboard');
       card.dataset.player = id;
-      card.append(el('span', 'station-player', scientistForPlayer(id)?.name ?? id), el('span', 'station-total-label', '總分'), el('strong'));
+      card.append(playerIdentity(id, 'icon', 'station-player'), el('strong', 'station-score-value'));
       scores.append(card);
     }
     if (card.dataset.seat !== seat.x + ':' + seat.y + ':' + seat.rotation) {
@@ -938,9 +938,8 @@ function renderGameFloor(data, scene, ranks, ranked) {
     const standing = ranks.get(id);
     const rank = ranked ? standing?.rank : null;
     if (card.dataset.rank !== String(rank ?? 0)) card.dataset.rank = String(rank ?? 0);
-    setTextIfChanged(card.querySelector('.station-total-label'), rank ? `總分 · 第${rank}名` : '總分');
     const total = String(standing.score);
-    const value = card.lastElementChild;
+    const value = card.querySelector('.station-score-value');
     value.style.setProperty('--total-length', String(total.length));
     setTextIfChanged(value, total + ' 分');
   }

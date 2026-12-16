@@ -72,11 +72,11 @@ for(const count of (process.argv.slice(2).length?process.argv.slice(2).map(Numbe
  for(const n of z.querySelectorAll('.maze-select-map,.maze-personal-view,.slither-svg,.number-pad,.mine-board,.puzzle-answer-svg,.cube-player-model,.solid-player-model,.sum-grid-board,.poker-grid,.sequence-board-wrap,.cup-board')){let a=n.parentElement;const nr=n.getBoundingClientRect();while(a&&a!==z.parentElement){if(/hidden|clip/.test(getComputedStyle(a).overflow)&&outside(nr,a.getBoundingClientRect(),1.6)){issues.push([id,n.getAttribute('class'),'board','cropped by '+a.className,'']);break;}a=a.parentElement;}}
  if(z.querySelector('.long-station .maze-personal-view img')&&z.querySelector('.maze-select-map')){
    const view=z.querySelector('.maze-personal-view'),map=z.querySelector('.maze-select-map'),button=z.querySelector('.maze-locate-confirm,.maze-personal-caption');
-   const imgHeight=Math.min(view.offsetWidth*.6,view.offsetHeight);
-   const gap=(map.offsetTop-view.offsetTop-(view.offsetHeight+imgHeight)/2)*.7;
-   const width=imgHeight/.6*.7,height=imgHeight*.7;
+   const scale=z.offsetWidth/640,imgHeight=Math.min(view.offsetWidth*.6,view.offsetHeight);
+   const gap=(map.offsetTop-view.offsetTop-(view.offsetHeight+imgHeight)/2)*scale;
+   const width=imgHeight/.6*scale,height=imgHeight*scale;
    if(width<275||height<165||gap<3||gap>8||button.offsetLeft<view.offsetLeft+view.offsetWidth||button.offsetWidth>=button.offsetHeight)issues.push([id,'maze geometry','image / gap / confirm',JSON.stringify({width,height,gap}),phase]);
-   if(id==='P10')geometries.push(['corridor wall px',Math.round(width),Math.round(height),Number(gap.toFixed(1)),Number((button.offsetWidth*.7).toFixed(1)),Number((button.offsetHeight*.7).toFixed(1))]);
+   if(id==='P10')geometries.push(['corridor wall px',Math.round(width),Math.round(height),Number(gap.toFixed(1)),Number((button.offsetWidth*scale).toFixed(1)),Number((button.offsetHeight*scale).toFixed(1))]);
  }
  if(id==='P10'){const body=z.querySelector('.zone-body'),r=body.getBoundingClientRect();geometries.push([phase,Math.round((r.width/w.width)*100),Math.round(body.clientHeight)]);}
  }return {issues,geometries};},{s,phase});

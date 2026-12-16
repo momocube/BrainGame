@@ -73,7 +73,7 @@ function isRecord(value) {
   return value !== null && typeof value === 'object' && !Array.isArray(value);
 }
 
-const fixedSequenceFields = ['rounds','numberCountByRound','answerSeconds'];
+const fixedSequenceFields = ['rounds','numberCountByRound','answerSeconds','answerSecondsByRound'];
 
 function assertInteger(value, name, min, max) {
   if (!Number.isInteger(value) || value < min || value > max) {
@@ -337,7 +337,7 @@ function validateGameStructure(gameId, config, rulesVersion) {
     if (!Object.hasOwn(config, field)) throw new Error(`${gameId} 缺少 ${field}`);
     assertBoolean(config[field], `${gameId}.${field}`);
   }
-  for (const field of ['minesByRound', 'numberCountByRound', 'memorySecondsByRound']) {
+  for (const field of ['minesByRound', 'numberCountByRound', 'memorySecondsByRound', 'answerSecondsByRound']) {
     if (!Object.hasOwn(config, field)) continue;
     if (!Array.isArray(config[field]) || config[field].length !== config.rounds) {
       throw new Error(`${gameId}.${field} 必須恰好包含 ${config.rounds} 輪設定`);
@@ -400,6 +400,13 @@ function validateGameStructure(gameId, config, rulesVersion) {
   if (gameId === 'minesweeper' && config.pointsPerCorrectFlag !== undefined)
     assertInteger(config.pointsPerCorrectFlag, 'minesweeper.pointsPerCorrectFlag', 1, 1);
   if (gameId === 'memory_sequence') {
+    const rulesRevision = /^1\.0\.(\d+)$/.test(rulesVersion) ? Number(rulesVersion.split('.')[2]) : 0;
+    if (rulesRevision >= 38 && !Array.isArray(config.answerSecondsByRound)) {
+      throw new Error('數字速記需提供每輪作答時間');
+    }
+    if (config.answerSecondsByRound && config.answerSecondsByRound.some((seconds) => seconds < 12)) {
+      throw new Error('數字速記每輪蓋牌後至少作答十二秒');
+    }
     if (config.minimumLaterMemorySeconds !== undefined) {
       assertInteger(config.minimumLaterMemorySeconds, 'memory_sequence.minimumLaterMemorySeconds', 5, 5);
       if (config.memorySecondsByRound.slice(4).some(s=>s<config.minimumLaterMemorySeconds))
@@ -415,8 +422,9 @@ function validateGameStructure(gameId, config, rulesVersion) {
       throw new Error('數字速記記憶時間不可超過 600 秒');
     }
     // A resumed field session uses its original six-second rules snapshot.
-    const legacyWindow = /^1\.0\.\d+$/.test(rulesVersion) && Number(rulesVersion.split('.')[2]) < 37 && config.answerSeconds === 6;
-    if (config.sequenceMode === 'progressive' && (config.rounds !== 10 || (!legacyWindow && config.answerSeconds < 12) ||
+    const legacyWindow = rulesRevision < 37 && config.answerSeconds === 6;
+    const answerWindows = config.answerSecondsByRound ?? [config.answerSeconds];
+    if (config.sequenceMode === 'progressive' && (config.rounds !== 10 || (!legacyWindow && answerWindows.some((seconds) => seconds < 12)) ||
         config.numberCountByRound.some((n,i,a) => i>0 && n<=a[i-1]))) {
       throw new Error('數字速記固定十輪，每輪數量遞增，蓋牌後至少作答十二秒');
     }
@@ -649,7 +657,7 @@ export function getEditableRuleSettings(rules) {
 
 // Preserve compatible staff preferences when upgrading the old mine and grid schedules.
 export function applySavedRuleSettings(rules, settings) {
-  const versions = ['1.0.27','1.0.28','1.0.29','1.0.30','1.0.31','1.0.32','1.0.33','1.0.34','1.0.35','1.0.36','1.0.37'];
+  const versions = ['1.0.27','1.0.28','1.0.29','1.0.30','1.0.31','1.0.32','1.0.33','1.0.34','1.0.35','1.0.36','1.0.37','1.0.38'];
   const from = versions.indexOf(settings?.rulesVersion), to = versions.indexOf(rules.rulesVersion);
   if (to >= 2 && from >= 0 && from < to && isRecord(settings.games)) {
     const games = { ...settings.games };

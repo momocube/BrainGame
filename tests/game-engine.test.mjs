@@ -305,18 +305,19 @@ test('rectangle detective judges every size in five distinct maps and reveals th
   assert.equal(engine.state.phase,'lobby');
 });
 
-test('all ten sequence rounds allow at least five seconds to memorize and exactly twelve seconds after covering', () => {
+test('all ten sequence rounds increase memory and answer windows from five and twelve seconds', () => {
   const e=createEngine('memory_sequence',{seed:704});
   for(let i=0;i<10;i++){
-    const round=e.state.currentRound, player=e.currentPlayer('P1'), memory=i<2?6000:5000;
+    const round=e.state.currentRound, player=e.currentPlayer('P1'), memory=rules.games.memory_sequence.memorySecondsByRound[i];
     assert.equal(round.round,i+1);
     assert.deepEqual(player.values.filter(Boolean).sort((a,b)=>a-b),Array.from({length:4+i},(_,j)=>j+1));
-    assert.equal(round.question.memorySeconds,memory/1000);
-    advance(e,memory-1);
+    assert.equal(round.question.memorySeconds,memory);
+    assert.equal(round.question.answerSeconds,rules.games.memory_sequence.answerSecondsByRound[i]);
+    advance(e,memory*1000-1);
     e.act('P1',{type:'cell',index:player.values.indexOf(1)});assert.equal(player.progress,0);
     advance(e,1);
     e.act('P1',{type:'cell',index:player.values.indexOf(1)});assert.equal(player.progress,1);
-    advance(e,11999);assert.equal(e.state.phase,'playing');
+    advance(e,round.question.answerSeconds*1000-1);assert.equal(e.state.phase,'playing');
     e.act('P1',{type:'cell',index:player.values.indexOf(2)});assert.equal(player.progress,2);
     advance(e,1);assert.equal(e.state.phase,'round_results');
     advance(e,5000);if(i<9)advance(e,3000);
@@ -331,7 +332,7 @@ test('difficulty boundaries generate valid questions for every round band', () =
     cube_count: Array.from({length:10},(_,i)=>i+1),
     solid_puzzle: Array.from({length:10},(_,i)=>i+1),
     memory_poker: [1, 3, 5],
-    map_view: [1, 7, 15],
+    map_view: [1, 7, 10],
     memory_sequence: Array.from({ length: 10 }, (_, index) => index + 1),
     cup_shuffle:[1,2,3,4,5]
   };
@@ -411,10 +412,10 @@ test('question preflight verifies every configured round without returning answe
   const failures = report.games.flatMap((game) => game.failures.map((failure) => ({ gameId: game.gameId, ...failure })));
   assert.equal(report.passed, true, JSON.stringify(failures));
   assert.equal(report.gameCount, 9);
-  assert.equal(report.totalRounds, 70);
-  assert.equal(report.checkedRounds, 70);
+  assert.equal(report.totalRounds, 60);
+  assert.equal(report.checkedRounds, 60);
   assert.equal(report.failedRounds, 0);
-  assert.deepEqual(report.games.map((game) => game.checkedRounds), [2, 5, 10, 10, 5, 20, 10, 3, 5]);
+  assert.deepEqual(report.games.map((game) => game.checkedRounds), [2, 5, 10, 10, 5, 10, 10, 3, 5]);
 
   const privateKeys = new Set(['question', 'answer', 'seed', 'correctId', 'solution']);
   const foundPrivateKeys = [];
@@ -1142,7 +1143,7 @@ test('an accelerated 45-minute session survives a long pause and finishes its ac
   startReadySession(engine);
   engine.join('P1');
   // Include time spent picking a game so 45:00 falls inside play, not an inter-round screen.
-  advance(engine, 15_000);
+  advance(engine, 5_000);
 
   let nextGameIndex = 0;
   const startNextGame = () => {

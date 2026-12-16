@@ -577,11 +577,12 @@ function makeMemorySequence(round, config, randomInt) {
   const cols = config.boardColumns, rows = config.boardRows;
   const count = config.numberCountByRound[round - 1];
   const seconds = config.memorySecondsByRound[round - 1];
+  const answerSeconds = config.answerSecondsByRound?.[round - 1] ?? config.answerSeconds;
   const canonical = shuffle(Array.from({ length: cols * rows }, (_, i) => i), randomInt).slice(0, count);
   const mirrorHorizontal = (index) => Math.floor(index / cols) * cols + (cols - 1 - index % cols);
   const mirrorVertical = (index) => (rows - 1 - Math.floor(index / cols)) * cols + index % cols;
   const positions = [canonical, canonical.map(mirrorHorizontal), canonical.map(mirrorVertical), canonical.map((index) => mirrorVertical(mirrorHorizontal(index)))];
-  return { variantPositions: positions, count, memorySeconds: seconds, cols, rows };
+  return { variantPositions: positions, count, memorySeconds: seconds, answerSeconds, cols, rows };
 }
 
 function initialPlayerRound(gameId, question, rules, randomInt, sequenceVariantIndex = null) {
@@ -730,7 +731,7 @@ function compareKey(a, b) {
 
 function currentRoundLimit(gameId, question, rules) {
   const config = rules.games[gameId];
-  if (gameId === 'memory_sequence') return question.memorySeconds * 1000 + config.answerSeconds * 1000;
+  if (gameId === 'memory_sequence') return question.memorySeconds * 1000 + (question.answerSeconds ?? config.answerSeconds) * 1000;
   if (gameId === 'cup_shuffle') return answerAt(question)+config.playSeconds*1000;
   if (gameId === 'memory_poker') return pokerTiming(config).revealEnd;
   return config.playSeconds * 1000;
@@ -1001,6 +1002,7 @@ function validateGeneratedQuestion(gameId, round, question, rules, seed) {
     const count = config.numberCountByRound[round - 1];
     const boardSize = config.boardColumns * config.boardRows;
     if (question.count !== count || question.memorySeconds !== config.memorySecondsByRound[round - 1] ||
+        question.answerSeconds !== (config.answerSecondsByRound?.[round - 1] ?? config.answerSeconds) ||
         question.variantPositions.length !== 4 || question.variantPositions.some((positions) =>
           positions.length !== count || new Set(positions).size !== count ||
           positions.some((index) => !Number.isInteger(index) || index < 0 || index >= boardSize))) {
@@ -1797,7 +1799,8 @@ export class GameEngine {
   sequenceAction(player, action, question, actionAtMs) {
     const config = this.rules.games.memory_sequence;
     const t = actionAtMs - question.memorySeconds * 1000;
-    if (t < 0 || t >= config.answerSeconds * 1000 || player.doneAtMs !== null || player.eliminatedAtMs !== null) return;
+    const answerSeconds = question.answerSeconds ?? config.answerSeconds;
+    if (t < 0 || t >= answerSeconds * 1000 || player.doneAtMs !== null || player.eliminatedAtMs !== null) return;
     const index = Number(action.index);
     if (!Number.isInteger(index) || index < 0 || index >= question.cols * question.rows) return;
     if (player.values[index] === 0) return;

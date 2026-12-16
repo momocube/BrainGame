@@ -101,14 +101,16 @@ const tutorials = {
   memory_sequence: (config) => {
     const memoryTimes = config?.memorySecondsByRound ?? [6, 6, 5, 5, 5, 5, 5, 5, 5, 5];
     const low = Math.min(...memoryTimes), high = Math.max(...memoryTimes);
+    const answerTimes = config?.answerSecondsByRound ?? [config?.answerSeconds ?? 12];
+    const answerLow = Math.min(...answerTimes), answerHigh = Math.max(...answerTimes);
     return {
       goal: (config?.sequenceMode === 'progressive' ? '首輪 4 個數字，每輪多 1 個，直到 13 個。' : '') + '記住位置；蓋成白格後，從 1 開始依序點。',
       steps: [
-        `記憶時間依輪次為 ${low}–${high} 秒；蓋牌後有 ${number(config, "answerSeconds", 6)} 秒作答。`,
+        `記憶時間依輪次為 ${low}–${high} 秒；蓋牌後依輪次有 ${answerLow}–${answerHigh} 秒作答。`,
         `黑色空格不扣心。數字順序按錯扣 1 心，數字全部蓋回並從 1 重來；不鎖答。`,
         `${number(config, "heartsPerRound", 3)} 顆心用完即淘汰；依序完成整串即可完成本輪。`
       ],
-      schedule: `共 ${number(config, "rounds", 10)} 輪・每輪記憶 ${low}–${high} 秒／作答 ${number(config, "answerSeconds", 6)} 秒`
+      schedule: `共 ${number(config, "rounds", 10)} 輪・每輪記憶 ${low}–${high} 秒／作答 ${answerLow}–${answerHigh} 秒`
     };
   },
   cup_shuffle: (config) => ({

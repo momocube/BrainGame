@@ -14,24 +14,24 @@
 .final-wall-content{position:absolute;left:50%;top:50%;display:grid;transform-origin:center}
 
 /* All game controls still begin at y=128 in the 640px player surface. */
-.player-game-header{grid-template-columns:220px minmax(0,1fr);grid-template-rows:44px 48px 32px;grid-template-areas:"title title" "identity clock" "detail detail";padding:2px 8px;gap:0}
+.player-game-header{grid-template-columns:220px minmax(0,1fr);grid-template-rows:34px 66px 24px;grid-template-areas:"title title" "identity clock" "detail detail";padding:2px 8px;gap:0}
 .zone-player-identity{flex-direction:column;gap:2px}
-.zone-player-identity .scientist-avatar{width:56px;height:56px}
+.zone-player-identity .scientist-avatar{width:64px;height:64px}
 .zone-player-identity .scientist-name{font-size:28px;line-height:34px}
 .player-game-header>.zone-player-identity{grid-area:identity}
 .player-game-header>.zone-player-identity{flex-direction:row;gap:10px}
-.player-game-header>.zone-player-identity .scientist-avatar{width:48px;height:48px}
+.player-game-header>.zone-player-identity .scientist-avatar{width:64px;height:64px}
 .maze-choice-tile>strong{font-size:88px;line-height:1}
-.player-game-header>.player-game-title{grid-area:title;font-size:32px;line-height:44px;gap:16px}
+.player-game-header>.player-game-title{grid-area:title;font-size:32px;line-height:34px;gap:16px}
 .player-game-header .player-round-progress{font-size:28px}
-.player-game-header>.player-game-clock{grid-area:clock;gap:8px;height:48px;font-size:24px;line-height:48px}
+.player-game-header>.player-game-clock{grid-area:clock;gap:8px;height:64px;font-size:24px;line-height:64px}
 .player-game-header .player-time-value{font-size:36px;line-height:44px}
 .player-game-header.map-game-header{grid-template-rows:44px 80px;grid-template-areas:"title title" "identity clock"}
 .map-game-header>.player-game-clock{height:80px;font-size:28px;line-height:80px}
 .map-game-header .player-time-value{font-size:72px;line-height:80px}
 .player-game-header.personal-maze-header{grid-template-rows:42px 60px;align-content:start}
 .personal-maze-header>.player-game-clock{height:60px;line-height:60px}
-.player-game-header>.zone-detail{grid-area:detail;width:100%;font-size:24px;line-height:32px;height:32px;min-height:0}
+.player-game-header>.zone-detail{grid-area:detail;width:100%;font-size:22px;line-height:24px;height:24px;min-height:0}
 .player-game-header .sequence-hearts{gap:3px;margin-left:4px;font-size:36px;line-height:48px}
 .player-countdown-header{display:grid;grid-template-columns:164px minmax(0,1fr);grid-template-rows:64px 40px;column-gap:12px}
 .player-countdown-header>.zone-player-identity{grid-row:1 / 3}
@@ -219,10 +219,11 @@
 .floor-game-layer,.station-scores{position:absolute;inset:0;pointer-events:none}
 .floor-game-layer~.roster-orbit{--orbit-offset:-400px}
 .floor-game-logo{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);width:300px;height:300px;object-fit:contain}
-.station-score{position:absolute;display:grid;grid-template-columns:118px minmax(0,1fr);grid-template-rows:auto auto;align-content:center;align-items:center;gap:0 6px;padding:8px 20px;border:2px solid var(--rank-ink,#5d999d);border-radius:18px;background:var(--rank-surface,#102a38);color:#f4fbff;font-variant-numeric:tabular-nums}
-.station-player{font-size:27px;font-weight:700;white-space:nowrap}
-.station-total-label{grid-column:1;font-size:20px;white-space:nowrap;color:var(--rank-ink,#a8ded7)}
-.station-score strong{color:var(--rank-ink,#f4fbff);grid-column:2;grid-row:1/3;justify-self:end;font-size:min(44px,calc(146px / (1.25 + .6 * var(--total-length,4))));line-height:1;white-space:nowrap}
+.station-score{position:absolute;display:grid;grid-template-columns:82px minmax(0,1fr);grid-template-rows:1fr;align-content:center;align-items:center;gap:8px;padding:8px 18px;border:3px solid var(--rank-ink,#5d999d);border-radius:18px;background:var(--rank-surface,#102a38);color:#f4fbff;font-variant-numeric:tabular-nums;box-shadow:0 0 0 1px color-mix(in srgb,var(--rank-ink,#5d999d) 28%,transparent)}
+.station-score>.station-player{grid-column:1;grid-row:1;flex-direction:column;gap:0;min-width:0}
+.station-score>.station-player .scientist-avatar{width:58px;height:58px;border-width:3px;border-color:var(--rank-ink,#80e3d8)}
+.station-score>.station-player .scientist-name{max-width:82px;font-size:20px;line-height:22px;overflow:hidden;text-overflow:ellipsis}
+.station-score>.station-score-value{color:var(--rank-ink,#f4fbff);grid-column:2;grid-row:1;justify-self:end;font-size:min(48px,calc(164px / (1.25 + .6 * var(--total-length,4))));line-height:1;white-space:nowrap}
 @media(prefers-reduced-motion:reduce){.roster-orbit,.orbit-identity{animation:none}.roster-spoke,.roster-marker{transition:none}}
 .poker-body .poker-grid{gap:0;display:grid}
 .poker-grid.poker-memorizing::after{display:none}
@@ -278,7 +279,7 @@
 .zone-content.player-results-content .zone-result-heading,.zone-content.player-results-content .zone-result-detail{min-width:0;max-width:100%;white-space:normal;line-height:1.18}
 .zone-content.player-results-content .zone-result-heading{font-size:31px}
 .zone-content.player-results-content .zone-result-detail{font-size:26px}
-.zone-content.player-results-content .zone-result-identity .scientist-avatar{width:74px;height:74px}
+.zone-content.player-results-content .zone-result-identity .scientist-avatar{width:84px;height:84px}
 .zone-content.player-results-content .zone-result-identity .scientist-name{font-size:24px}
 .long-station>.zone-body:has(.sequence-board-wrap){position:relative}
 .long-station .player-answer-panel>.spatial-bank-image{width:94%;max-height:75%;object-fit:contain}
@@ -330,7 +331,7 @@
 .zone .zone-content.long-station>.zone-header{
   width:var(--header-width);height:var(--wall-header-height);transform:scale(var(--header-zoom));transform-origin:top left
 }
-.long-station .player-game-header{grid-template-columns:175px minmax(0,1fr);grid-template-rows:42px 48px minmax(0,1fr);align-content:center}
+.long-station .player-game-header{grid-template-columns:190px minmax(0,1fr);grid-template-rows:34px 66px 24px;align-content:center}
 .long-station .player-game-header>.zone-detail{height:auto;line-height:1.12;white-space:normal;align-self:center;text-wrap:balance}
 .long-station .player-game-header.personal-maze-header{grid-template-rows:44px 60px}
 .long-station .player-game-header.sequence-game-header{grid-template-columns:150px minmax(0,1fr)}

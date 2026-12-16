@@ -13,7 +13,7 @@ const start=(game,seed=704)=>{const e=new GameEngine({rules,zones,seedFactory:()
 test('ten complete sets pass model, solid-layer, unique-choice and maze audits, even with repeated starting seeds',()=>{
   for(let i=1;i<=10;i++){
     const r=preflightGameQuestions(rules,{gameIds:['solid_puzzle','cube_count','map_view'],seedFactory:()=>704*i});
-    assert.equal(r.checkedRounds,40,JSON.stringify(r.games));
+    assert.equal(r.checkedRounds,30,JSON.stringify(r.games));
   }
   assert.equal(solidLayers([2,2,2,2,1,2,2,2,2],3,3),false);
   assert.equal(solidLayers([1,0,1],3,1),false);

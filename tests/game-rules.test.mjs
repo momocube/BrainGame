@@ -274,5 +274,6 @@ test('v45 saved sequence settings cannot reinstate the 18-second answer window o
   const applied=applySavedRuleSettings(defaults,old).games.memory_sequence;
   assert.equal(applied.enabled,false);
   assert.deepEqual(applied.memorySecondsByRound,[4,4,4,4,5,5,5,5,5,5]);
-  assert.deepEqual(applied.numberCountByRound,[4,5,6,7,8,9,10,11,12,13]);assert.equal(applied.answerSeconds,12);
+  assert.deepEqual(applied.numberCountByRound,[4,5,6,7,8,9,10,11,12,13]);assert.equal(applied.answerSeconds,24);
+  assert.deepEqual(applied.answerSecondsByRound,defaults.games.memory_sequence.answerSecondsByRound);
 });

@@ -1,5 +1,5 @@
 {
-  "rulesVersion": "1.0.37",
+  "rulesVersion": "1.0.38",
   "status": "prototype_in_progress",
   "updatedAt": "2026-12-15",
   "common": {
@@ -246,10 +246,10 @@
         "height": 156
       },
       "numericConfirmRect": {
-        "x": 444,
-        "y": 134,
-        "width": 188,
-        "height": 64
+        "x": 552,
+        "y": 132,
+        "width": 68,
+        "height": 68
       },
       "endCondition": "n_minus_one_correct_or_deadline_single_player_requires_completion",
       "ranking": "correct_completion_time",
@@ -372,10 +372,10 @@
       "choiceGridColumns": 3,
       "choiceGridRows": 2,
       "confirmRect": {
-        "x": 444,
-        "y": 134,
-        "width": 188,
-        "height": 64
+        "x": 552,
+        "y": 132,
+        "width": 68,
+        "height": 68
       },
       "modelRect": {
         "x": 0,
@@ -614,7 +614,7 @@
     },
     "map_view": {
       "displayName": "迷宮定位",
-      "rounds": 20,
+      "rounds": 10,
       "playSeconds": 30,
       "optionCount": 6,
       "mapPanelRect": {
@@ -722,7 +722,7 @@
         },
         {
           "firstRound": 7,
-          "lastRound": 20,
+          "lastRound": 10,
           "mapColumns": 9,
           "mapRows": 9,
           "landmarkTypes": 4,
@@ -751,18 +751,30 @@
         13
       ],
       "memorySecondsByRound": [
+        5,
         6,
         6,
-        5,
-        5,
-        5,
-        5,
-        5,
-        5,
-        5,
-        5
+        7,
+        7,
+        8,
+        8,
+        9,
+        10,
+        10
       ],
-      "answerSeconds": 12,
+      "answerSeconds": 24,
+      "answerSecondsByRound": [
+        12,
+        14,
+        15,
+        16,
+        18,
+        19,
+        20,
+        22,
+        23,
+        24
+      ],
       "heartsPerRound": 3,
       "heartDisplayRowsOneBased": [
         9,

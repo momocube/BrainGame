@@ -214,17 +214,17 @@
       "name": "long-four-1",
       "rotationDegrees": 0,
       "rect": {
-        "x": 720,
+        "x": 640,
         "y": 0,
-        "width": 448,
+        "width": 512,
         "height": 640
       },
       "sources": [
         {
           "face": 0,
-          "x": 720,
+          "x": 640,
           "y": 0,
-          "width": 448,
+          "width": 512,
           "height": 640
         }
       ]
@@ -233,17 +233,17 @@
       "name": "long-four-2",
       "rotationDegrees": 0,
       "rect": {
-        "x": 1200,
+        "x": 1152,
         "y": 0,
-        "width": 448,
+        "width": 512,
         "height": 640
       },
       "sources": [
         {
           "face": 0,
-          "x": 1200,
+          "x": 1152,
           "y": 0,
-          "width": 448,
+          "width": 512,
           "height": 640
         }
       ]
@@ -252,17 +252,17 @@
       "name": "long-four-3",
       "rotationDegrees": 0,
       "rect": {
-        "x": 1680,
+        "x": 1664,
         "y": 0,
-        "width": 448,
+        "width": 512,
         "height": 640
       },
       "sources": [
         {
           "face": 0,
-          "x": 1680,
+          "x": 1664,
           "y": 0,
-          "width": 448,
+          "width": 512,
           "height": 640
         }
       ]
@@ -271,17 +271,17 @@
       "name": "long-four-4",
       "rotationDegrees": 0,
       "rect": {
-        "x": 2160,
+        "x": 2176,
         "y": 0,
-        "width": 448,
+        "width": 512,
         "height": 640
       },
       "sources": [
         {
           "face": 0,
-          "x": 2160,
+          "x": 2176,
           "y": 0,
-          "width": 448,
+          "width": 512,
           "height": 640
         }
       ]
