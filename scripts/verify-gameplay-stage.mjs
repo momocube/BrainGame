@@ -521,9 +521,8 @@ const probe=async function(){
     check((await point('selection',byZone('P1','.poker-confirm'))).playerViews.P1.locked,'raised ready button locks the chosen two cards');
     renderNow(field.rankedPoker);
     checkFaces('.poker-hand-strip .public-card','result cards show only rank and suit on personal and ranking walls');
-    check(document.querySelector(".door-poker-wall .poker-standings") && !document.querySelector("#floor .poker-standings") && [...document.querySelectorAll(".poker-standing")].every(n=>contained(n.getBoundingClientRect(),n.closest(".door-poker-wall").getBoundingClientRect())),"eight hands fit the free doorway wall");
-    const avatars=[...document.querySelectorAll('.poker-standing .scientist-avatar')].map(a=>a.getBoundingClientRect());
-    check(avatars.length===8 && Math.max(...avatars.map(r=>r.top))-Math.min(...avatars.map(r=>r.top))<1,'eight avatar centers line up independent of name width');
+    const tables=[...document.querySelectorAll('.personal-poker-table')];
+    check(tables.length===8 && tables.every(t=>contained(t.getBoundingClientRect(),t.closest('.zone').getBoundingClientRect())) && field.rankedPoker.questionPanels.length===0,'each player has a comparison table inside their own station');
     for(const row of field.rankedPoker.finalRankings){
       const spoke=rotor.querySelector('[data-id="'+row.zoneId+'"]');
       const label=spoke.querySelector('.orbit-rank'), style=getComputedStyle(label);
@@ -531,8 +530,8 @@ const probe=async function(){
         style.borderBottomWidth==='0px' && !style.textDecorationLine.includes('underline'),'orbit shows rank only without an underline: '+row.zoneId);
     }
     const rows=field.rankedPoker.results[0].rows.slice().sort((a,b)=>(a.rank??99)-(b.rank??99));
-    check([...document.querySelectorAll('.poker-standing')].every((r,i)=>r.dataset.player===rows[i].zoneId && r.querySelector('.poker-type').textContent===(rows[i].pokerHand?.name??'未選滿')) && document.querySelectorAll('.poker-standing').length===8,'eight door-wall hands in settled rank order, incomplete last');
-    check(rows.filter(r=>r.pokerHand).every(r=>byZone(r.zoneId,'.poker-hand-strip').querySelectorAll('svg').length===5 && byZone(r.zoneId,'.poker-hand-strip').innerHTML===document.querySelector('[data-player="'+r.zoneId+'"] .poker-hand-strip').innerHTML),'every completed player sees the same five card pictures and outlines on personal and comparison walls');
+    check(tables.every(t=>t.children.length===8 && [...t.children].every((r,i)=>r.dataset.player===rows[i].zoneId && r.querySelector('.poker-type').textContent===(rows[i].pokerHand?.name??'未選滿'))),'eight hands in rank order on every player wall, incomplete last');
+    check(rows.filter(r=>r.pokerHand).every(r=>byZone(r.zoneId,'.personal-poker-hand .poker-hand-strip').querySelectorAll('svg').length===5 && tables.every(t=>t.querySelector('[data-player="'+r.zoneId+'"] .poker-hand-strip').innerHTML===byZone(r.zoneId,'.personal-poker-hand .poker-hand-strip').innerHTML)),'everyone sees the same settled five card pictures and outlines');
     renderNow({...field.map_view,phase:'paused'});const pause=document.querySelector('#overlay').getBoundingClientRect(),ring=document.querySelector('#floor').getBoundingClientRect();
     check(rotor===document.querySelector('.roster-orbit') && (pause.right<=ring.left+1 || pause.left>=ring.right-1 || pause.bottom<=ring.top+1 || pause.top>=ring.bottom-1),'pause notice stays on wall and does not cover score ring');
     renderNow(data[4]);const first=document.querySelector('.final-results-wall [data-rank="1"].final-player-zone'),wall=first.closest('.final-results-wall');

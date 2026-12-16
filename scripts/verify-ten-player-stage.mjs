@@ -43,7 +43,7 @@ const click=async loc=>{await loc.first().waitFor();const n=requests;await loc.f
 async function wait(fn){for(let i=0;i<100;i++){if(await fn())return;await new Promise(r=>setTimeout(r,50));}throw Error('condition not reached '+JSON.stringify({trace,errors}));}
 await page.locator('.shared-game-tile').first().waitFor();
 for(const game of Object.keys(rules.games)){
- engine.selectGame(game);engine.confirmGameSelection();engine.startAfterTutorial();advance(3000);publish();
+ engine.selectGame(game);engine.confirmGameSelection();if(game==='map_view'&&count===10)engine.state.gameRoundIndex=6;engine.startAfterTutorial();advance(3000);publish();
  await wall.locator('.player-game-title').waitFor();
  const r=engine.state.currentRound,q=r.question;
  assert.equal(await page.locator('.zone[data-zone-id]').count(),count);
@@ -56,13 +56,39 @@ for(const game of Object.keys(rules.games)){
  }else if(game==='minesweeper'){
   await click(wall.locator('.mode-flag'));await click(wall.locator('.mine-board .answer-cell').last());assert.ok(readPlayer().flags.includes(q.cols*q.rows-1));
  }else if(game==='map_view'){
-  await click(wall.locator('.maze-select-cell[data-cell="'+q.correct.cell+'"]'));
-  await click(wall.locator('[data-heading="'+q.correct.heading+'"]'));
-  assert.deepEqual(readPlayer().selection,{cell:q.correct.cell,heading:q.correct.heading});
-  await click(wall.locator('.maze-locate-confirm'));assert.notEqual(readPlayer().doneAtMs,null);
+  assert.equal(q.layout.length,count===10?9:7);
+  for(const id of count===10?['P1','P2','P3','P10','P8','P9']:['P8','P9']){
+    const seat=page.locator('[data-zone-id="'+id+'"]');
+    await click(seat.locator('.maze-select-cell[data-cell="'+q.correct.cell+'"]'));
+    await click(seat.locator('[data-heading="'+q.correct.heading+'"]'));
+    assert.deepEqual(r.players[id].selection,{cell:q.correct.cell,heading:q.correct.heading},id);
+    if(count===10&&['P1','P2','P3','P10'].includes(id)){
+      await click(seat.locator('.maze-personal-view'));assert.equal(r.players[id].doneAtMs,null,'picture cannot confirm '+id);
+      // Long wall faces rotate -90° on the venue canvas: local height increases along screen X.
+      const box=await seat.locator('.maze-locate-confirm').boundingBox(),frac=['P1','P3'].includes(id)?.2:.8,n=requests;
+      await page.mouse.click(box.x+frac*box.width,box.y+box.height/2);await wait(()=>requests>=n+2);
+    }else await click(seat.locator('.maze-locate-confirm'));
+    assert.notEqual(r.players[id].doneAtMs,null,id);
+  }
  }else if(game==='memory_poker'){
-  advance((rules.games[game].memorySeconds+rules.games[game].communityRevealSeconds)*1000+100);publish();
-  await click(wall.locator('.poker-grid').locator(':scope > *').last());assert.ok(readPlayer().selected.includes(15));
+  const preview=rules.games[game].communityRevealSeconds;
+  if(preview){await wall.locator('.poker-preview-message').waitFor();assert.equal(await page.locator('.personal-community .community-slot svg').count(),3*count);}
+  advance(preview*1000+1);publish();
+  await wall.locator('.poker-memorizing').waitFor();
+  for(const id of engine.state.participantIds){
+    const seat=page.locator('[data-zone-id="'+id+'"]');assert.equal(await seat.locator('.poker-memorizing .poker-slot svg').count(),16,'memorize '+id);
+  }
+  advance(rules.games[game].memorySeconds*1000);publish();
+  await wall.locator('.poker-confirm').waitFor();
+  for(const [i,id] of engine.state.participantIds.entries()){
+    const seat=page.locator('[data-zone-id="'+id+'"]'),cards=seat.locator('.poker-slot'),confirm=seat.locator('.poker-confirm');
+    assert.equal(await seat.locator('.personal-community .community-slot svg').count(),3,'select '+id);
+    const first=i%5,second=15-first;await click(cards.nth(first));
+    await wait(async()=>await confirm.getAttribute('data-ready')==='false');
+    if(count===9&&id==='P2')continue; // One unfinished hand; ten-player run completes all hands, including ties.
+    await click(cards.nth(second));await wait(async()=>await confirm.getAttribute('data-ready')==='true');
+    assert.deepEqual(r.players[id].selected,[first,second],id);await click(confirm);assert.ok(r.players[id].locked,'confirm '+id);
+  }
   }else if(game==='memory_sequence'){
   advance(q.memorySeconds*1000+40);publish();const i=readPlayer().values.indexOf(1);await click(wall.locator('.sequence-grid .answer-cell').nth(i));assert.equal(readPlayer().progress,1);
  }else if(game==='slitherlink'){
@@ -91,7 +117,19 @@ for(const game of Object.keys(rules.games)){
  engine.finishRound('deadline');publish();
  await wall.locator('.zone-result-heading').waitFor();
  if(game==='zero_sum_grid')assert.equal(await wall.locator('.sum-grid-match').count(),q.answers.length);
- if(game==='memory_poker'){assert.equal(await page.locator('.door-poker-summary .poker-standing').count(),count);const outside=await page.locator('.door-poker-summary .poker-standing').evaluateAll(ns=>ns.filter(n=>{const p=n.closest('.zone').getBoundingClientRect(),c=n.getBoundingClientRect();return c.left<p.left-1||c.right>p.right+1||c.top<p.top-1||c.bottom>p.bottom+1;}).length);assert.equal(outside,0);}
+ if(game==='memory_poker'){
+   const result=createStageSnapshot(engine,engine.rules,zones),rows=result.results[0].rows.slice().sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity));
+   assert.equal(result.questionPanels.length,0);assert.equal(await page.locator('.personal-poker-table').count(),count);
+   for(const id of engine.state.participantIds){
+     const seat=page.locator('[data-zone-id="'+id+'"]'),mine=rows.find(r=>r.zoneId===id);
+     assert.equal(await seat.locator('.personal-poker-hand .round-completion-label').textContent(),mine.pokerHand?.name??'未選滿牌');
+     assert.equal(await seat.locator('.personal-poker-hand svg').count(),mine.pokerHand?5:0);
+     assert.equal(await seat.locator('.zone-result-heading').textContent(),mine.rank?'本輪第 '+mine.rank+' 名':'本輪未排名');
+     assert.equal(await seat.locator('.zone-result-detail').textContent(),'本輪獲得 '+mine.score+' 分');
+     const list=await seat.locator('.personal-poker-row').evaluateAll(nodes=>nodes.map(n=>[n.dataset.player,n.querySelector('.poker-type').textContent,n.querySelectorAll('.hand-card').length,n.classList.contains('own-hand')]));
+     assert.deepEqual(list,rows.map(r=>[r.zoneId,r.pokerHand?.name??'未選滿',r.pokerHand?5:0,r.zoneId===id]),id+' sees the entire table');
+   }
+ }
  engine.returnToLobby();publish();await page.locator('.shared-game-tile').first().waitFor();
  console.log(count+' seats '+game+' OK');
 }

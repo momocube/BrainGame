@@ -134,7 +134,7 @@ function completeRoundWithCorrectAnswer(engine) {
 
 function p1TouchEvent(id, phase, u, v, zoneId = 'P1', engine = null) {
   const zone = engine?.zoneById.get(zoneId) ?? zones.players.find((item) => item.id === zoneId);
-  return zoneTouchEvent(id, phase, u, v, zone, zoneId);
+  return zoneTouchEvent(id, phase, u, v, zone, zoneId, engine?.state.currentRound?.gameId);
 }
 
 function menuTouchEvent(id, phase, u, v, zoneId, engine) {
@@ -142,12 +142,12 @@ function menuTouchEvent(id, phase, u, v, zoneId, engine) {
   return zoneTouchEvent(id, phase, u, v, zone, zoneId);
 }
 
-function zoneTouchEvent(id, phase, u, v, zone, zoneId) {
+function zoneTouchEvent(id, phase, u, v, zone, zoneId, game) {
   assert.ok(zone, `${zoneId} has a configured touch area`);
   const sideways = zone.rotationDegrees === 90 || zone.rotationDegrees === 270;
   const width = sideways ? zone.rect.height : zone.rect.width;
   const height = sideways ? zone.rect.width : zone.rect.height;
-  const viewport=stationViewport(zone);
+  const viewport=stationViewport(zone,game);
   const screenUDesign = viewport.scale<1 ? u : (u*640+(width-640)/2)/width;
   const screenVDesign = viewport.scale<1 ? (v*640+viewport.top)*viewport.scale/height : (v*640+(height-640)/2)/height;
   let screenU = screenUDesign, screenV = screenVDesign;

@@ -2318,7 +2318,7 @@ export class GameEngine {
         const sideways = zone.rotationDegrees === 90 || zone.rotationDegrees === 270;
         const orientedWidth = sideways ? zone.rect.height : zone.rect.width;
         const orientedHeight = sideways ? zone.rect.width : zone.rect.height;
-        const viewport=stationViewport(zone);
+        const viewport=stationViewport(zone,this.state.currentRound?.gameId);
         if(viewport.scale<1) return {zoneId:zone.id,u,v:(v*orientedHeight/viewport.scale-viewport.top)/640};
         const designWidth = this.rules.common.layout.localDesignWidth;
         const designHeight = this.rules.common.layout.localDesignHeight;

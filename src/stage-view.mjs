@@ -47,15 +47,12 @@ export function createStageSnapshot(engine, rules, zones) {
   }
   const door=zones.profilePlan?.questionPanelSlots?.['entrance-question'];
   // CAD is rotated: physical Wall Right Big is face 4, shared with the entrance-side stations.
-  if (snapshot.participantIds.length>=9){
+  if (snapshot.participantIds.length>=9 || sourceGameId==='memory_poker'){
     snapshot.questionPanels=[];
     snapshot.layout.questionDisplayMode='player-only';
   } else if (personalMaze && door) {
     snapshot.questionPanels=[{...door,id:'right-maze-question',role:'maze-question'}];
     snapshot.layout.questionDisplayMode='player-panels';
-  } else if(sourceGameId==='memory_poker'){
-    snapshot.questionPanels=engine.state.phase==='round_results' && door ? [{...door,id:'poker-wall',role:'poker-standings'}] : [];
-    snapshot.layout.questionDisplayMode='player-only';
   }else if(door && !snapshot.questionPanels?.length && snapshot.layout.questionDisplayMode==='floor' && ['zero_sum_grid','map_view','cube_count','solid_puzzle'].includes(sourceGameId)){
     snapshot.questionPanels=[{...door,id:'door-question'}];snapshot.layout.questionDisplayMode='player-panels';
   }

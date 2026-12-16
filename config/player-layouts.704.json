@@ -176,17 +176,17 @@
       "name": "door-outer",
       "rotationDegrees": 180,
       "rect": {
-        "x": 2080,
+        "x": 2048,
         "y": 2048,
-        "width": 544,
+        "width": 640,
         "height": 640
       },
       "sources": [
         {
           "face": 4,
-          "x": 2080,
+          "x": 2048,
           "y": 2048,
-          "width": 544,
+          "width": 640,
           "height": 640
         }
       ]
@@ -195,17 +195,17 @@
       "name": "door-inner",
       "rotationDegrees": 180,
       "rect": {
-        "x": 1472,
+        "x": 1408,
         "y": 2048,
-        "width": 544,
+        "width": 640,
         "height": 640
       },
       "sources": [
         {
           "face": 4,
-          "x": 1472,
+          "x": 1408,
           "y": 2048,
-          "width": 544,
+          "width": 640,
           "height": 640
         }
       ]

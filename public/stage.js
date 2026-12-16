@@ -320,14 +320,26 @@ function renderPreviewMask(data, target) {
 }
 
 function renderZone(zone, view, data, communityRow, rotationCanvas) {
-  const viewport=stationViewport(zone), id=data.currentRound?.gameId;
+  const id=data.currentRound?.gameId, viewport=stationViewport(zone,id);
   if(id){const cfg=stationGameConfig(id,data.gameRules.games[id],zone,data.participantIds.length);data={...data,gameRules:{...data.gameRules,games:{...data.gameRules.games,[id]:cfg}}};}
   const node = el('section', 'zone'); node.dataset.zoneId = zone.id; node.dataset.game = id ?? ''; node.style.cssText = rectStyle(zone.rect);
   const inner = el('div', 'zone-inner');
   const content = el('div', 'zone-content');
   content.style.width = '640px'; content.style.height = '640px';
   content.style.transform = `rotate(${zone.rotationDegrees}deg)`;
-  if (viewport.scale<1){content.classList.add('narrow-station');content.style.setProperty('--station-height',viewport.height+'px');content.style.height=viewport.height+'px';content.classList.toggle('long-station',viewport.long);content.style.top='calc(50% - '+(viewport.height-viewport.top*viewport.scale)/2+'px)';content.style.transform+=' scale('+viewport.scale+')';}
+  if (viewport.scale<1){
+    const blockHeight=viewport.height+viewport.header-128;
+    content.classList.add('narrow-station');
+    content.classList.toggle('long-station',viewport.long);
+    content.style.setProperty('--station-height',viewport.height+'px');
+    content.style.setProperty('--station-header',viewport.header+'px');
+    content.style.setProperty('--wall-header-height',viewport.header*viewport.scale+'px');
+    content.style.setProperty('--header-width',640*viewport.scale+'px');
+    content.style.setProperty('--header-zoom',String(1/viewport.scale));
+    content.style.height=blockHeight+'px';
+    content.style.top='calc(50% - '+(blockHeight-viewport.inset*viewport.scale)/2+'px)';
+    content.style.transform+=' scale('+viewport.scale+')';
+  }
   const header = el('div', 'zone-header');
   const body = el('div', 'zone-body');
   content.append(header, body); inner.append(content); node.append(inner);
@@ -712,9 +724,9 @@ function renderShapeCells(cells) {
 function renderCommunityRow(row, labels, config) {
   if (!row) {
     row = el('div', 'personal-community');
-    positionPlayerRect(row, config.selectionInfoRect);
     row.append(el('strong'), el('div', 'community-slots'));
   }
+  positionPlayerRect(row, config.selectionInfoRect);
   const strip = row.lastElementChild;
   const count = labels?.length || config.communityCards;
   const reveal = row.dataset.state === 'pending' && Boolean(labels?.length);
@@ -825,11 +837,13 @@ function renderZoneResult(header, body, panel, data) {
     body.append(cupBoard(question,panel.cups,0,config.cupExtra));return;
   }
   if(gameId==='memory_poker'){
-    header.append(playerIdentity(panel.zoneId,'portrait','zone-result-identity'),el('div','zone-result-heading','本輪牌型'),el('div','zone-result-detail','本輪獲得 '+(resultRow?.score ?? 0)+' 分'));
+    const rank=resultRow?.rank;
+    header.append(playerIdentity(panel.zoneId,'portrait','zone-result-identity'),el('div','zone-result-heading',rank?'本輪第 '+rank+' 名':'本輪未排名'),el('div','zone-result-detail','本輪獲得 '+(resultRow?.score ?? 0)+' 分'));
     body.classList.add('poker-hand-result');
-    if(resultRow?.pokerHand)body.append(pokerHandStrip(resultRow.pokerHand));
-    body.append(el('div','round-completion-label',resultRow?.pokerHand?.name ?? '未選滿牌，沒有牌型'));
-    if(data.participantIds.length>=9 && ['P8','P9'].includes(panel.zoneId)){body.classList.add('door-poker-summary');renderPokerStandings(data,body,panel.zoneId==='P8'?0:5);}
+    const personal=el('div','personal-poker-hand');
+    personal.append(el('strong','round-completion-label',resultRow?.pokerHand?.name ?? '未選滿牌'));
+    if(resultRow?.pokerHand)personal.append(pokerHandStrip(resultRow.pokerHand));
+    body.append(personal,personalPokerTable(data.results[0].rows,panel.zoneId));
     return;
   }
   const personalAnswer = answer && (gameId === 'cube_count' || gameId === 'solid_puzzle' || gameId === 'slitherlink' ||
@@ -1270,16 +1284,19 @@ function pokerHandStrip(hand) {
   }
   return strip;
 }
-function renderPokerStandings(data,target,start=null) {
-  const board=el('div','poker-standings');board.append(el('h2','','本輪牌型排名'));
-  const rows=[...(data.results[0].rows)].sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity));
-  if(start!=null)board.firstElementChild.textContent=start===0?'本輪比牌 · 前五位':'本輪比牌 · 其餘玩家';
-  for(const row of start==null?rows:rows.slice(start,start+5)) {
-    const item=el('div','poker-standing');item.dataset.player=row.zoneId;
-    item.append(el('strong','poker-place',row.rank?'第 '+row.rank+' 名':'—'),playerIdentity(row.zoneId,'icon'),pokerHandStrip(row.pokerHand),el('strong','poker-type',row.pokerHand?.name??'未選滿'));
-    board.append(item);
+function personalPokerTable(rows,ownId) {
+  const table=el('div','personal-poker-table');
+  const sorted=[...rows].sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity));
+  table.style.setProperty('--rows',Math.ceil(sorted.length/2));
+  for(const row of sorted){
+    const item=el('div','personal-poker-row');
+    item.dataset.player=row.zoneId;item.classList.toggle('own-hand',row.zoneId===ownId);
+    item.append(el('strong','poker-place',row.rank?'第'+row.rank+'名':'未排名'),playerIdentity(row.zoneId,'icon'),
+      el('strong','poker-type',row.pokerHand?.name??'未選滿'));
+    if(row.pokerHand)item.append(pokerHandStrip(row.pokerHand));
+    table.append(item);
   }
-  target.append(board);
+  return table;
 }
 function renderPokerFloor(round) {
   const gameConfig = state?.gameRules?.games?.memory_poker ?? { communityCards: 3, selectedCardsRequired: 2 };
@@ -1722,13 +1739,7 @@ function renderNow(data) {
     const walls = sharedTutorialWalls(data.menuZones ?? [], data.layout?.floorRect);
     for (const wall of finalResultWalls(rankings, walls)) zones.append(renderFinalWall(wall, rankings));
   } else if (!idle) {
-    for (const panel of data.questionPanels ?? []) {
-      if(panel.role==='poker-standings'){
-        const wall=el('section','door-poker-wall');wall.style.cssText=rectStyle(panel.rect);
-        const face=el('div','door-poker-face');face.style.transform='rotate('+panel.rotationDegrees+'deg)';
-        renderPokerStandings(data,face);wall.append(face);zones.append(wall);
-      }else zones.append(renderQuestionPanel(panel,data));
-    }
+    for (const panel of data.questionPanels ?? []) zones.append(renderQuestionPanel(panel,data));
     for (const zone of data.zones ?? []) {
       const node = renderZone(zone, views, data, communityRows.get(zone.id));
       zones.append(node);

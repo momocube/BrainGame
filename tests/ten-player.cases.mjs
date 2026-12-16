@@ -20,7 +20,7 @@ function tapAll(e,point,ids=e.state.participantIds){
  const events=ids.map(id=>{const z=e.zoneById.get(id),{rect:r,rotationDegrees:a}=z,s=stationViewport(z).scale;
  const p=typeof point==='function'?point(z):point;
  const ow=a%180?r.height:r.width,oh=a%180?r.width:r.height;
- let u=(p.x*s+(ow-640*s)/2)/ow,v=((p.y+stationViewport(z).top)*s+(s===1?(oh-640)/2:0))/oh;
+ let u=(p.x*s+(ow-640*s)/2)/ow,v=((p.y+stationViewport(z,e.state.currentRound?.gameId).top)*s+(s===1?(oh-640)/2:0))/oh;
  if(a===90)[u,v]=[1-v,u];else if(a===180)[u,v]=[1-u,1-v];else if(a===270)[u,v]=[v,1-u];
  const x=r.x+u*r.width,y=r.y+v*r.height,source=z.sources.find(t=>x>=t.x&&x<t.x+t.width&&y>=t.y&&y<t.y+t.height);assert.ok(source,id);
  return {id,face:source.face,px:[y,3328-x],phase:'down'};});frame(e,events);frame(e,events.map(x=>({...x,phase:'up'})));
@@ -47,17 +47,24 @@ for(const n of [9,10]){
  });
  test(n+' stations: sensor lattice covers 9×9 maze, 10×10 mines, and all 60 loop edges on every wall',()=>{
   const e=engine(n);enter(e,'slitherlink');
-  const cells=new Map(e.zones.map(z=>[z.id,{map:new Set(),mine:new Set(),edge:new Set()}]));
+  // A touch must be interpreted with the active game's viewport, as it is at the venue.
+  const mapEngine=engine(n),mineEngine=engine(n);enter(mapEngine,'map_view');enter(mineEngine,'minesweeper');
+  const cells=new Map(e.zones.map(z=>[z.id,{map:new Set(),mine:new Set(),edge:new Set(),confirm:new Set()}]));
   for(const [face,f] of venue.faces.entries())for(let i=0;i<f.colCount;i++)for(let j=0;j<f.rowCount;j++){
     const px=[f.originX+Math.round(i*32*f.colCount/(f.colCount-1)),f.originY+Math.round(j*16*f.rowCount/(f.rowCount-1))];
     const p=e.canvasPosition(face,px);if(!cells.has(p?.zoneId))continue;const z=e.zoneById.get(p.zoneId),t=cells.get(z.id);
-    for(const [key,id,name,size] of [['map','map_view','mazeMapRect',9],['mine','minesweeper','boardRect',10]]){
-     const r=stationGameConfig(id,rules.games[id],z,n)[name],x=Math.floor((p.u*640-r.x)*size/r.width),y=Math.floor((p.v*640-r.y)*size/r.height);
+    for(const [key,id,name,size,active] of [['map','map_view','mazeMapRect',9,mapEngine],['mine','minesweeper','boardRect',10,mineEngine]]){
+     const pos=active.canvasPosition(face,px);assert.equal(pos.zoneId,z.id);
+     const cfg=stationGameConfig(id,rules.games[id],z,n),r=cfg[name],x=Math.floor((pos.u*640-r.x)*size/r.width),y=Math.floor((pos.v*640-r.y)*size/r.height);
      if(x>=0&&x<size&&y>=0&&y<size)t[key].add(y*size+x);
+     if(key==='map'){
+       const b=cfg.mazeConfirmRect,u=(pos.u*640-b.x)/b.width,v=(pos.v*640-b.y)/b.height;
+       if(u>=0&&u<1&&v>=0&&v<1)t.confirm.add(v<.5?'top':'bottom');
+     }
     }
     const cfg=rules.games.slitherlink,b=e.boardTouchPosition({face,px},cfg),k=slitherSample(stationGameConfig('slitherlink',cfg,z,n),rules.common.layout,b).target;if(Number.isInteger(k))t.edge.add(k);
   }
-  for(const [id,t] of cells)assert.deepEqual([t.map.size,t.mine.size,t.edge.size],[81,100,60],id);
+  for(const [id,t] of cells)assert.deepEqual([t.map.size,t.mine.size,t.edge.size,t.confirm.size],[81,100,60,2],id);
  });
  test(n+' station check: all player-facing corners are distinct, entrance never assigned',()=>{
   const e=engine(n),check=createStationCheck(zones,n);for(const z of e.zones){const hits=new Set();for(const u of [.125,.875])for(const v of [.125,.875]){
