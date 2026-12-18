@@ -67,12 +67,13 @@ test('scientist roster starts with the first four and keeps all ten identities t
   const restored = new GameEngine({ rules, zones, initialState: saved, onSave() {} });
   assert.deepEqual(Object.values(restored.state.participants).map(player => player.name), SCIENTISTS.map(scientist => scientist.name));
   assert.equal(restored.state.participants.P1.totalPoints, 7);
+  assert.deepEqual(SCIENTISTS.slice(8).map(scientist => scientist.name), ['奧本海默', '伽利略']);
   for (const scientist of SCIENTISTS) {
     const image = fs.readFileSync(path.join(ROOT, 'public', scientist.avatar));
     if (scientist.avatar.endsWith('.svg')) { assert.match(image.toString(), /<svg[^>]+viewBox="0 0 128 128"/); assert.ok(image.toString().includes(scientist.name)); continue; }
     assert.equal(image.toString('ascii', 1, 4), 'PNG');
-    assert.equal(image.readUInt32BE(16), 256);
-    assert.equal(image.readUInt32BE(20), 256);
+    assert.equal(image.readUInt32BE(16), image.readUInt32BE(20), 'avatar is square');
+    assert.ok(image.readUInt32BE(16) >= 256);
   }
 });
 

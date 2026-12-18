@@ -22,7 +22,7 @@ test('v66 uses the requested progressive sequence and poker windows', () => {
   assert.equal(rules.games.memory_poker.selectionSeconds, 30);
   assert.equal(rules.games.memory_poker.revealCountdownSeconds, 0);
   assert.equal(rules.games.memory_poker.answerRevealSeconds, 10);
-  assert.equal(rules.rulesVersion, '1.0.41');
+  assert.equal(rules.rulesVersion, '1.0.42');
 });
 
 test('sequence round ends at the configured full answer deadline', () => {

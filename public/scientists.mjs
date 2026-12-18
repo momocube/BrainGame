@@ -8,10 +8,10 @@ export const SCIENTISTS = Object.freeze([
   ['06_euler', '歐拉', '#fdba74', '#733519'],
   ['07_turing', '圖靈', '#67e8f9', '#125267'],
   ['08_archimedes', '阿基米德', '#fda4af', '#702b3d'],
-  ['09_lovelace', '洛夫萊斯', '#f5bdff', '#573263'],
-  ['10_galileo', '伽利略', '#92e0ff', '#204963']
+  ['09_oppenheimer', '奧本海默', '#c4b5fd', '#30205f'],
+  ['10_galileo', '伽利略', '#7dd3fc', '#123b63']
 ].map(([id, name, arrivalAccent, arrivalBackground], index) => Object.freeze({
-  id, name, arrivalAccent, arrivalBackground, zoneId: `P${index + 1}`, avatar: "/avatars/"+id+(index<8?".png":".svg"), icon: "/avatars/"+id+(index<8?".png":".svg")
+  id, name, arrivalAccent, arrivalBackground, zoneId: `P${index + 1}`, avatar: "/avatars/"+id+".png", icon: "/avatars/"+id+".png"
 })));
 
 export function scientistForPlayer(zoneId) {

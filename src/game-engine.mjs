@@ -1997,7 +1997,8 @@ export class GameEngine {
     }
     if (gameId === 'slitherlink') {
       const config = stationGameConfig(gameId,this.rules.games.slitherlink,this.zoneById.get(zoneId),this.layout.participantCount);
-      const target = slitherTargetAt(config, x, y);
+      const question = this.state.currentRound.question;
+      const target = slitherTargetAt(config, x, y, question.cols, question.rows);
       if(target === 'line' || target === 'cross'){
         this.act(zoneId,{type:'set_edge_mode',mode:target},eventElapsedMs); return;
       }
@@ -2150,9 +2151,12 @@ export class GameEngine {
             requiresHold: Boolean(holdTarget), cancelled: false
           };
           if (holdTarget?.kind === 'join-player' && [...this.contacts.values()].some(c => c.joinConsumed && c.phaseRevision === this.phaseRevision)) {contact.cancelled=true;contact.joinConsumed=true;}
+          const slitherQuestion = slither ? this.state.currentRound.question : null;
           const sample = slither && this.currentPlayer(position.zoneId)
-            ? slitherSample(stationGameConfig('slitherlink',slither,this.zoneById.get(position.zoneId)), this.rules.common.layout, position) : null;
-          const continuation = sample ? beginSlitherPress(contact, sample, this.contacts.values(), slither) : null;
+            ? slitherSample(stationGameConfig('slitherlink',slither,this.zoneById.get(position.zoneId)), this.rules.common.layout, position,
+              slitherQuestion.cols, slitherQuestion.rows) : null;
+          const continuation = sample ? beginSlitherPress(contact, sample, this.contacts.values(), slither,
+            slitherQuestion.cols, slitherQuestion.rows) : null;
           // One palm can light several sensors on the same toggle; wait for release.
           let controlId;
           if (cupRound && this.currentPlayer(position.zoneId)) {
@@ -2175,8 +2179,10 @@ export class GameEngine {
         const contact = this.contacts.get(String(event.id));
         if (slither && contact?.slitherPress && contact.phaseRevision === this.phaseRevision) {
           const pos = this.boardTouchPosition(event, slither);
-          const sample = pos?.zoneId === contact.zoneId ? slitherSample(stationGameConfig('slitherlink',slither,this.zoneById.get(pos.zoneId)), this.rules.common.layout, pos) : null;
-          const edge = settleSlitherMove(contact, sample, receivedAt, slither);
+          const slitherQuestion = this.state.currentRound.question;
+          const sample = pos?.zoneId === contact.zoneId ? slitherSample(stationGameConfig('slitherlink',slither,this.zoneById.get(pos.zoneId)), this.rules.common.layout, pos,
+            slitherQuestion.cols, slitherQuestion.rows) : null;
+          const edge = settleSlitherMove(contact, sample, receivedAt, slither, slitherQuestion.cols, slitherQuestion.rows);
           if (edge != null) {
             effects.push({ ...contact, ...pos, heldMs: 0, edge, eventElapsedMs: this.activeElapsedAt(receivedAt) });
           }

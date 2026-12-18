@@ -1,5 +1,5 @@
 {
-  "rulesVersion": "1.0.41",
+  "rulesVersion": "1.0.42",
   "status": "prototype_in_progress",
   "updatedAt": "2026-12-18",
   "common": {
@@ -841,7 +841,7 @@
         "height": 112
       },
       "playSecondsByRound": [
-        60,
+        75,
         120,
         180
       ],

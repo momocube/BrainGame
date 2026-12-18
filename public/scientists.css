@@ -159,12 +159,12 @@
 .roster-orbit-scene,.roster-orbit {position:absolute;inset:0;display:grid;place-items:center}
 .roster-orbit{animation:roster-turn 55s linear infinite;pointer-events:none}
 .roster-spoke{position:absolute;left:50%;top:50%;width:0;height:0;transform:rotate(var(--angle)) translateY(var(--orbit-offset,-484px))}
-.roster-marker{position:absolute;width:240px;height:218px;left:-120px;top:-109px;display:grid;place-items:center;transform:rotate(calc(-1 * var(--angle)))}
-.orbit-identity{animation:roster-turn 55s linear infinite reverse;gap:4px}
+.roster-marker{position:absolute;width:240px;height:218px;left:-120px;top:-109px;display:grid;place-items:center;transform:rotate(calc(-1 * var(--angle)));animation:orbit-counter-spin 55s linear infinite}
+.orbit-identity{gap:4px}
 .orbit-identity .scientist-avatar{width:148px;height:148px}
 .orbit-identity .scientist-name{font-size:38px;line-height:1.15}
 @keyframes roster-turn{from{rotate:0deg}to{rotate:360deg}}
-@media(prefers-reduced-motion:reduce){.roster-orbit,.orbit-identity{animation:none}}
+@media(prefers-reduced-motion:reduce){.roster-orbit,.roster-marker{animation:none}}
 .orbit-caption{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;justify-items:center;gap:16px;color:#defaf2;font-size:60px;font-weight:700;line-height:1.15;pointer-events:none}
 .orbit-caption .roster-count{font-size:200px;line-height:1;font-variant-numeric:tabular-nums;color:#fff}
 .zone-body.personal-countdown{padding:0;overflow:hidden;display:grid;place-items:center}
@@ -198,9 +198,10 @@
 .cube-player-body .numeric-entry-label{font-size:18px;white-space:nowrap;flex:none}.cube-player-body .numeric-entry-value{width:auto;min-width:54px}
 .cube-player-body .number-pad .key{font-size:27px}
 #floor:has(.roster-orbit){padding:0;border:0}
-.roster-orbit,.orbit-identity{will-change:transform;animation-name:orbit-spin}
-@keyframes orbit-spin{from{transform:rotate(0deg)}to{transform:rotate(360deg)}}
-.roster-spoke,.roster-marker{transition:transform .5s ease}
+.roster-orbit{will-change:rotate}
+.roster-marker{will-change:transform}
+@keyframes orbit-counter-spin{from{transform:rotate(calc(-1 * var(--angle)))}to{transform:rotate(calc(-1 * var(--angle) - 360deg))}}
+.roster-spoke{transition:transform .5s ease}
 .orbit-rank{font-size:var(--rank-size,28px);font-weight:var(--rank-weight,600);line-height:1.15;white-space:nowrap;color:var(--medal,#defaf2);font-variant-numeric:tabular-nums}
 .orbit-rank:empty{display:none}
 /* The floor and final scoreboards use the same settled competition rank, including ties. */
@@ -224,7 +225,7 @@
 .station-score>.station-player .scientist-avatar{width:58px;height:58px;border-width:3px;border-color:var(--rank-ink,#80e3d8)}
 .station-score>.station-player .scientist-name{max-width:82px;font-size:20px;line-height:22px;overflow:hidden;text-overflow:ellipsis}
 .station-score>.station-score-value{color:var(--rank-ink,#f4fbff);grid-column:2;grid-row:1;justify-self:end;font-size:min(48px,calc(164px / (1.25 + .6 * var(--total-length,4))));line-height:1;white-space:nowrap}
-@media(prefers-reduced-motion:reduce){.roster-orbit,.orbit-identity{animation:none}.roster-spoke,.roster-marker{transition:none}}
+@media(prefers-reduced-motion:reduce){.roster-orbit,.roster-marker{animation:none}.roster-spoke{transition:none}}
 .poker-body .poker-grid{gap:0;display:grid}
 .poker-grid.poker-memorizing::after{display:none}
 .poker-slot{display:grid;place-items:center;min-width:0;min-height:0;container-type:size}
@@ -333,11 +334,23 @@
 }
 .long-station .player-game-header{grid-template-columns:190px minmax(0,1fr);grid-template-rows:44px 60px 24px;align-content:center}
 .long-station .player-game-header>.player-game-title{grid-column:1/-1;grid-row:1;min-width:0;font-size:32px;line-height:34px;gap:10px}
-.long-station .player-game-header>.player-game-clock{grid-column:1/-1;grid-row:2;min-width:0;height:60px}
+.long-station .player-game-header>.player-game-clock{grid-column:2;grid-row:2;min-width:0;height:60px;justify-content:flex-end;text-align:right;padding-right:8px}
 .long-station .player-game-header>.zone-detail{grid-column:1/-1;grid-row:3;min-width:0;text-align:center}
 .long-station .player-game-header>.zone-detail{height:auto;line-height:1.12;white-space:normal;align-self:center;text-wrap:balance}
 .long-station .player-game-header.personal-maze-header{grid-template-rows:44px 64px}
-.long-station .player-game-header.sequence-game-header{grid-template-columns:150px minmax(0,1fr)}
+.long-station .player-game-header.sequence-game-header{grid-template-columns:210px minmax(0,1fr)}
+
+/* Keep the long-wall identity and clock in separate columns. The clock is
+   intentionally right aligned so the scientist name never shares its line. */
+.long-station .player-game-header>.zone-player-identity{grid-column:1;grid-row:2;min-width:0;overflow:visible}
+.long-station .player-game-header>.player-game-clock .sequence-hearts{justify-content:flex-end}
+
+/* The orbit is a single isolated compositor surface. This prevents the
+   continuously rotating floor roster from invalidating the game walls while
+   their timers and answer states update. */
+.roster-orbit-scene{contain:strict;isolation:isolate;transform:translateZ(0)}
+.roster-orbit,.roster-marker{backface-visibility:hidden}
+.roster-orbit{contain:layout paint;will-change:rotate}
 .zone-content.long-station.player-results-content>.zone-header:not(.personal-countdown-header){grid-template-columns:128px minmax(0,1fr);padding:5px 8px}
 .zone-content.player-results-content>.poker-hand-result{
   display:flex;flex-direction:column;justify-content:center;align-items:stretch;height:100%;gap:8px;padding:8px

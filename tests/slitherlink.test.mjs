@@ -14,6 +14,8 @@ import {
 } from '../src/slitherlink.mjs';
 import { slitherlinkBoardSvg, slitherlinkEdgeEndpoints } from '../public/slitherlink-board.mjs';
 import { getGameTutorial } from '../public/tutorial-content.mjs';
+import { stationGameConfig } from '../public/station-layout.mjs';
+import { slitherTargetAt } from '../src/slitherlink-touch.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rules = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/game-rules.v1.json'), 'utf8'));
@@ -85,6 +87,36 @@ function edgeMidpoint(edge, rect = config.boardRect, cols = 3, rows = 3) {
   const [[x1, y1], [x2, y2]] = edgeEndpoints(edge, cols, rows);
   return { x: rect.x + (x1 + x2) / 2 * rect.width / cols, y: rect.y + (y1 + y2) / 2 * rect.height / rows };
 }
+
+test('round-specific Slitherlink grids keep every touch target on its artwork for all player walls', () => {
+  for (const [round, size] of [[1,3],[2,4],[3,5]]) {
+    const engine = slitherEngine({ participants: Array.from({length:10},(_,i)=>`P${i+1}`), round, seed: 700+round });
+    const q = engine.state.currentRound.question;
+    assert.deepEqual([q.cols,q.rows],[size,size]);
+    for (const zone of engine.zones) {
+      const cfg = stationGameConfig('slitherlink', config, zone, 10);
+      for (let edge=0; edge<edgeCount(size,size); edge++) {
+        const [[x1,y1],[x2,y2]]=edgeEndpoints(edge,size,size);
+        const x=cfg.boardRect.x+(x1+x2)/2*cfg.boardRect.width/size;
+        const y=cfg.boardRect.y+(y1+y2)/2*cfg.boardRect.height/size;
+        assert.equal(slitherTargetAt(cfg,x,y,q.cols,q.rows),edge,`round ${round}, ${zone.id}, edge ${edge}`);
+      }
+      const expected = Object.fromEntries(Object.entries(engine.state.currentRound.players).map(([id,state])=>[id,{edges:[...state.edges],moves:state.moves}]));
+      const playerState=engine.state.currentRound.players[zone.id];
+      const edge=horizontalEdge(0,0,size);
+      const [[x1,y1],[x2,y2]]=edgeEndpoints(edge,size,size);
+      const x=cfg.boardRect.x+(x1+x2)/2*cfg.boardRect.width/size;
+      const y=cfg.boardRect.y+(y1+y2)/2*cfg.boardRect.height/size;
+      engine.coordinateAction(zone.id, x/640, y/640);
+      assert.notEqual(playerState.edges[edge],expected[zone.id].edges[edge],`${zone.id} round ${round} updates its own first edge`);
+      assert.equal(playerState.moves,expected[zone.id].moves+1);
+      for(const other of engine.zones.filter(item=>item.id!==zone.id)){
+        assert.deepEqual(engine.state.currentRound.players[other.id].edges,expected[other.id].edges,
+          `${zone.id} must not update ${other.id}`);
+      }
+    }
+  }
+});
 
 // Send complete TouchService frames through the production wall/CAD mapping.
 function wallTouchFixture(participants) {

@@ -16,7 +16,7 @@ const advance = (engine, ms) => { while (ms > 0) { const step = Math.min(1_000, 
 
 test('v65 uses the balanced round schedules and 50-point first-place totals', () => {
   assert.deepEqual(rules.games.solid_puzzle.firstPlacePointsByRound, [10, 10, 10, 10, 10]);
-  assert.deepEqual(rules.games.slitherlink.playSecondsByRound, [60, 120, 180]);
+  assert.deepEqual(rules.games.slitherlink.playSecondsByRound, [75, 120, 180]);
   assert.deepEqual(rules.games.slitherlink.firstPlacePointsByRound, [10, 15, 25]);
   assert.deepEqual(rules.games.minesweeper.firstPlacePointsByRound, [20, 30]);
   assert.equal(rules.games.memory_poker.memorySeconds + rules.games.memory_poker.selectionSeconds, 50);

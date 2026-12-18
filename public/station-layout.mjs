@@ -27,7 +27,10 @@ export function stationGameConfig(game,cfg,zone,count=0){
       autoRotateRect:rect(575,344,63,70)};
     if(long){
       controls.modelRect=rect(14,174,422,320);
-      controls.autoRotateRect=rect(444,448,188,66);
+      // Keep the toggle above the answer area with a clear visual/touch gap.
+      // The old y=448 placement ended at 514px and touched the 504/510px
+      // choice/keypad rows on the ten-player long wall.
+      controls.autoRotateRect=rect(444,420,188,66);
       if(game==='cube_count'){controls.numericEntryRect=rect(14,134,410,64);controls.numericKeypadRect=rect(8,510,624,bottom-510);}
       else controls.choiceGridRect=rect(8,504,624,bottom-504);
     }else if(scale<1&&game==='cube_count')controls.numericKeypadRect={...cfg.numericKeypadRect,height:bottom-cfg.numericKeypadRect.y};

@@ -837,16 +837,16 @@ function renderZoneResult(header, body, panel, data) {
   const answer = data.results?.[0]?.answer;
   const config = data.gameRules?.games?.[gameId] ?? {};
   if(gameId==='zero_sum_grid' && answer && (['target_sum_rectangles','rectangle_detective'].includes(question?.kind)||data.participantIds.length>=9)){
-    header.append(playerIdentity(panel.zoneId,'portrait','zone-result-identity'),el('div','zone-result-heading','本輪解答'),el('div','zone-result-detail','本輪獲得 '+(resultRow?.score??0)+' 分'));
+    header.append(playerIdentity(panel.zoneId,'portrait','zone-result-identity'),el('div','zone-result-heading','本輪解答'),resultPointsDetail('本輪獲得 ', resultRow?.score ?? 0, ' 分'));
     body.classList.add('ten-sum-result');body.append(renderGridQuestion(question,answer));return;
   }
   if(gameId==='cup_shuffle'){
-    header.append(playerIdentity(panel.zoneId,'portrait','zone-result-identity'),el('div','zone-result-heading','杯球揭曉'),el('div','zone-result-detail','本關獲得 '+(resultRow?.score??0)+' 分'));
+    header.append(playerIdentity(panel.zoneId,'portrait','zone-result-identity'),el('div','zone-result-heading','杯球揭曉'),resultPointsDetail('本關獲得 ', resultRow?.score ?? 0, ' 分'));
     body.append(cupBoard(question,panel.cups,0,config.cupExtra));return;
   }
   if(gameId==='memory_poker'){
     const rank=resultRow?.rank;
-    header.append(playerIdentity(panel.zoneId,'portrait','zone-result-identity'),el('div','zone-result-heading',rank?'本輪第 '+rank+' 名':'本輪未排名'),el('div','zone-result-detail','本輪獲得 '+(resultRow?.score ?? 0)+' 分'));
+    header.append(playerIdentity(panel.zoneId,'portrait','zone-result-identity'),el('div','zone-result-heading',rank?'本輪第 '+rank+' 名':'本輪未排名'),resultPointsDetail('本輪獲得 ', resultRow?.score ?? 0, ' 分'));
     body.classList.add('poker-hand-result');
     const lockFlash = el('div', 'poker-lock-flash', '已鎖定');
     lockFlash.setAttribute('aria-hidden', 'true');
@@ -863,7 +863,7 @@ function renderZoneResult(header, body, panel, data) {
   if (personalAnswer) {
     header.parentElement.classList.add('player-answer-content');
     header.append(playerIdentity(panel.zoneId, 'portrait', 'zone-result-identity'));
-    header.append(el('div', 'zone-result-heading', '本輪解答'), el('div', 'zone-result-detail', `本輪獲得 ${resultRow?.score ?? 0} 分`));
+    header.append(el('div', 'zone-result-heading', '本輪解答'), resultPointsDetail('本輪獲得 ', resultRow?.score ?? 0, ' 分'));
     if (question?.imageSet === 'v2') header.querySelector('.zone-result-heading').textContent += '　'+question.bankId;
     body.classList.add('player-answer-panel');
     if (gameId === 'slitherlink') {
@@ -967,24 +967,26 @@ function renderFloor(data, opening) {
   const ranked=[...ranks.values()].some(r=>r.roundsPlayed>0 || r.score>0);
   renderGameFloor(data, rotor.parentElement, ranks, ranked);
   for(const spoke of [...rotor.children])if(!ids.includes(spoke.dataset.id))spoke.remove();
-  const newIdentities = [];
+  const newMarkers = [];
   ids.forEach((id,i)=>{
     let spoke=rotor.querySelector('[data-id="'+id+'"]');
     if(!spoke){
       spoke=el('div','roster-spoke');spoke.dataset.id=id;const marker=el('div','roster-marker');
       const identity=playerIdentity(id,'portrait','orbit-identity');identity.prepend(el('strong','orbit-rank'));
       marker.append(identity);spoke.append(marker);rotor.append(spoke);
-      newIdentities.push(identity);
+      newMarkers.push(marker);
     }
     spoke.style.setProperty('--angle',(i*360/ids.length)+'deg');
     const rank = ranked ? ranks.get(id)?.rank : null;
     if (spoke.dataset.rank !== String(rank ?? 0)) spoke.dataset.rank = String(rank ?? 0);
     setTextIfChanged(spoke.querySelector('.orbit-rank'), rank ? '第 '+rank+' 名' : '');
   });
-  if (newIdentities.length) {
-    const time = rotor.getAnimations()[0]?.currentTime;
-    if (time != null) for (const identity of newIdentities) {
-      const spin = identity.getAnimations()[0];
+  if (newMarkers.length) {
+    // Every spoke and counter-spin starts from the same timeline so a join
+    // cannot leave one portrait tilted or one marker visibly behind.
+    const time = rotor.getAnimations()[0]?.currentTime ?? 0;
+    for (const marker of newMarkers) {
+      const spin = marker.getAnimations()[0];
       if (spin) spin.currentTime = time;
     }
   }
@@ -1515,6 +1517,12 @@ function resultScore(score, rank, added = false) {
   value.style.setProperty('--score-width', String(Math.max(2, text.length) * .66));
   value.setAttribute('aria-label', `${added ? '加' : ''}${score} 分`);
   return value;
+}
+
+function resultPointsDetail(prefix, score, suffix) {
+  const detail = el('div', 'zone-result-detail');
+  detail.append(document.createTextNode(prefix), el('strong', 'result-points', String(score)), document.createTextNode(suffix));
+  return detail;
 }
 
 function renderReservedArea(item) {
