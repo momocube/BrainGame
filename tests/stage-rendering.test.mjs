@@ -100,11 +100,11 @@ test('round results compare settled cumulative totals rather than round points o
   assert.deepEqual(cumulativeStandings({ participantIds: [] }), []);
 });
 
-test('round totals retain exact half points and handle all-zero, single-player and restored snapshots', () => {
-  assert.deepEqual(cumulativeStandings({participantIds:['P1'],playerViews:{P1:{score:1000.5}}}),
-    [{zoneId:'P1',score:1000.5,rank:1,leading:true,label:'目前領先'}]);
+test('round totals retain integer points and handle all-zero, single-player and restored snapshots', () => {
+  assert.deepEqual(cumulativeStandings({participantIds:['P1'],playerViews:{P1:{score:1001}}}),
+    [{zoneId:'P1',score:1001,rank:1,leading:true,label:'目前領先'}]);
   assert.ok(cumulativeStandings({participantIds:['P1','P2']}).every(row=>row.label==='並列領先'&&row.score===0));
-  assert.equal(cumulativeStandings({participantIds:['P1'],participants:{P1:{totalHalfPoints:17}}})[0].score,8.5);
+  assert.equal(cumulativeStandings({participantIds:['P1'],participants:{P1:{totalPoints:17}}})[0].score,17);
 });
 
 test('stage structure key ignores timer-only updates but detects player and question changes', () => {

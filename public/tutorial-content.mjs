@@ -63,9 +63,9 @@ const tutorials = {
         ? `先看公共牌，再記憶 ${number(config, 'memoryCards', 16)} 張牌 ${number(config, 'memorySeconds', 20)} 秒。`
         : `先記憶 ${number(config, 'memoryCards', 16)} 張牌 ${number(config, 'memorySeconds', 20)} 秒；灰牌顯示【即將揭曉公共牌】，此時不能選牌。`,
       `蓋牌後，${number(config, 'communityCards', 3)} 張公共牌原地亮起。選 ${number(config, 'selectedCardsRequired', 2)} 個位置並確認鎖定，組成 ${number(config, 'communityCards', 3) + number(config, 'selectedCardsRequired', 2)} 張牌。不同玩家可選同張。`,
-      "選滿者到時自動提交；少選者得 0 分。依德州牌型、點數比大小；同分平手，不比花色或選牌速度。"
+      "選滿者到時自動提交；少選者得 0 分。依德州牌型、點數比大小；同牌型先比牌面，完全相同時較早按確定者優先，截止自動送出者共享名次。"
     ],
-    schedule: `每輪共 ${number(config, "memorySeconds", 20) + number(config, "selectionSeconds", 37) + number(config, "revealCountdownSeconds", 3)} 秒：記憶 ${number(config, "memorySeconds", 20)} 秒・選牌 ${number(config, "selectionSeconds", 37)} 秒・揭曉 ${number(config, "revealCountdownSeconds", 3)} 秒・共 ${number(config, "rounds", 5)} 輪累積`
+    schedule: `每輪記憶 ${number(config, "memorySeconds", 20)} 秒・選牌 ${number(config, "selectionSeconds", 30)} 秒・比牌 ${number(config, "answerRevealSeconds", 10)} 秒・共 ${number(config, "rounds", 5)} 輪`
   }),
   map_view: (config) => config.questionMode === 'maze_locate' ? ({
     goal: config.answerMode === 'direct_map_cell'
@@ -108,7 +108,7 @@ const tutorials = {
       steps: [
         `記憶時間依輪次為 ${low}–${high} 秒；蓋牌後依輪次有 ${answerLow}–${answerHigh} 秒作答。`,
         `黑色空格不扣心。數字順序按錯扣 1 心，鎖答 ${number(config, "wrongAnswerLockSeconds", 2)} 秒；已經答對的數字保留，從下一個尚未答對的數字繼續。`,
-        `${number(config, "heartsPerRound", 3)} 顆心用完即淘汰；依序完成整串即可完成本輪。`
+        `${number(config, "heartsPerRound", 3)} 顆心用完即停止作答，但本輪仍會讓其他玩家用到倒數結束；依序完成整串即可完成本輪。`
       ],
       schedule: `共 ${number(config, "rounds", 10)} 輪・每輪記憶 ${low}–${high} 秒／作答 ${answerLow}–${answerHigh} 秒`
     };
@@ -125,11 +125,11 @@ const tutorials = {
   slitherlink: (config) => ({
     goal: "連接上下或左右相鄰的點，畫出唯一一個封閉圈。每個數字都要等於該格四邊的線段數。",
     steps: [
-      "數字是該格四邊的線數：0 不能畫，3 要畫三邊。兩格共用的邊兩邊都算；空白格不指定邊數。",
+      "三關盤面依序為 3×3、4×4、5×5。數字是該格四邊的線數：0 不能畫，3 要畫三邊；兩格共用的邊兩邊都算，空白格不指定邊數。",
       "左側「畫線」、右側「打叉」。同模式再點一次可擦除；想把叉改成線，先用「打叉」擦掉叉記。",
       "所有數字都符合，且所有線連成一圈才會自動完成。不能有斷線、分岔、交叉或第二個圈；不用經過每個點。"
     ],
-    schedule: `第 1–3 輪依序 60、120、180 秒・共 ${number(config, "rounds", 3)} 輪`
+    schedule: `3×3 → 4×4 → 5×5・依序 60、120、180 秒・共 ${number(config, "rounds", 3)} 輪`
   })
 };
 

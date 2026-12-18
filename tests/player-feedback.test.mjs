@@ -2,8 +2,8 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { countedScore, createFeedbackTimeline, confettiParticles } from '../public/player-feedback.mjs';
 
-test('score counts from previous total to exact new half-point total without overshoot', () => {
-  for (const [from,to] of [[0,7],[8,11.5],[10.5,11],[100,107.5],[2,2]]) {
+test('score counts from previous total to exact integer total without overshoot', () => {
+  for (const [from,to] of [[0,7],[8,11],[10,11],[100,107],[2,2]]) {
     assert.equal(countedScore(from,to,0),from);
     assert.equal(countedScore(from,to,1600),to);
     assert.equal(countedScore(from,to,9000),to);
@@ -11,7 +11,7 @@ test('score counts from previous total to exact new half-point total without ove
     for(let t=0;t<=1600;t+=16) {
       const value=countedScore(from,to,t);
       assert.ok(value>=previous && value<=to);
-      assert.equal(value*2,Math.round(value*2));
+      assert.equal(value,Math.round(value));
       previous=value;
     }
   }

@@ -43,7 +43,7 @@ const GAME_ENUM_FIELDS = {
   },
   memory_sequence: {
     variantStrategy: ['identity_horizontal_vertical_both_mirrors'],
-    endCondition: ['all_finished_or_eliminated_or_deadline'],
+    endCondition: ['all_finished_or_deadline'],
     ranking: ['finished_time_then_best_prefix_desc_then_first_reached_time']
   },
   slitherlink: {
@@ -188,12 +188,10 @@ function validateCommon(common) {
     'formula', 'ties', 'storageUnitsPerPoint', 'normalizeAcrossGameTypes',
     'gameSetBonusPoints', 'unrankedIncompletePoints', 'sessionScoreTies'
   ], 'common.scoring');
-  if (!['participant_count_minus_rank', 'configured_first_place_linear'].includes(scoring.formula) || scoring.ties !== 'average_occupied_rank_points' ||
+  if (!['participant_count_minus_rank', 'configured_first_place_linear'].includes(scoring.formula) ||
+      !['average_occupied_rank_points', 'same_occupied_rank_points'].includes(scoring.ties) ||
       scoring.sessionScoreTies !== 'shared_rank') throw new Error('common.scoring 使用不支援的計分方式');
-  assertInteger(scoring.storageUnitsPerPoint, 'common.scoring.storageUnitsPerPoint', 2, 1000);
-  if (scoring.storageUnitsPerPoint % 2 !== 0) {
-    throw new Error('common.scoring.storageUnitsPerPoint 必須是偶數，才能精確儲存半分並列積分');
-  }
+  assertInteger(scoring.storageUnitsPerPoint, 'common.scoring.storageUnitsPerPoint', 1, 1000);
   assertInteger(scoring.gameSetBonusPoints, 'common.scoring.gameSetBonusPoints', 0, 10000);
   assertInteger(scoring.unrankedIncompletePoints, 'common.scoring.unrankedIncompletePoints', 0, 10000);
   assertBoolean(scoring.normalizeAcrossGameTypes, 'common.scoring.normalizeAcrossGameTypes');
@@ -453,8 +451,11 @@ function validateGameStructure(gameId, config, rulesVersion) {
       throw new Error('數迴需全員共用同一題，且叉叉只作記號、不影響完成判定');
     }
     const rect = config.boardRect;
-    if (rect.width * config.boardRows !== rect.height * config.boardColumns) {
-      throw new Error('數迴棋盤格必須是正方形');
+    if (rect.width !== rect.height) throw new Error('數迴棋盤必須是正方形');
+    if (config.boardColumnsByRound && (!Array.isArray(config.boardColumnsByRound) ||
+        config.boardColumnsByRound.length !== config.rounds ||
+        config.boardColumnsByRound.some((size, i) => !Number.isInteger(size) || size < 3 || size > 7 || size !== config.boardRowsByRound?.[i]))) {
+      throw new Error('數迴每輪盤面尺寸必須是 3 到 7 的相同列數與行數');
     }
     if (rect.y < 128) throw new Error('數迴棋盤不可進入第 9、10 排狀態區');
     if(config.tapCycle==='selected_mark_toggle') {
@@ -556,6 +557,7 @@ function assertBands(gameId, config) {
   if (!Array.isArray(bands) || !bands.length) throw new Error(`${gameId} 缺少難度級距`);
   let nextRound = 1;
   for (const [index, band] of bands.entries()) {
+    const bandStart = nextRound;
     if (!isRecord(band)) throw new Error(`${gameId} 第 ${index + 1} 個難度級距格式錯誤`);
     assertInteger(band.firstRound, `${gameId}.difficultyBands.firstRound`, 1, config.rounds);
     assertInteger(band.lastRound, `${gameId}.difficultyBands.lastRound`, band.firstRound, config.rounds);
@@ -598,7 +600,9 @@ function assertBands(gameId, config) {
         throw new Error('迷宮定位每個難度級距必須指定 easy、medium 或 hard');
       }
     } else if (gameId === 'slitherlink') {
-      const cells = config.boardColumns * config.boardRows;
+      const cols = config.boardColumnsByRound?.[bandStart - 1] ?? config.boardColumns;
+      const rows = config.boardRowsByRound?.[bandStart - 1] ?? config.boardRows;
+      const cells = cols * rows;
       assertInteger(band.cluesMin, 'slitherlink.cluesMin', 0, cells);
       assertInteger(band.cluesMax, 'slitherlink.cluesMax', band.cluesMin, cells);
       assertInteger(band.regionCellsMin, 'slitherlink.regionCellsMin', 2, cells - 1);
@@ -669,7 +673,7 @@ export function getEditableRuleSettings(rules) {
 
 // Preserve compatible staff preferences when upgrading the old mine and grid schedules.
 export function applySavedRuleSettings(rules, settings) {
-  const versions = ['1.0.27','1.0.28','1.0.29','1.0.30','1.0.31','1.0.32','1.0.33','1.0.34','1.0.35','1.0.36','1.0.37','1.0.38','1.0.39','1.0.40'];
+  const versions = ['1.0.27','1.0.28','1.0.29','1.0.30','1.0.31','1.0.32','1.0.33','1.0.34','1.0.35','1.0.36','1.0.37','1.0.38','1.0.39','1.0.40','1.0.41'];
   const from = versions.indexOf(settings?.rulesVersion), to = versions.indexOf(rules.rulesVersion);
   if (to >= 2 && from >= 0 && from < to && isRecord(settings.games)) {
     const games = { ...settings.games };

@@ -61,7 +61,7 @@ export function createStageSnapshot(engine, rules, zones) {
     const participant = engine.state.participants[zone.id];
     return [zone.id, {
       zoneId: zone.id, name: playerName(zone.id), character: scientistForPlayer(zone.id), joined: Boolean(participant),
-      ready: Boolean(participant?.ready), score: (participant?.totalHalfPoints ?? 0) / 2
+      ready: Boolean(participant?.ready), score: participant?.totalPoints ?? 0
     }];
   }));
   if (!sourceRound || ['paused', 'resume_countdown'].includes(engine.state.phase)) {

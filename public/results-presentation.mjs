@@ -12,7 +12,7 @@ export function stageStandings(data) {
   const totals=new Map((data.finalRankings??[]).map(row=>[row.zoneId,row]));
   return rankScores((data.participantIds??[...totals.keys()]).map(zoneId=>{
     const row=totals.get(zoneId), player=data.participants?.[zoneId];
-    return {zoneId,score:row?.score??data.playerViews?.[zoneId]?.score??(player?.totalHalfPoints??0)/2,
+    return {zoneId,score:row?.score??data.playerViews?.[zoneId]?.score??(player?.totalPoints??0),
       roundsPlayed:row?.roundsPlayed??player?.roundsPlayed??0};
   }));
 }

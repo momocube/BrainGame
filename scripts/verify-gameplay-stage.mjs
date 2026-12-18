@@ -53,7 +53,7 @@ field.wallBatch.push(snap(batch));
 const scoreEngine=start('slitherlink',8),scorePlayers=Object.values(scoreEngine.state.participants);
 field.scoreStates=[snap(scoreEngine)];
 for(const totals of [[2469,42,37,30,23,18,8,0],[12,42,37,37,23,18,8,2470]]){
-  scorePlayers.forEach((player,i)=>{player.totalHalfPoints=totals[i];player.roundsPlayed++;});
+  scorePlayers.forEach((player,i)=>{player.totalPoints=totals[i];player.roundsPlayed++;});
   field.scoreStates.push(snap(scoreEngine));
 }
 const tickPoker=start('memory_poker',8);field.timerProbe=[snap(tickPoker)];tickPoker.tick(1000);field.timerProbe.push(snap(tickPoker));
@@ -66,7 +66,7 @@ lockedMaze.act('P1',{type:'confirm'});field.lockedMaze=snap(lockedMaze);lockedMa
 field.maze9=snap(maze9);field.maze9Answer=maze9.state.currentRound.question.correct;field.maze1=snap(start('map_view',1));
 field.floorGames=Object.keys(rules.games).map((game,i)=>{
   const engine=start(game,i+1);
-  Object.values(engine.state.participants).forEach((p,j)=>{p.totalHalfPoints=[25,22,17,17,8,4,3,0][j];p.roundsPlayed=3;});
+  Object.values(engine.state.participants).forEach((p,j)=>{p.totalPoints=[25,22,17,17,8,4,3,0][j];p.roundsPlayed=3;});
   return snap(engine);
 });
 for(const game of ['cube_count','solid_puzzle','map_view']){

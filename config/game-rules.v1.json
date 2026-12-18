@@ -1,5 +1,5 @@
 {
-  "rulesVersion": "1.0.40",
+  "rulesVersion": "1.0.41",
   "status": "prototype_in_progress",
   "updatedAt": "2026-12-18",
   "common": {
@@ -28,8 +28,8 @@
     "earlyFinishEvaluation": "after_processing_entire_input_batch",
     "scoring": {
       "formula": "configured_first_place_linear",
-      "ties": "average_occupied_rank_points",
-      "storageUnitsPerPoint": 2,
+      "ties": "same_occupied_rank_points",
+      "storageUnitsPerPoint": 1,
       "normalizeAcrossGameTypes": true,
       "gameSetBonusPoints": 0,
       "unrankedIncompletePoints": 0,
@@ -497,8 +497,8 @@
       "memoryGridColumns": 4,
       "memoryGridRows": 4,
       "memorySeconds": 20,
-      "selectionSeconds": 37,
-      "revealCountdownSeconds": 3,
+      "selectionSeconds": 30,
+      "revealCountdownSeconds": 0,
       "communityCards": 3,
       "communityCardsVisibleDuringMemory": false,
       "selectedCardsRequired": 2,
@@ -531,7 +531,8 @@
       "endCondition": "fixed_phase_schedule",
       "ranking": "standard_five_card_high_hand_with_kickers",
       "suitsBreakTies": false,
-      "selectionSpeedBreaksTies": false,
+      "selectionSpeedBreaksTies": true,
+      "answerRevealSeconds": 10,
       "aceLowStraightAllowed": true,
       "wrapAroundStraightAllowed": false,
       "communityRevealSeconds": 0,
@@ -706,28 +707,28 @@
       ],
       "memorySecondsByRound": [
         5,
-        5,
-        6,
         6,
         7,
-        7,
-        8,
         8,
         9,
-        10
+        11,
+        12,
+        13,
+        14,
+        15
       ],
       "answerSeconds": 24,
       "answerSecondsByRound": [
         12,
-        13,
         14,
-        15,
         16,
         18,
-        19,
-        21,
+        20,
         22,
-        24
+        24,
+        26,
+        28,
+        30
       ],
       "heartsPerRound": 3,
       "heartDisplayRowsOneBased": [
@@ -744,7 +745,7 @@
       "previouslyCompletedCellCountsAsError": true,
       "retainBestPrefixOnError": true,
       "variantStrategy": "identity_horizontal_vertical_both_mirrors",
-      "endCondition": "all_finished_or_eliminated_or_deadline",
+      "endCondition": "all_finished_or_deadline",
       "ranking": "finished_time_then_best_prefix_desc_then_first_reached_time",
       "remainingHeartsBreakTies": false,
       "zeroProgressPoints": 0,
@@ -767,8 +768,18 @@
       "questionBank": "v1",
       "rounds": 3,
       "playSeconds": 180,
-      "boardColumns": 5,
-      "boardRows": 5,
+      "boardColumns": 3,
+      "boardRows": 3,
+      "boardColumnsByRound": [
+        3,
+        4,
+        5
+      ],
+      "boardRowsByRound": [
+        3,
+        4,
+        5
+      ],
       "boardRect": {
         "x": 152,
         "y": 216,
@@ -798,19 +809,19 @@
         {
           "firstRound": 1,
           "lastRound": 1,
-          "cluesMin": 12,
-          "cluesMax": 14,
-          "regionCellsMin": 9,
-          "regionCellsMax": 14,
+          "cluesMin": 3,
+          "cluesMax": 6,
+          "regionCellsMin": 3,
+          "regionCellsMax": 7,
           "deductionTrialDepth": 0
         },
         {
           "firstRound": 2,
           "lastRound": 2,
-          "cluesMin": 10,
-          "cluesMax": 12,
-          "regionCellsMin": 10,
-          "regionCellsMax": 16,
+          "cluesMin": 6,
+          "cluesMax": 10,
+          "regionCellsMin": 6,
+          "regionCellsMax": 13,
           "deductionTrialDepth": 0
         },
         {

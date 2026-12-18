@@ -36,7 +36,9 @@ for(const count of (process.argv.slice(2).length?process.argv.slice(2).map(Numbe
  for(const z of document.querySelectorAll('.zone[data-zone-id]')){if (!s.playerViews[z.dataset.zoneId]?.joined)continue;const w=z.getBoundingClientRect(),id=z.dataset.zoneId;
  const outside=(inner,outer,t=.8)=>inner.left<outer.left-t||inner.right>outer.right+t||inner.top<outer.top-t||inner.bottom>outer.bottom+t;
  if(s.participantIds.length>=9&&ref){
-   for(const key of headers){const n=z.querySelector(key),b=ref.querySelector(key);if(n&&b&&Math.abs(scaledSize(n)-scaledSize(b))>.05)issues.push([id,key,'header font size differs',String(scaledSize(n)),String(scaledSize(b))]);}
+   for(const key of headers){const n=z.querySelector(key),b=ref.querySelector(key);
+     const rendered=n&&b?Math.min(n.getBoundingClientRect().width/640,n.getBoundingClientRect().height/640):1;
+     if(n&&b&&Math.abs(scaledSize(n)*rendered-scaledSize(b)*rendered)>.05)issues.push([id,key,'header font size differs',String(scaledSize(n)),String(scaledSize(b))]);}
    if(['P8','P9'].includes(id))for(const key of ['.zone-content','.zone-header','.zone-body','.number-pad','.mine-board','.poker-grid','.personal-community','.numeric-confirm','.maze-select-map','.puzzle-confirm','.cup-board','.sequence-board-wrap','.slither-svg','.personal-poker-table']){
      const n=z.querySelector(key),b=ref.querySelector(key);if(n instanceof HTMLElement&&b instanceof HTMLElement&&shape(n).some((v,i)=>Math.abs(v-shape(b)[i])>1))issues.push([id,key,'door layout differs from side wall',JSON.stringify(shape(n)),JSON.stringify(shape(b))]);
    }

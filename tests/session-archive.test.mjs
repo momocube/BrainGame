@@ -16,15 +16,15 @@ function state(sessionId, startedAt, phase = 'lobby') {
     sessionElapsedMs: 125_000, sessionExpired: phase === 'final_results',
     participantIds: ['P1', 'P2'],
     participants: {
-      P1: { zoneId: 'P1', joinedAt: startedAt, totalHalfPoints: 4, roundsPlayed: 1 },
-      P2: { zoneId: 'P2', joinedAt: startedAt, totalHalfPoints: 2, roundsPlayed: 1 }
+      P1: { zoneId: 'P1', joinedAt: startedAt, totalPoints: 4, roundsPlayed: 1 },
+      P2: { zoneId: 'P2', joinedAt: startedAt, totalPoints: 2, roundsPlayed: 1 }
     },
     results: [{
       roundId: 'round-1', gameId: 'zero_sum_grid', gameName: '數字方格', round: 1,
       reason: 'n_minus_one_correct', elapsedMs: 12_500, participantCount: 2,
       rows: [
-        { zoneId: 'P1', rank: 1, pointsHalf: 4, score: 2, completed: true, elapsedMs: 12_000, mineHits: 0 },
-        { zoneId: 'P2', rank: 2, pointsHalf: 2, score: 1, completed: true, elapsedMs: 12_500, mineHits: 0 }
+        { zoneId: 'P1', rank: 1, points: 4, score: 2, completed: true, elapsedMs: 12_000, mineHits: 0 },
+        { zoneId: 'P2', rank: 2, points: 2, score: 1, completed: true, elapsedMs: 12_500, mineHits: 0 }
       ],
       answer: { count: 7, blocks: [[0, 0]] }
     }]
@@ -60,7 +60,7 @@ test('session archives preserve completed sessions and provide a spreadsheet-fri
   assert.equal(sessions[0].sessionId, SESSION_B, 'newest sessions appear first');
   assert.equal(sessions[1].roundCount, 1);
   assert.equal(store.get(SESSION_A).participants[0].name, '上方玩家');
-  assert.equal(store.get(SESSION_A).finalRankings[0].score, 2);
+  assert.equal(store.get(SESSION_A).finalRankings[0].score, 4);
   assert.equal(store.get(SESSION_A).rulesVersion, '1.0.0');
   assert.deepEqual(store.get(SESSION_A).roundSnapshots[0].question, { cells: [1, -1], answers: [[0, 0]] });
   assert.equal(store.get(SESSION_A).roundSnapshots[0].questionId, 'question-sha256-id');
@@ -70,8 +70,8 @@ test('session archives preserve completed sessions and provide a spreadsheet-fri
   const csv = store.csv(SESSION_A);
   assert.ok(csv.startsWith('\uFEFFsession_id,started_at'));
   assert.match(csv, /數字方格/);
-  assert.match(csv, /P1,上方玩家,1,2,1/);
-  assert.match(csv, /P2,左側玩家 A,2,1,1/);
+  assert.match(csv, /P1,上方玩家,1,4,1/);
+  assert.match(csv, /P2,左側玩家 A,2,2,1/);
   assert.match(csv, /question-sha256-id,305419896,mulberry32-v1,1\.0\.0,1\.0\.0/);
 });
 

@@ -377,5 +377,14 @@ export function slitherlinkEdgeAt(x, y, rect, cols, rows, {
   const dh = distanceToSegment(gx, gy, hc, hr, hc + 1, hr);
   const dv = distanceToSegment(gx, gy, vc, vr, vc, vr + 1);
   if (Math.min(dh, dv) > maxDistanceCells || Math.abs(dh - dv) < tieToleranceCells) return null;
+  // Keep an unambiguous near-midpoint tap stable. With only a few large cells,
+  // a small physical drift can otherwise cross the exact nearest-edge boundary
+  // and toggle the previous line off again.
+  if (Math.abs(dh - dv) <= 0.1) {
+    const cellWidth = rect.width / cols, cellHeight = rect.height / rows;
+    const dx = (gx - Math.floor(gx) - 0.5) * cellWidth;
+    const dy = (gy - Math.floor(gy) - 0.5) * cellHeight;
+    return Math.abs(dy) <= Math.abs(dx) ? horizontalEdge(hr, hc, cols) : verticalEdge(vr, vc, cols, rows);
+  }
   return dh < dv ? horizontalEdge(hr, hc, cols) : verticalEdge(vr, vc, cols, rows);
 }

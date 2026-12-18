@@ -36,7 +36,7 @@ for (const [game,book] of [['cube_count','數格子'],['solid_puzzle','立體拼
     for(let run=0;run<10;run++){
       e.selectGame(game);e.confirmGameSelection();e.startAfterTutorial();
       let previous=0,set;
-      for(let round=1;round<=10;round++){
+      for(let round=1;round<=5;round++){
         advance(e,3000);
         const q=e.state.currentRound.question, ref=reviewed.find(r=>r.id===q.bankId);
         if (round===1) {set=q.set;assert.ok(!sets.has(set));sets.add(set);}
@@ -73,7 +73,7 @@ for (const [game,book] of [['cube_count','數格子'],['solid_puzzle','立體拼
       }
       assert.equal(e.state.phase,'lobby');
     }
-    assert.equal(played.size,100);assert.equal(sets.size,10);
+    assert.equal(played.size,50);assert.equal(sets.size,10);
   });
   test(game+' replays its interrupted reviewed round even with a different seed',()=>{
     let e=new GameEngine({rules,zones,seedFactory:()=>17});e.startSession({initialPlayerCount:1});
@@ -91,7 +91,7 @@ for (const [game,book] of [['cube_count','數格子'],['solid_puzzle','立體拼
     const played = new Set();
     for (let run=0;run<10;run++) {
       engine.selectGame(game); engine.confirmGameSelection(); engine.startAfterTutorial();
-      for (let round=1;round<=10;round++) {
+      for (let round=1;round<=5;round++) {
         advance(engine,3000);
         const question = engine.state.currentRound.question;
         assert.ok(!played.has(question.bankId));
@@ -119,7 +119,7 @@ for (const [game,book] of [['cube_count','數格子'],['solid_puzzle','立體拼
         engine.finishRound('time'); advance(engine,5000);
       }
     }
-    assert.equal(played.size,100);
+    assert.equal(played.size,50);
   });
 }
 
@@ -146,14 +146,14 @@ test('v46 recovery keeps old models while staff time settings migrate to the rev
   preferences.games.solid_puzzle.playSeconds=45;preferences.games.cube_count.playSeconds=70;
   const migrated=applySavedRuleSettings(rules,preferences);
   for(const game of Object.keys(v46Spatial)){
-    assert.equal(migrated.games[game].imageBank,'progressive_v2');assert.equal(migrated.games[game].rounds,10);
-    assert.equal(migrated.games[game].playSeconds,preferences.games[game].playSeconds);
+    assert.equal(migrated.games[game].imageBank,'progressive_v2');assert.equal(migrated.games[game].rounds,5);
+    assert.equal(migrated.games[game].playSeconds,rules.games[game].playSeconds);
     let e=new GameEngine({rules:old,zones,seedFactory:()=>17});e.startSession({initialPlayerCount:1});
     e.selectGame(game);e.confirmGameSelection();e.startAfterTutorial();advance(e,3000);e.finishRound('time');
     const id=e.state.currentRound.question.bankId;
     e=new GameEngine({rules:migrated,zones,initialState:structuredClone(e.state),seedFactory:()=>17});
     assert.equal(e.rules.games[game].imageBank,'v1');assert.equal(e.state.currentRound.question.bankId,id);
-    assert.ok(spatialImagePath(id).startsWith('/spatial-bank/v1/'));advance(e,5000);advance(e,3000);
+    assert.ok(spatialImagePath(id).startsWith('/spatial-bank/v1/'));e.tick(e.state.resultRemainingMs);
     assert.equal(e.state.currentRound.question.imageSet,'v1');
   }
 });

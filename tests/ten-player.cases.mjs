@@ -9,6 +9,7 @@ import {stationViewport,stationGameConfig,sumStationLayout} from '../public/stat
 import {createStationCheck} from '../src/station-check.mjs';
 import {createSessionArchiveStore,sessionToCsv} from '../src/session-archive.mjs';
 import {slitherSample} from '../src/slitherlink-touch.mjs';
+import {edgeCount} from '../src/slitherlink.mjs';
 import {answerAt,slotPoint,confirmRect} from '../public/cup-layout.mjs';
 const json=n=>JSON.parse(fs.readFileSync(new URL('../config/'+n+'.json',import.meta.url),'utf8'));
 const rules=json('game-rules.v1'),zones={...json('player-zones.704'),profilePlan:json('player-layouts.704')},venue=json('venue-704');
@@ -41,12 +42,14 @@ for(const n of [9,10]){
  test(n+' simultaneous palms select cups and tie across all walls, scores survive resume and CSV',()=>{
   const e=engine(n);enter(e,'cup_shuffle');const q=e.state.currentRound.question;advance(e,answerAt(q));for(const i of q.solution)tapAll(e,z=>slotPoint(q.rows,i,stationGameConfig("cup_shuffle",rules.games.cup_shuffle,z,n).cupExtra));
   tapAll(e,{x:320,y:584});assert.equal(e.state.phase,'playing');tapAll(e,{x:320,y:confirmRect.y+confirmRect.height/2});assert.equal(e.state.phase,'round_results');const rows=e.state.results[0].rows;
-  assert.deepEqual(rows.map(x=>[x.rank,x.score]),Array.from({length:n},()=>[1,n]));
+  // A simultaneous first-place tie gives every tied player the full first-place score.
+  assert.deepEqual(rows.map(x=>[x.rank,x.score]),Array.from({length:n},()=>[1,10]));
   const restored=new GameEngine({rules,zones});restored.restoreSession(structuredClone(e.state));assert.deepEqual(restored.state.results,e.state.results);assert.equal(restored.zones.length,n);
   const d=fs.mkdtempSync(path.join(os.tmpdir(),'704-ten-csv-'));try{const store=createSessionArchiveStore({dataDir:d,zones:[],rules});store.save(e.state);const csv=sessionToCsv(store.get(e.state.sessionId));for(const id of e.state.participantIds)assert.ok(csv.includes(id),id);}finally{fs.rmSync(d,{recursive:true,force:true});}
  });
- test(n+' stations: sensor lattice covers 9×9 maze, 10×10 mines, and all 60 loop edges on every wall',()=>{
+ test(n+' stations: sensor lattice covers 9×9 maze, 10×10 mines, and every loop edge on every wall',()=>{
   const e=engine(n);enter(e,'slitherlink');
+  const loopEdges=edgeCount(e.state.currentRound.question.cols,e.state.currentRound.question.rows);
   // A touch must be interpreted with the active game's viewport, as it is at the venue.
   const mapEngine=engine(n),mineEngine=engine(n);enter(mapEngine,'map_view');enter(mineEngine,'minesweeper');
   const cells=new Map(e.zones.map(z=>[z.id,{map:new Set(),mine:new Set(),edge:new Set(),confirm:new Set()}]));
@@ -64,7 +67,7 @@ for(const n of [9,10]){
     }
     const cfg=rules.games.slitherlink,b=e.boardTouchPosition({face,px},cfg),k=slitherSample(stationGameConfig('slitherlink',cfg,z,n),rules.common.layout,b).target;if(Number.isInteger(k))t.edge.add(k);
   }
-  for(const [id,t] of cells)assert.deepEqual([t.map.size,t.mine.size,t.edge.size,t.confirm.size],[81,100,60,2],id);
+  for(const [id,t] of cells)assert.deepEqual([t.map.size,t.mine.size,t.edge.size,t.confirm.size],[81,100,loopEdges,2],id);
  });
  test(n+' station check: all player-facing corners are distinct, entrance never assigned',()=>{
   const e=engine(n),check=createStationCheck(zones,n);for(const z of e.zones){const hits=new Set();for(const u of [.125,.875])for(const v of [.125,.875]){

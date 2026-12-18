@@ -362,7 +362,7 @@ function renderZone(zone, view, data, communityRow, rotationCanvas) {
     renderZoneResult(header, body, panel, data); return node;
   }
   if (data.phase !== 'playing' || !data.currentRound) {
-    header.append(el('div', 'zone-head', `累積 ${(panel.score ?? 0).toFixed(1)} 分`));
+    header.append(el('div', 'zone-head', `累積 ${Math.round(panel.score ?? 0)} 分`));
     body.classList.add('zone-body-centered'); return node;
   }
   const round = data.currentRound, q = round.question ?? {};
@@ -848,6 +848,9 @@ function renderZoneResult(header, body, panel, data) {
     const rank=resultRow?.rank;
     header.append(playerIdentity(panel.zoneId,'portrait','zone-result-identity'),el('div','zone-result-heading',rank?'本輪第 '+rank+' 名':'本輪未排名'),el('div','zone-result-detail','本輪獲得 '+(resultRow?.score ?? 0)+' 分'));
     body.classList.add('poker-hand-result');
+    const lockFlash = el('div', 'poker-lock-flash', '已鎖定');
+    lockFlash.setAttribute('aria-hidden', 'true');
+    body.append(lockFlash);
     const personal=el('div','personal-poker-hand');
     const pokerLabel = resultRow?.pokerHand ? `${resultRow.pokerHand.name}${resultRow.deadlineOneCard ? '（截止單牌）' : ''}` : '未選滿牌';
     personal.append(el('strong','round-completion-label',pokerLabel));

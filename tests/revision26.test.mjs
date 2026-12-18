@@ -51,13 +51,13 @@ test('poker plays five complete rounds and accumulates each player score',()=>{
  for(let round=1;round<=c.rounds;round++){
   assert.equal(e.state.currentRound.round,round);e.tick(c.memorySeconds*1000);
   for(const id of e.state.participantIds){for(const index of [0,1])e.act(id,{type:'toggle_card',index});e.act(id,{type:'confirm'});}
-  e.tick((c.selectionSeconds+c.revealCountdownSeconds)*1000);assert.equal(e.state.phase,'round_results');
+  e.tick(c.selectionSeconds*1000);assert.equal(e.state.phase,'round_results');
   for(const row of e.state.results[0].rows){assert.equal(row.completed,true);assert.equal(row.pokerHand.labels.length,5);scores[row.zoneId]+=row.score;}
-  e.tick(rules.common.roundResultsSeconds*1000);
+  e.tick(e.state.resultRemainingMs);
   if(round<c.rounds)e.tick(rules.common.countdownSeconds*1000);
  }
  assert.equal(e.state.phase,'lobby');assert.equal(e.state.results.length,c.rounds);
- for(const id of e.state.participantIds){assert.equal(e.state.participants[id].roundsPlayed,c.rounds);assert.equal(e.state.participants[id].totalHalfPoints / 2,scores[id]);}
+ for(const id of e.state.participantIds){assert.equal(e.state.participants[id].roundsPlayed,c.rounds);assert.equal(e.state.participants[id].totalPoints,scores[id]);}
 });
 
 test('personal answers stay hidden until results, then remain for exactly five seconds',()=>{

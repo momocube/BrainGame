@@ -7,7 +7,10 @@ export function stationViewport(zone,game) {
   // The body uses the original design coordinates (its first control is at y=128).
   // Reserve a full-size header above it without scaling labels or separating touch from artwork.
   // The maze uses only two header rows. Give the third row to the corridor.
-  const inset=long?32:0, header=long?(['map_view','slitherlink'].includes(game)?108:144)/scale:128;
+  // Long-wall stations are the same 640px design height after scaling. Keep
+  // the full header at the top so the banner and controls line up with the
+  // other walls instead of leaving a blank lower strip.
+  const inset=0, header=long?(['map_view','slitherlink'].includes(game)?128:144)/scale:128;
   const top=inset+header-128;
   return {scale,top,long,header,inset,height:h/scale-top};
 }
@@ -23,10 +26,10 @@ export function stationGameConfig(game,cfg,zone,count=0){
       modelRotateButtons:legacyButtons?cfg.modelRotateButtons.map(b=>({...b,rect:{...b.rect,y:b.rect.y+66}})):cfg.modelRotateButtons,
       autoRotateRect:rect(575,344,63,70)};
     if(long){
-      controls.modelRect=rect(6,211,430,309);
+      controls.modelRect=rect(14,174,422,320);
       controls.autoRotateRect=rect(444,448,188,66);
-      if(game==='cube_count'){controls.numericEntryRect=rect(8,134,425,64);controls.numericKeypadRect=rect(8,538,624,bottom-538);}
-      else controls.choiceGridRect=rect(8,532,624,bottom-532);
+      if(game==='cube_count'){controls.numericEntryRect=rect(14,134,410,64);controls.numericKeypadRect=rect(8,510,624,bottom-510);}
+      else controls.choiceGridRect=rect(8,504,624,bottom-504);
     }else if(scale<1&&game==='cube_count')controls.numericKeypadRect={...cfg.numericKeypadRect,height:bottom-cfg.numericKeypadRect.y};
     return controls;
   }
@@ -43,7 +46,9 @@ export function stationGameConfig(game,cfg,zone,count=0){
   }
   if(scale>=1)return cfg;
   if(game==='slitherlink'){
-    const size=long?470:Math.ceil(335/scale),top=long?200:217,tools=top+size+(long?8:20);
+    // Leave room below the board for its endpoint circles. The rule note sits
+    // between the three controls and must not cover a clue or board vertex.
+    const size=long?470:Math.ceil(335/scale),top=long?200:217,tools=top+size+(long?28:20);
     if(long)return {...cfg,boardViewHeight:height-128,boardRect:rect((640-size)/2,top,size,size),
       clearRect:rect(8,tools,132,70),ruleNoteRect:rect(148,tools,344,70),undoRect:rect(500,tools,132,70)};
     return {...cfg,boardViewHeight:height-128,boardRect:rect((640-size)/2,top,size,size),clearRect:rect(48,tools,223,65),undoRect:rect(369,tools,223,65)};

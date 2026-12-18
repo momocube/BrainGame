@@ -37,12 +37,13 @@ test('all locking games use five seconds and old overrides cannot restore longer
     assert.equal(legacy.games[id].wrongAnswerLockSeconds, undefined);
     legacy.games[id].wrongAnswerLockSeconds = 15;
   }
-  legacy.games.zero_sum_grid.playSeconds = 90;
+  const fixedFields = getEditableRuleSettings(defaults);
+  assert.equal(Object.hasOwn(fixedFields.games.zero_sum_grid, 'playSeconds'), false);
   const result = applyEditableRuleSettings(defaults, legacy);
   for (const id of ['zero_sum_grid', 'cube_count', 'solid_puzzle', 'map_view']) assert.equal(result.games[id].wrongAnswerLockSeconds, 5);
-  assert.equal(result.games.zero_sum_grid.playSeconds, 90);
+  assert.equal(result.games.zero_sum_grid.playSeconds, defaults.games.zero_sum_grid.playSeconds);
   assert.equal(result.games.minesweeper.wrongAnswerLockSeconds, 3);
-  assert.equal(result.games.memory_sequence.wrongAnswerLockSeconds, 0);
+  assert.equal(result.games.memory_sequence.wrongAnswerLockSeconds, 2);
 });
 
 test('memory sequence distinguishes empty cells and wrong-order repeats while accepting legacy snapshots', () => {
@@ -126,7 +127,7 @@ test('game rules reject disabling every game and unsupported structural edits', 
 test('round counts stay aligned with per-round arrays and difficulty bands', () => {
   const missingRound = getEditableRuleSettings(defaults);
   missingRound.games.minesweeper.rounds = 6;
-  assert.throws(() => applyEditableRuleSettings(defaults, missingRound), /必須恰好包含 6 輪設定/);
+  assert.throws(() => applyEditableRuleSettings(defaults, missingRound), /不允許從後台修改/);
 
   const gap = structuredClone(defaults);
   gap.games.cube_count.difficultyBands[1].firstRound = 1;
@@ -147,8 +148,7 @@ test('common timing, scoring, and input geometry reject malformed runtime settin
   const cases = [
     [rules => { rules.common.sessionDurationSeconds = 0; }, /common.sessionDurationSeconds/],
     [rules => { rules.common.scoring.storageUnitsPerPoint = 0; }, /common.scoring.storageUnitsPerPoint/],
-    [rules => { rules.common.scoring.storageUnitsPerPoint = 1; }, /common.scoring.storageUnitsPerPoint/],
-    [rules => { rules.common.scoring.storageUnitsPerPoint = 3; }, /必須是偶數/],
+    [rules => { rules.common.scoring.storageUnitsPerPoint = 1.5; }, /common.scoring.storageUnitsPerPoint/],
     [rules => { rules.common.scoring.gameSetBonusPoints = 1.5; }, /common.scoring.gameSetBonusPoints/],
     [rules => { rules.common.freezeAllClocksWhilePausedAndResuming = 'yes'; }, /必須是布林值/],
     [rules => { rules.common.layout.interactiveRect.y = 600; }, /超出玩家介面範圍/],
@@ -255,16 +255,16 @@ test('upgrading stored v41 settings replaces only the old mine rules and preserv
   }};
   const updated=applySavedRuleSettings(defaults,old);
   assert.deepEqual(updated.games.minesweeper,{...defaults.games.minesweeper,enabled:false});
-  assert.equal(updated.games.zero_sum_grid.playSeconds,95);
+  assert.equal(updated.games.zero_sum_grid.playSeconds,60);
   assert.throws(()=>applyEditableRuleSettings(defaults,old),/版本已更新/);
 });
 
 test('v42 stored grid settings upgrade to five fixed maps while keeping the timer and enabled flag', () => {
   const saved={rulesVersion:'1.0.28',games:{zero_sum_grid:{rounds:10,difficultyBands:[{}],enabled:false,playSeconds:80}}};
   const upgraded=applySavedRuleSettings(defaults,saved);
-  assert.deepEqual(upgraded.games.zero_sum_grid,{...defaults.games.zero_sum_grid,enabled:false,playSeconds:80});
+  assert.deepEqual(upgraded.games.zero_sum_grid,{...defaults.games.zero_sum_grid,enabled:false});
   const editable=getEditableRuleSettings(upgraded).games.zero_sum_grid;
-  assert.deepEqual(editable,{enabled:false,playSeconds:80});
+  assert.deepEqual(editable,{enabled:false});
   assert.throws(()=>applyEditableRuleSettings(defaults,{rulesVersion:defaults.rulesVersion,games:{zero_sum_grid:{rounds:6}}}),/不允許/);
 });
 
@@ -273,7 +273,7 @@ test('v45 saved sequence settings cannot reinstate the 18-second answer window o
     numberCountByRound:[4,4,5,5,6,6,7,7,8,8],memorySecondsByRound:Array(10).fill(4)}}};
   const applied=applySavedRuleSettings(defaults,old).games.memory_sequence;
   assert.equal(applied.enabled,false);
-  assert.deepEqual(applied.memorySecondsByRound,[4,4,4,4,5,5,5,5,5,5]);
+  assert.deepEqual(applied.memorySecondsByRound,defaults.games.memory_sequence.memorySecondsByRound);
   assert.deepEqual(applied.numberCountByRound,[4,5,6,7,8,9,10,11,12,13]);assert.equal(applied.answerSeconds,24);
   assert.deepEqual(applied.answerSecondsByRound,defaults.games.memory_sequence.answerSecondsByRound);
 });

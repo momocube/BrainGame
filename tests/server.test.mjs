@@ -7,6 +7,7 @@ import path from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
+import { stationGameConfig } from '../public/station-layout.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const touchProfile = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/venue-704.json'), 'utf8'));
@@ -304,8 +305,8 @@ test('HTTP service starts a session, handles random selection, and reports stage
     const preflightPayload = await preflightResponse.json();
     assert.equal(preflightPayload.ok, true, JSON.stringify(preflightPayload.result.games.flatMap((game) => game.failures.map((failure) => ({ gameId: game.gameId, ...failure })))));
     assert.equal(preflightPayload.result.gameCount, 9);
-    assert.equal(preflightPayload.result.totalRounds, 60);
-    assert.equal(preflightPayload.result.checkedRounds, 60);
+    assert.equal(preflightPayload.result.totalRounds, 50);
+    assert.equal(preflightPayload.result.checkedRounds, 50);
     assert.equal(preflightPayload.result.failedRounds, 0);
     assert.deepEqual(Object.keys(preflightPayload.result.games[0]).sort(), ['checkedRounds', 'failures', 'gameId', 'gameName', 'rounds']);
     const editableRules = await fetch(`${baseUrl}/api/rules`).then((response) => response.json());
@@ -318,7 +319,7 @@ test('HTTP service starts a session, handles random selection, and reports stage
     assert.equal(editedPreflight.status, 200);
     assert.equal(editedPreflightPayload.ok, true);
     assert.equal(editedPreflightPayload.result.gameCount, 8);
-    assert.equal(editedPreflightPayload.result.totalRounds, 50);
+    assert.equal(editedPreflightPayload.result.totalRounds, 40);
     assert.equal((await fetch(`${baseUrl}/api/rules`).then((response) => response.json())).settings.games.memory_sequence.enabled, true,
       'preflight checks draft settings without saving them');
     const badDraft = structuredClone(editableRules.settings);
@@ -327,7 +328,7 @@ test('HTTP service starts a session, handles random selection, and reports stage
       method: 'POST', headers: { 'content-type': 'application/json' }, body: JSON.stringify({ settings: badDraft })
     });
     assert.equal(rejectedDraft.status, 400);
-    assert.match((await rejectedDraft.json()).error, /必須恰好包含 6 輪設定/);
+    assert.match((await rejectedDraft.json()).error, /不允許從後台修改/);
     const beforeSession = await fetch(`${baseUrl}/api/state`).then((response) => response.json());
     assert.equal(beforeSession.phase, 'idle', 'preflight does not start a game session');
     assert.equal(beforeSession.sessionId, null);
@@ -630,7 +631,7 @@ test('HTTP service starts a session, handles random selection, and reports stage
     const sessionIdBeforeTouchDisconnect = stateBeforeTouchDisconnect.sessionId;
     const participantIdsBeforeTouchDisconnect = [...stateBeforeTouchDisconnect.participantIds];
     const participantScoresBeforeTouchDisconnect = Object.fromEntries(participantIdsBeforeTouchDisconnect.map((id) => [id, {
-      totalHalfPoints: stateBeforeTouchDisconnect.participants[id].totalHalfPoints,
+      totalPoints: stateBeforeTouchDisconnect.participants[id].totalPoints,
       roundsPlayed: stateBeforeTouchDisconnect.participants[id].roundsPlayed
     }]));
     assert.deepEqual(participantIdsBeforeTouchDisconnect, ['P1', 'P2', 'P3', 'P4', 'P5']);
@@ -647,7 +648,7 @@ test('HTTP service starts a session, handles random selection, and reports stage
     assert.equal(activeTouchDisconnectPause.sessionId, sessionIdBeforeTouchDisconnect);
     assert.deepEqual(activeTouchDisconnectPause.participantIds, participantIdsBeforeTouchDisconnect);
     assert.deepEqual(Object.fromEntries(participantIdsBeforeTouchDisconnect.map((id) => [id, {
-      totalHalfPoints: activeTouchDisconnectPause.participants[id].totalHalfPoints,
+      totalPoints: activeTouchDisconnectPause.participants[id].totalPoints,
       roundsPlayed: activeTouchDisconnectPause.participants[id].roundsPlayed
     }])), participantScoresBeforeTouchDisconnect);
 
@@ -673,7 +674,7 @@ test('HTTP service starts a session, handles random selection, and reports stage
     assert.equal(activeReconnectState.sessionId, sessionIdBeforeTouchDisconnect);
     assert.deepEqual(activeReconnectState.participantIds, participantIdsBeforeTouchDisconnect);
     assert.deepEqual(Object.fromEntries(participantIdsBeforeTouchDisconnect.map((id) => [id, {
-      totalHalfPoints: activeReconnectState.participants[id].totalHalfPoints,
+      totalPoints: activeReconnectState.participants[id].totalPoints,
       roundsPlayed: activeReconnectState.participants[id].roundsPlayed
     }])), participantScoresBeforeTouchDisconnect);
     reconnectTouchHeartbeat = setInterval(() => {
@@ -691,7 +692,7 @@ test('HTTP service starts a session, handles random selection, and reports stage
     );
     assert.deepEqual(resumedAfterTouchReconnect.participantIds, participantIdsBeforeTouchDisconnect);
     assert.deepEqual(Object.fromEntries(participantIdsBeforeTouchDisconnect.map((id) => [id, {
-      totalHalfPoints: resumedAfterTouchReconnect.participants[id].totalHalfPoints,
+      totalPoints: resumedAfterTouchReconnect.participants[id].totalPoints,
       roundsPlayed: resumedAfterTouchReconnect.participants[id].roundsPlayed
     }])), participantScoresBeforeTouchDisconnect);
 
@@ -872,7 +873,7 @@ test('every server launch enters standby and archives previous settled scores', 
         const archive=await fetch(baseUrl+'/api/sessions/'+prior.sessionId+'.json').then(r=>r.json());
         assert.equal(archive.phase,'final_results');
         assert.deepEqual(archive.results,settled.results);
-        assert.equal(archive.participants[0].totalHalfPoints,settled.participants.P1.totalHalfPoints);
+        assert.equal(archive.participants[0].totalPoints,settled.participants.P1.totalPoints);
       }
     } finally {
       if(running.child.exitCode===null) { const exited=new Promise(r=>running.child.once('exit',r));running.child.kill();await exited; }
@@ -918,12 +919,20 @@ test('normal stage mouse input works without TouchService and the lobby API pres
       (s) => s.phase === 'playing', 'mouse-only countdown', 120);
     const rules = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/game-rules.v1.json'), 'utf8'));
     for (const zone of state.zones.filter(z => ['P1','P2','P3'].includes(z.id))) {
-    const rect = rules.common.layout.numericKeypadRect;
     const layout = rules.common.layout;
+    const stationConfig = stationGameConfig('cube_count', rules.games.cube_count, zone, 4);
+    const rect = stationConfig.numericKeypadRect;
+    const confirmRect = stationConfig.numericConfirmRect;
     for (const key of [...String(state.currentRound.question.total), 'confirm']) {
-      const index = layout.numericKeypadKeys.indexOf(key);
-      const x = rect.x + (index % layout.numericKeypadColumns + 0.5) * rect.width / layout.numericKeypadColumns;
-      const y = rect.y + (Math.floor(index / layout.numericKeypadColumns) + 0.5) * rect.height / layout.numericKeypadRows;
+      const keys = rules.games.cube_count.numericKeypadKeys ?? layout.numericKeypadKeys;
+      const index = key === 'confirm' ? 0 : keys.indexOf(key);
+      const target = key === 'confirm' ? confirmRect : rect;
+      const columns = key === 'confirm' ? 1 : rules.games.cube_count.numericKeypadColumns ?? layout.numericKeypadColumns;
+      const rows = key === 'confirm' ? 1 : rules.games.cube_count.numericKeypadRows ?? layout.numericKeypadRows;
+      const column = key === 'confirm' ? 0 : index % columns;
+      const row = key === 'confirm' ? 0 : Math.floor(index / columns);
+      const x = target.x + (column + 0.5) * target.width / columns;
+      const y = target.y + (row + 0.5) * target.height / rows;
       const angle = zone.rotationDegrees * Math.PI / 180;
       const cadX = zone.rect.x + zone.rect.width / 2 + (x - 320) * Math.cos(angle) - (y - 320) * Math.sin(angle);
       const cadY = zone.rect.y + zone.rect.height / 2 + (x - 320) * Math.sin(angle) + (y - 320) * Math.cos(angle);
@@ -934,6 +943,8 @@ test('normal stage mouse input works without TouchService and the lobby API pres
       }
     }
     }
+    await waitUntil(() => fetch(`${baseUrl}/api/state`).then((r) => r.json()),
+      (current) => current.phase === 'round_results', 'cube-count settlement', 80);
     const scored = await fetch(`${baseUrl}/api/state`).then((r) => r.json());
     assert.equal(scored.phase, 'round_results');
     assert.ok(scored.finalRankings[0].score > 0);
@@ -944,7 +955,7 @@ test('normal stage mouse input works without TouchService and the lobby API pres
     assert.deepEqual(lobby.results, scored.results);
     const saved = JSON.parse(fs.readFileSync(path.join(dataDir, 'session-state.json'), 'utf8'));
     assert.equal(saved.phase, 'lobby');
-    assert.equal(saved.participants.P1.totalHalfPoints, scored.participants.P1.totalHalfPoints);
+    assert.equal(saved.participants.P1.totalPoints, scored.participants.P1.totalPoints);
     assert.deepEqual(saved.results, scored.results);
     assert.equal((await post('/api/mouse-input', { clientId: 'unknown', phase: 'down', px: [1, 1] })).status, 400);
     await control('end-session');
@@ -989,7 +1000,7 @@ test('station calibration isolates two-zone touches and a ten-player interrupted
   const json=n=>JSON.parse(fs.readFileSync(path.join(ROOT,'config',n+'.json'),'utf8'));
   const rules=json('game-rules.v1'),zones={...json('player-zones.704'),profilePlan:json('player-layouts.704')};
   const seed=new GameEngine({rules,zones,seedFactory:()=>42});seed.startSession({initialPlayerCount:10});
-  seed.state.participants.P10.totalHalfPoints=17;
+  seed.state.participants.P10.totalPoints=17;
   seed.selectGame('zero_sum_grid');seed.confirmGameSelection();seed.startAfterTutorial();for(let i=0;i<3;i++)seed.tick(1000);
   const dir=fs.mkdtempSync(path.join(ROOT,'tmp','ten-station-'));fs.writeFileSync(path.join(dir,'session-state.json'),JSON.stringify(seed.state));
   for(let run=1;run<=2;run++){
@@ -1015,7 +1026,7 @@ test('station calibration isolates two-zone touches and a ten-player interrupted
       const snap=await fetch(base+'/api/state?view=stage').then(r=>r.json());assert.equal(Object.keys(snap.stationCheck.hits).length,2);
       assert.equal((await control('stop-station-check')).state.stationCheck,null);
       await acknowledgeStagePaint(base,clientId);
-      result=await control('recover-session');assert.equal(result.state.phase,'tutorial');assert.equal(result.state.participants.P10.totalHalfPoints,17);
+      result=await control('recover-session');assert.equal(result.state.phase,'tutorial');assert.equal(result.state.participants.P10.totalPoints,17);
       assert.equal(result.state.sessionId,seed.state.sessionId);assert.deepEqual(result.state.sumGridSet,seed.state.sumGridSet);assert.equal(result.state.recoverable,null);
     }finally{abort.abort();if(service.child.exitCode===null){const exited=new Promise(r=>service.child.once('exit',r));service.child.kill();await exited;}}
   }

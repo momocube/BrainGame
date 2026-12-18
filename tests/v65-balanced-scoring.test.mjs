@@ -19,9 +19,10 @@ test('v65 uses the balanced round schedules and 50-point first-place totals', ()
   assert.deepEqual(rules.games.slitherlink.playSecondsByRound, [60, 120, 180]);
   assert.deepEqual(rules.games.slitherlink.firstPlacePointsByRound, [10, 15, 25]);
   assert.deepEqual(rules.games.minesweeper.firstPlacePointsByRound, [20, 30]);
-  assert.equal(rules.games.memory_poker.memorySeconds + rules.games.memory_poker.selectionSeconds + rules.games.memory_poker.revealCountdownSeconds, 60);
-  assert.deepEqual(rules.games.memory_sequence.memorySecondsByRound, [5, 5, 6, 6, 7, 7, 8, 8, 9, 10]);
-  assert.deepEqual(rules.games.memory_sequence.answerSecondsByRound, [12, 13, 14, 15, 16, 18, 19, 21, 22, 24]);
+  assert.equal(rules.games.memory_poker.memorySeconds + rules.games.memory_poker.selectionSeconds, 50);
+  assert.equal(rules.games.memory_poker.answerRevealSeconds, 10);
+  assert.deepEqual(rules.games.memory_sequence.memorySecondsByRound, [5, 6, 7, 8, 9, 11, 12, 13, 14, 15]);
+  assert.deepEqual(rules.games.memory_sequence.answerSecondsByRound, [12, 14, 16, 18, 20, 22, 24, 26, 28, 30]);
   for (const config of Object.values(rules.games)) assert.equal((config.firstPlacePointsByRound ?? []).reduce((a, b) => a + b, 0), 50);
 });
 
@@ -74,5 +75,5 @@ test('linear round scoring gives the configured first and last points and averag
   players.P1.doneAtMs = 1_000; players.P2.doneAtMs = 2_000; players.P3.doneAtMs = 2_000; players.P4.doneAtMs = 3_000;
   engine.finishRound('test');
   const rows = Object.fromEntries(engine.state.results[0].rows.map(row => [row.zoneId, row]));
-  assert.deepEqual([rows.P1.score, rows.P2.score, rows.P3.score, rows.P4.score], [10, 5.5, 5.5, 1]);
+  assert.deepEqual([rows.P1.score, rows.P2.score, rows.P3.score, rows.P4.score], [10, 7, 7, 1]);
 });

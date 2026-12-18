@@ -13,16 +13,16 @@ const start=(game,seed=704)=>{const e=new GameEngine({rules,zones,seedFactory:()
 test('ten complete sets pass model, solid-layer, unique-choice and maze audits, even with repeated starting seeds',()=>{
   for(let i=1;i<=10;i++){
     const r=preflightGameQuestions(rules,{gameIds:['solid_puzzle','cube_count','map_view'],seedFactory:()=>704*i});
-    assert.equal(r.checkedRounds,30,JSON.stringify(r.games));
+    assert.equal(r.checkedRounds,20,JSON.stringify(r.games));
   }
   assert.equal(solidLayers([2,2,2,2,1,2,2,2,2],3,3),false);
   assert.equal(solidLayers([1,0,1],3,1),false);
 });
 test('all ten actual puzzle models are distinct and no adjacent correct piece repeats',()=>{
   const e=start('solid_puzzle'), seen=new Set();let last;
-  for(let i=0;i<10;i++){
+  for(let i=0;i<5;i++){
     const r=e.state.currentRound;assert.ok(!seen.has(r.modelKey));assert.notEqual(r.pieceKey,last);last=r.pieceKey;seen.add(r.modelKey);
-    e.finishRound('time');e.tick(5000);if(i<9)e.tick(3000);
+    e.finishRound('time');e.tick(5000);if(i<4)e.tick(3000);
   }
 });
 test('rendered maze walls identify just one position and heading in both sizes',()=>{
@@ -60,11 +60,14 @@ test('occluded portions of a guide are dashed; exposed portions and front surfac
 });
 test('real board coordinates switch marks, clear only one board, and undo the clear as one action',()=>{
   const e=start('slitherlink'), p=e.currentPlayer('P1'), other=e.currentPlayer('P2');
-  const tap=(x,y,id='P1')=>e.coordinateAction(id,x/640,y/640);
-  tap(186,216);tap(186,216,'P2');tap(480,160);tap(254,216);
-  assert.equal(p.edges[0],1);assert.equal(p.edges[1],2);assert.equal(other.mode,'line');
-  const before=[...p.edges];tap(64,384);assert.ok(p.edges.every(v=>v===0));assert.equal(other.edges[0],1);
-  tap(568,384);assert.deepEqual(p.edges,before);tap(254,216);assert.equal(p.edges[1],0);
+  const tap=(x,y,id='P1')=>{
+    e.coordinateAction(id,x/640,y/640);
+    e.clearTouchContacts();
+  };
+  tap(186,280);tap(186,280,'P2');tap(480,160);tap(254,280);
+  assert.equal(p.edges[12],1);assert.equal(p.edges[13],2);assert.equal(other.mode,'line');
+  const before=[...p.edges];tap(64,384);assert.ok(p.edges.every(v=>v===0));assert.equal(other.edges[12],1);
+  tap(568,384);assert.deepEqual(p.edges,before);tap(254,280);assert.equal(p.edges[13],0);
   assert.equal(createStageSnapshot(e,rules,zones).playerViews.P1.slither.mode,'cross');
 });
 

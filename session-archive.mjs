@@ -14,16 +14,16 @@ function rankingsFor(state) {
   const ordered = ids.map((zoneId, order) => ({
     zoneId,
     order,
-    totalHalfPoints: Number(state.participants?.[zoneId]?.totalHalfPoints ?? 0),
+    totalPoints: Number(state.participants?.[zoneId]?.totalPoints ?? 0),
     roundsPlayed: Number(state.participants?.[zoneId]?.roundsPlayed ?? 0)
-  })).sort((a, b) => b.totalHalfPoints - a.totalHalfPoints || a.order - b.order);
+  })).sort((a, b) => b.totalPoints - a.totalPoints || a.order - b.order);
   let rank = 1;
   return ordered.map((player, index) => {
-    if (index && player.totalHalfPoints !== ordered[index - 1].totalHalfPoints) rank = index + 1;
+    if (index && player.totalPoints !== ordered[index - 1].totalPoints) rank = index + 1;
     return {
       zoneId: player.zoneId,
       rank,
-      score: player.totalHalfPoints / 2,
+      score: player.totalPoints,
       roundsPlayed: player.roundsPlayed
     };
   });
@@ -34,13 +34,13 @@ function archiveFromState(state, zoneNames, rulesSnapshot, previous) {
   const participantIds = Array.isArray(state.participantIds) ? state.participantIds : [];
   const participants = participantIds.map((zoneId) => {
     const participant = state.participants?.[zoneId] ?? {};
-    const totalHalfPoints = Number(participant.totalHalfPoints ?? 0);
+    const totalPoints = Number(participant.totalPoints ?? 0);
     return {
       zoneId,
       name: zoneNames.get(zoneId) ?? zoneId,
       joinedAt: participant.joinedAt ?? null,
-      totalHalfPoints,
-      score: totalHalfPoints / 2,
+      totalPoints,
+      score: totalPoints,
       roundsPlayed: Number(participant.roundsPlayed ?? 0)
     };
   });

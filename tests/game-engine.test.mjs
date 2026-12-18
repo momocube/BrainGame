@@ -12,6 +12,7 @@ import { EXIT_BUTTONS, EXIT_CONTROL_ZONE } from '../public/exit-control.mjs';
 import { edgeEndpoints } from '../src/slitherlink.mjs';
 import { SCIENTISTS } from '../public/scientists.mjs';
 import {stationGameConfig,stationViewport} from '../public/station-layout.mjs';
+import { answerAt, confirmRect as cupConfirmRect, slotPoint } from '../public/cup-layout.mjs';
 
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const rules = JSON.parse(fs.readFileSync(path.join(ROOT, 'config/game-rules.v1.json'), 'utf8'));
@@ -52,20 +53,20 @@ test('scientist roster starts with the first four and keeps all ten identities t
   const engine = new GameEngine({ rules, zones, onSave() {} });
   engine.startSession();
   assert.deepEqual(Object.values(engine.state.participants).map(player => player.name), ['愛因斯坦', '牛頓', '居禮夫人', '特斯拉']);
-  engine.state.participants.P1.totalHalfPoints = 7;
+  engine.state.participants.P1.totalPoints = 7;
   for (const scientist of SCIENTISTS.slice(4)) {
     engine.join(scientist.zoneId);
     const stage = createStageSnapshot(engine, rules, zones);
     assert.equal(stage.playerViews[scientist.zoneId].name, scientist.name);
     assert.deepEqual(stage.playerViews[scientist.zoneId].character, scientist);
-    assert.equal(stage.playerViews.P1.score, 3.5);
+    assert.equal(stage.playerViews.P1.score, 7);
     assert.doesNotMatch(stage.notice, /\bP[1-8]\b/);
   }
   const saved = structuredClone(engine.state);
   for (const participant of Object.values(saved.participants)) participant.name = participant.zoneId;
   const restored = new GameEngine({ rules, zones, initialState: saved, onSave() {} });
   assert.deepEqual(Object.values(restored.state.participants).map(player => player.name), SCIENTISTS.map(scientist => scientist.name));
-  assert.equal(restored.state.participants.P1.totalHalfPoints, 7);
+  assert.equal(restored.state.participants.P1.totalPoints, 7);
   for (const scientist of SCIENTISTS) {
     const image = fs.readFileSync(path.join(ROOT, 'public', scientist.avatar));
     if (scientist.avatar.endsWith('.svg')) { assert.match(image.toString(), /<svg[^>]+viewBox="0 0 128 128"/); assert.ok(image.toString().includes(scientist.name)); continue; }
@@ -113,8 +114,12 @@ function completeRoundWithCorrectAnswer(engine) {
     submitNumber(engine, 'P1', round.question.answers.length);
   } else if (gameId === 'cube_count') {
     submitNumber(engine, 'P1', round.question.total);
-  } else if (gameId === 'solid_puzzle' || gameId === 'map_view') {
+  } else if (gameId === 'solid_puzzle') {
     engine.act('P1', { type: 'select', id: round.question.correctId });
+    engine.act('P1', { type: 'confirm' });
+  } else if (gameId === 'map_view') {
+    engine.act('P1', { type: 'select_position', cell: round.question.correct.cell });
+    engine.act('P1', { type: 'select_heading', heading: round.question.correct.heading });
     engine.act('P1', { type: 'confirm' });
   } else if (gameId === 'memory_poker') {
     advance(engine, (rules.games.memory_poker.communityRevealSeconds + rules.games.memory_poker.memorySeconds) * 1_000);
@@ -127,6 +132,10 @@ function completeRoundWithCorrectAnswer(engine) {
     for (let number = 1; number <= round.question.count; number++) {
       engine.act('P1', { index: player.values.indexOf(number) });
     }
+  } else if (gameId === 'cup_shuffle') {
+    advance(engine, Math.max(0, answerAt(round.question) - round.elapsedMs));
+    for (const index of round.question.solution) engine.act('P1', { type: 'pick_cup', index });
+    engine.act('P1', { type: 'confirm' });
   } else if (gameId === 'slitherlink') {
     for (const index of round.question.solution) engine.act('P1', { type: 'cycle_edge', index });
   }
@@ -412,10 +421,10 @@ test('question preflight verifies every configured round without returning answe
   const failures = report.games.flatMap((game) => game.failures.map((failure) => ({ gameId: game.gameId, ...failure })));
   assert.equal(report.passed, true, JSON.stringify(failures));
   assert.equal(report.gameCount, 9);
-  assert.equal(report.totalRounds, 60);
-  assert.equal(report.checkedRounds, 60);
+  assert.equal(report.totalRounds, 50);
+  assert.equal(report.checkedRounds, 50);
   assert.equal(report.failedRounds, 0);
-  assert.deepEqual(report.games.map((game) => game.checkedRounds), [2, 5, 10, 10, 5, 10, 10, 3, 5]);
+  assert.deepEqual(report.games.map((game) => game.checkedRounds), [2, 5, 5, 5, 5, 10, 10, 3, 5]);
 
   const privateKeys = new Set(['question', 'answer', 'seed', 'correctId', 'solution']);
   const foundPrivateKeys = [];
@@ -450,12 +459,12 @@ test('player layouts follow the participant count while join-order IDs and score
   for (let count = 1; count <= 8; count++) {
     const zoneId = `P${count}`;
     engine.join(zoneId);
-    if (count === 2) engine.state.participants.P1.totalHalfPoints = 13;
+    if (count === 2) engine.state.participants.P1.totalPoints = 13;
     assert.deepEqual(engine.state.participantIds, Array.from({ length: count }, (_, index) => `P${index + 1}`));
     assert.equal(engine.layout.profileCount, Math.max(4, count));
     assert.equal(engine.zones.length, Math.max(4, count));
     assert.equal(engine.layout.questionPanels.length, count <= 4 ? 4 : 0);
-    if (count === 5) assert.equal(engine.state.participants.P1.totalHalfPoints, 13, 'changing the template keeps existing scores');
+    if (count === 5) assert.equal(engine.state.participants.P1.totalPoints, 13, 'changing the template keeps existing scores');
   }
   assert.equal(engine.layout.questionDisplayMode, 'floor');
   assert.equal(engine.snapshot().layout.profileCount, 8);
@@ -511,7 +520,7 @@ test('restart keeps the last settled round and replays only the interrupted roun
   assert.equal(firstProcess.state.results.length, 1);
   const sessionId = firstProcess.state.sessionId;
   const settledResult = structuredClone(firstProcess.state.results[0]);
-  const scoreAfterSettledRound = firstProcess.state.participants.P1.totalHalfPoints;
+  const scoreAfterSettledRound = firstProcess.state.participants.P1.totalPoints;
 
   const restartedForResults = new GameEngine({ rules, zones, initialState: persistedState, onSave: save });
   assert.equal(restartedForResults.state.phase, 'round_results', 'a crash during results keeps the completed result visible');
@@ -533,7 +542,7 @@ test('restart keeps the last settled round and replays only the interrupted roun
   assert.equal(recovered.state.gameRoundIndex, 1, 'the unfinished second round is retried rather than skipped or restarting the set');
   assert.equal(recovered.state.currentRound, null);
   assert.deepEqual(recovered.state.results, [settledResult]);
-  assert.equal(recovered.state.participants.P1.totalHalfPoints, scoreAfterSettledRound);
+  assert.equal(recovered.state.participants.P1.totalPoints, scoreAfterSettledRound);
   assert.equal(recovered.state.participants.P1.roundsPlayed, 1);
   assert.equal(recovered.state.notice, '程式重新啟動；未完成第 2 輪已作廢，將重新開始該輪。');
 
@@ -555,14 +564,14 @@ test('restart keeps the last settled round and replays only the interrupted roun
 
 test('restart moves an active session to final results when its saved rules are invalid', () => {
   const active = createEngine('zero_sum_grid');
-  active.state.participants.P1.totalHalfPoints = 8;
+  active.state.participants.P1.totalPoints = 8;
   const invalidState = structuredClone(active.state);
   delete invalidState.rulesSnapshot.games.memory_sequence;
 
   const recovered = new GameEngine({ rules, zones, initialState: invalidState, onSave() {} });
   assert.equal(recovered.state.phase, 'final_results');
   assert.equal(recovered.state.currentRound, null);
-  assert.equal(recovered.state.participants.P1.totalHalfPoints, 8);
+  assert.equal(recovered.state.participants.P1.totalPoints, 8);
   assert.match(recovered.state.notice, /保存的場次規則無法通過目前版本驗證/);
 });
 
@@ -688,7 +697,7 @@ test('all four locking games reject answers until exactly five active seconds ha
   }
 });
 
-test('round points average occupied ranks and leave unranked players at zero', () => {
+test('round points use full occupied ranks with integer scores and leave unranked players at zero', () => {
   for (const count of [4, 5, 6, 7, 8]) {
     const participants = zones.players.slice(0, count).map((zone) => zone.id);
     const engine = createEngine('zero_sum_grid', { participants });
@@ -703,15 +712,17 @@ test('round points average occupied ranks and leave unranked players at zero', (
     const rows = Object.fromEntries(engine.state.results[0].rows.map((row) => [row.zoneId, row]));
 
     assert.equal(rows.P1.rank, 1, `${count} players: first rank`);
-    assert.equal(rows.P1.score, count - 1, `${count} players: N−r score`);
+    assert.equal(rows.P1.score, 10, `${count} players: first-place score`);
     assert.equal(rows.P2.rank, 2, `${count} players: first tied rank`);
     assert.equal(rows.P3.rank, 2, `${count} players: second tied rank`);
-    assert.equal(rows.P2.score, count - 2.5, `${count} players: mean of occupied ranks`);
-    assert.equal(rows.P3.score, count - 2.5, `${count} players: mean of occupied ranks`);
+    const tiedSecond = 1 + 9 * (count - 2) / (count - 1);
+    assert.equal(rows.P2.score, Math.round(tiedSecond), `${count} players: full tied second-place score`);
+    assert.equal(rows.P3.score, Math.round(tiedSecond), `${count} players: full tied second-place score`);
     for (let index = 3; index < count - 1; index++) {
       const row = rows[participants[index]];
       assert.equal(row.rank, index + 1, `${count} players: rank after tie`);
-      assert.equal(row.score, count - index - 1, `${count} players: rank after tie score`);
+      assert.equal(row.score, Math.round(1 + 9 * (count - (index + 1)) / (count - 1)),
+        `${count} players: rank after tie score`);
     }
     const incomplete = rows[participants[count - 1]];
     assert.equal(incomplete.rank, null, `${count} players: incomplete rank`);
@@ -732,7 +743,7 @@ test('re-settling a completed round cannot duplicate results or award points twi
 
   assert.equal(engine.state.results.length, resultCountBefore);
   assert.deepEqual(engine.state.results[0], resultBefore);
-  assert.equal(engine.state.participants.P1.totalHalfPoints, participantBefore.totalHalfPoints);
+  assert.equal(engine.state.participants.P1.totalPoints, participantBefore.totalPoints);
   assert.equal(engine.state.participants.P1.roundsPlayed, participantBefore.roundsPlayed);
 });
 
@@ -763,7 +774,7 @@ test('eight same-frame correct submissions are all accepted before the round set
   assert.equal(result.rows.length, 8);
   assert.ok(result.rows.every((row) => row.completed));
   assert.ok(result.rows.every((row) => row.rank === 1));
-  assert.ok(result.rows.every((row) => row.score === 3.5));
+  assert.ok(result.rows.every((row) => row.score === 10));
 });
 
 test('memory poker keeps memory and selection phases separate and locks two-card choices', () => {
@@ -793,7 +804,7 @@ test('memory poker keeps memory and selection phases separate and locks two-card
   assert.equal(player.hand.labels.length, 5);
 });
 
-test('memory poker settles equivalent hands as ties and gives incomplete selections zero points', () => {
+test('memory poker settles equivalent hands as ties and ranks a deadline one-card hand last', () => {
   const participants = ['P1', 'P2', 'P3', 'P4'];
   const engine = createEngine('memory_poker', { participants });
   const question = engine.state.currentRound.question;
@@ -826,14 +837,14 @@ test('memory poker settles equivalent hands as ties and gives incomplete selecti
   assert.equal(rows.P3.pokerHand.name, '順子');
   assert.equal(rows.P1.rank, 1);
   assert.equal(rows.P3.rank, 1);
-  assert.equal(rows.P1.score, 4);
-  assert.equal(rows.P3.score, 4);
+  assert.equal(rows.P1.score, 10);
+  assert.equal(rows.P3.score, 10);
   assert.equal(rows.P2.pokerHand.name, '一對');
   assert.equal(rows.P2.rank, 3);
-  assert.equal(rows.P2.score, 3);
-  assert.equal(rows.P4.completed, false);
-  assert.equal(rows.P4.rank, null);
-  assert.equal(rows.P4.score, 0);
+  assert.equal(rows.P2.score, 4);
+  assert.equal(rows.P4.completed, true, 'a one-card deadline submission is accepted and ranked below two-card hands');
+  assert.equal(rows.P4.rank, 4);
+  assert.equal(rows.P4.score, 1);
 });
 
 test('all seven game sets run every configured round and return to the lobby', () => {
@@ -861,8 +872,10 @@ test('all seven game sets run every configured round and return to the lobby', (
       assert.equal(result.rngAlgorithm, round.rngAlgorithm, `${gameId} round ${roundNumber} preserves the RNG version`);
       assert.equal(result.generatorVersion, round.generatorVersion, `${gameId} round ${roundNumber} preserves the generator version`);
       assert.equal(result.rows[0].completed, true, `${gameId} round ${roundNumber} marks the answer complete`);
-      assert.equal(result.rows[0].score, 0, `${gameId} round ${roundNumber} uses the single-player score rule`);
-      advance(engine, rules.common.roundResultsSeconds * 1_000);
+      const firstPlace = rules.games[gameId].firstPlacePointsByRound?.[roundNumber - 1]
+        ?? rules.games[gameId].firstPlacePoints;
+      assert.equal(result.rows[0].score, firstPlace, `${gameId} round ${roundNumber} awards the single-player first-place score`);
+      advance(engine, engine.state.resultRemainingMs);
     }
     assert.equal(engine.state.phase, 'lobby', `${gameId} returns to lobby after its last round`);
     assert.equal(engine.state.results.length, rules.games[gameId].rounds, `${gameId} records every configured round exactly once`);
@@ -889,6 +902,21 @@ test('all seven games accept correct inputs from every TouchService player zone'
   };
   const tapNumericKey = (engine, key) => {
     const layout = rules.common.layout;
+    if (engine.state.currentRound.gameId === 'cube_count') {
+      const keys = rules.games.cube_count.numericKeypadKeys ?? layout.numericKeypadKeys;
+      const index = key === 'confirm' ? 0 : keys.indexOf(key);
+      assert.notEqual(index, -1, `cube numeric keypad includes ${key}`);
+      tapBatch(engine, zoneIds.map((zoneId) => {
+        const config = stationGameConfig('cube_count', rules.games.cube_count, engine.zoneById.get(zoneId), zoneIds.length);
+        const target = key === 'confirm' ? config.numericConfirmRect : config.numericKeypadRect;
+        const columns = key === 'confirm' ? 1 : rules.games.cube_count.numericKeypadColumns ?? layout.numericKeypadColumns;
+        const rows = key === 'confirm' ? 1 : rules.games.cube_count.numericKeypadRows ?? layout.numericKeypadRows;
+        const column = key === 'confirm' ? 0 : index % columns;
+        const row = key === 'confirm' ? 0 : Math.floor(index / columns);
+        return { zoneId, ...pointAt(target, column, row, columns, rows) };
+      }));
+      return;
+    }
     const index = layout.numericKeypadKeys.indexOf(key);
     assert.notEqual(index, -1, `numeric keypad includes ${key}`);
     tapSharedPoint(engine, layout.numericKeypadRect ?? layout.interactiveRect, index % layout.numericKeypadColumns,
@@ -909,18 +937,35 @@ test('all seven games accept correct inputs from every TouchService player zone'
       const answer = gameId === 'zero_sum_grid' ? round.question.answers.length : round.question.total;
       for (const digit of String(answer)) tapNumericKey(engine, digit);
       tapNumericKey(engine, 'confirm');
-    } else if (gameId === 'solid_puzzle' || gameId === 'map_view') {
+    } else if (gameId === 'solid_puzzle') {
       const config = rules.games[gameId];
       const columns = config.choiceGridColumns ?? 2, rows = config.choiceGridRows ?? 3;
       tapBatch(engine, zoneIds.map((zoneId) => {
-        const order = gameId === 'solid_puzzle' ? round.players[zoneId].choiceOrder
-          : round.question.choices.map(({ id }) => id);
+        const order = round.players[zoneId].choiceOrder;
         const choiceIndex = order.indexOf(round.question.correctId);
         const point = pointAt(config.choiceGridRect, choiceIndex % columns,
           Math.floor(choiceIndex / columns), columns, rows);
         return { zoneId, ...point };
       }));
       tapSharedPoint(engine, rules.games[gameId].confirmRect, 0, 0, 1, 1);
+    } else if (gameId === 'map_view') {
+      tapBatch(engine, zoneIds.map((zoneId) => {
+        const config = stationGameConfig('map_view', rules.games.map_view, engine.zoneById.get(zoneId), zoneIds.length);
+        const row = round.question.correct.cell.charCodeAt(0) - 65;
+        const column = Number(round.question.correct.cell.slice(1)) - 1;
+        return { zoneId, ...pointAt(config.mazeMapRect, column, row, round.question.mapSize, round.question.mapSize) };
+      }));
+      tapBatch(engine, zoneIds.map((zoneId) => {
+        const config = stationGameConfig('map_view', rules.games.map_view, engine.zoneById.get(zoneId), zoneIds.length);
+        const heading = config.mazeHeadingButtons.find(item => item.heading === round.question.correct.heading);
+        return { zoneId, u: (heading.rect.x + heading.rect.width / 2) / 640,
+          v: (heading.rect.y + heading.rect.height / 2) / 640 };
+      }));
+      tapBatch(engine, zoneIds.map((zoneId) => {
+        const config = stationGameConfig('map_view', rules.games.map_view, engine.zoneById.get(zoneId), zoneIds.length);
+        return { zoneId, u: (config.mazeConfirmRect.x + config.mazeConfirmRect.width / 2) / 640,
+          v: (config.mazeConfirmRect.y + config.mazeConfirmRect.height / 2) / 640 };
+      }));
     } else if (gameId === 'memory_poker') {
       const config = rules.games.memory_poker;
       advance(engine, (config.communityRevealSeconds + config.memorySeconds) * 1_000);
@@ -928,7 +973,7 @@ test('all seven games accept correct inputs from every TouchService player zone'
         cardIndex % config.memoryGridColumns, Math.floor(cardIndex / config.memoryGridColumns),
         config.memoryGridColumns, config.memoryGridRows);
       tapSharedPoint(engine, config.confirmRect, 0, 0, 1, 1);
-      advance(engine, (config.selectionSeconds + config.revealCountdownSeconds) * 1_000);
+      advance(engine, engine.state.currentRound.limitMs - engine.state.currentRound.elapsedMs);
     } else if (gameId === 'memory_sequence') {
       advance(engine, round.question.memorySeconds * 1_000);
       for (const number of Array.from({ length: round.question.count }, (_, index) => index + 1)) {
@@ -941,8 +986,20 @@ test('all seven games accept correct inputs from every TouchService player zone'
         });
         tapBatch(engine, points);
       }
+    } else if (gameId === 'cup_shuffle') {
+      advance(engine, answerAt(round.question) - round.elapsedMs);
+      for (const index of round.question.solution) {
+        const point = slotPoint(round.question.rows, index,
+          stationGameConfig('cup_shuffle', rules.games.cup_shuffle, engine.zoneById.get(zoneIds[0]), zoneIds.length).cupExtra);
+        tapBatch(engine, zoneIds.map((zoneId) => ({ zoneId, u: point.x / 640, v: point.y / 640 })));
+      }
+      tapBatch(engine, zoneIds.map((zoneId) => {
+        return { zoneId, u: (cupConfirmRect.x + cupConfirmRect.width / 2) / 640,
+          v: (cupConfirmRect.y + cupConfirmRect.height / 2) / 640 };
+      }));
     } else if (gameId === 'slitherlink') {
-      const { boardRect: rect, boardColumns: cols, boardRows: rows } = rules.games.slitherlink;
+      const { boardRect: rect } = rules.games.slitherlink;
+      const { cols, rows } = round.question;
       for (const edge of round.question.solution) {
         const [[x1, y1], [x2, y2]] = edgeEndpoints(edge, cols, rows);
         const u = (rect.x + (x1 + x2) / 2 * rect.width / cols) / 640;
@@ -1050,15 +1107,16 @@ test('memory sequence ignores every black empty cell without changing hearts or 
     }
     engine.act(id, { index: player.values.indexOf(3) });
     assert.equal(player.hearts, rules.games.memory_sequence.heartsPerRound - 1);
-    assert.equal(player.progress, 0);
+    assert.equal(player.progress, 1);
     assert.equal(player.bestProgress, 1);
     assert.equal(player.wrongCount, 1);
-    for (let value = 1; value <= round.question.count; value++) engine.act(id, { index: player.values.indexOf(value) });
+    advance(engine, Math.max(1, player.wrongUntilMs - round.elapsedMs));
+    for (let value = player.progress + 1; value <= round.question.count; value++) engine.act(id, { index: player.values.indexOf(value) });
     assert.notEqual(player.doneAtMs, null);
   }
 });
 
-test('memory sequence resets immediately on error but retains best progress', () => {
+test('memory sequence keeps opened progress after an error and locks only for two seconds', () => {
   const engine = createEngine('memory_sequence');
   const player = engine.state.currentRound.players.P1;
   const values = player.values;
@@ -1070,12 +1128,15 @@ test('memory sequence resets immediately on error but retains best progress', ()
   assert.equal(player.progress, 2);
   engine.act('P1', { index: wrong });
   assert.equal(player.hearts, 2);
-  assert.equal(player.progress, 0);
+  assert.equal(player.progress, 2);
   assert.equal(player.bestProgress, 2);
 
   engine.act('P1', { index: first });
-  assert.equal(player.progress, 1);
+  assert.equal(player.progress, 2, 'input remains locked until two active seconds elapse');
   assert.equal(player.hearts, 2);
+  advance(engine, rules.games.memory_sequence.wrongAnswerLockSeconds * 1_000);
+  engine.act('P1', { index: player.values.indexOf(3) });
+  assert.equal(player.progress, 3);
 });
 
 test('memory sequence exposes a changing wrong-press count for immediate visual feedback', () => {
@@ -1087,9 +1148,10 @@ test('memory sequence exposes a changing wrong-press count for immediate visual 
   assert.equal(createStageSnapshot(engine, rules, zones).playerViews.P1.sequence.wrongCount, 0);
   engine.act('P1', { index: wrong });
   assert.equal(createStageSnapshot(engine, rules, zones).playerViews.P1.sequence.wrongCount, 1);
+  advance(engine, rules.games.memory_sequence.wrongAnswerLockSeconds * 1_000);
   engine.act('P1', { index: wrong });
   assert.equal(createStageSnapshot(engine, rules, zones).playerViews.P1.sequence.wrongCount, 2,
-    'consecutive mistakes each change the stage structure so the red flash can replay');
+    'each accepted mistake changes the stage structure so the red flash can replay');
 });
 
 test('pausing freezes the session and round clocks through the resume countdown', () => {
@@ -1479,7 +1541,7 @@ test('stage snapshot exposes the active player template and output-only 4-player
   assert.equal(fiveView.questionPanels.length, 1);
 });
 
-test('touch hit regions match the board, keypad, card and choice layouts', () => {
+test('touch hit regions match the board, keypad, card and direct maze layouts', () => {
   const pointAt = (rect, col, row, columns, rows) => ({
     u: (rect.x + (col + 0.5) * rect.width / columns) / 640,
     v: (rect.y + (row + 0.5) * rect.height / rows) / 640
@@ -1525,16 +1587,15 @@ test('touch hit regions match the board, keypad, card and choice layouts', () =>
   puzzle.coordinateAction('P1', choicePoint.u, choicePoint.v);
   assert.equal(puzzle.state.currentRound.players.P1.selection, puzzle.state.currentRound.players.P1.choiceOrder[0]);
 
-  const mapConfig = rules.games.map_view;
-  for (let index = 0; index < mapConfig.optionCount; index++) {
-    const map = createEngine('map_view');
-    const point = pointAt(mapConfig.choiceGridRect,
-      index % mapConfig.choiceGridColumns, Math.floor(index / mapConfig.choiceGridColumns),
-      mapConfig.choiceGridColumns, mapConfig.choiceGridRows);
-    map.coordinateAction('P1', point.u, point.v);
-    assert.equal(map.state.currentRound.players.P1.selection, map.state.currentRound.question.choices[index].id,
-      `map answer key ${index} selects its displayed choice`);
-  }
+  const map = createEngine('map_view');
+  const maze = map.state.currentRound.question;
+  const mapConfig = stationGameConfig('map_view', rules.games.map_view, map.zoneById.get('P1'), 1);
+  const row = maze.correct.cell.charCodeAt(0) - 65, column = Number(maze.correct.cell.slice(1)) - 1;
+  const mapPoint = pointAt(mapConfig.mazeMapRect, column, row, maze.mapSize, maze.mapSize);
+  map.coordinateAction('P1', mapPoint.u, mapPoint.v);
+  const heading = mapConfig.mazeHeadingButtons.find(item => item.heading === maze.correct.heading);
+  map.coordinateAction('P1', (heading.rect.x + heading.rect.width / 2) / 640, (heading.rect.y + heading.rect.height / 2) / 640);
+  assert.deepEqual(map.state.currentRound.players.P1.selection, { cell: maze.correct.cell, heading: maze.correct.heading });
 
   const poker = createEngine('memory_poker');
   advance(poker, (rules.games.memory_poker.communityRevealSeconds + rules.games.memory_poker.memorySeconds) * 1_000);
@@ -1559,9 +1620,9 @@ test('TouchService reconnect preserves joined players and settled scores until s
   completeRoundWithCorrectAnswer(engine);
 
   assert.equal(engine.state.phase, 'round_results');
-  assert.equal(engine.state.participants.P1.totalHalfPoints, 2);
+  assert.equal(engine.state.participants.P1.totalPoints, 10);
   assert.equal(engine.state.participants.P1.roundsPlayed, 1);
-  assert.equal(engine.state.participants.P2.totalHalfPoints, 0);
+  assert.equal(engine.state.participants.P2.totalPoints, 0);
   advance(engine, rules.common.roundResultsSeconds * 1_000);
   assert.equal(engine.state.phase, 'countdown');
   engine.cancelRound();
@@ -1569,7 +1630,7 @@ test('TouchService reconnect preserves joined players and settled scores until s
 
   const participantIds = [...engine.state.participantIds];
   const participantScores = Object.fromEntries(participantIds.map((id) => [id, {
-    totalHalfPoints: engine.state.participants[id].totalHalfPoints,
+    totalPoints: engine.state.participants[id].totalPoints,
     roundsPlayed: engine.state.participants[id].roundsPlayed
   }]));
   const sessionElapsedMs = engine.state.sessionElapsedMs;
@@ -1585,7 +1646,7 @@ test('TouchService reconnect preserves joined players and settled scores until s
   assert.equal(engine.state.sessionId, sessionId);
   assert.deepEqual(engine.state.participantIds, participantIds);
   assert.deepEqual(Object.fromEntries(participantIds.map((id) => [id, {
-    totalHalfPoints: engine.state.participants[id].totalHalfPoints,
+    totalPoints: engine.state.participants[id].totalPoints,
     roundsPlayed: engine.state.participants[id].roundsPlayed
   }])), participantScores);
 
@@ -1599,12 +1660,12 @@ test('TouchService reconnect preserves joined players and settled scores until s
   assert.equal(engine.state.phase, 'lobby');
   assert.deepEqual(engine.state.participantIds, participantIds);
   assert.deepEqual(Object.fromEntries(participantIds.map((id) => [id, {
-    totalHalfPoints: engine.state.participants[id].totalHalfPoints,
+    totalPoints: engine.state.participants[id].totalPoints,
     roundsPlayed: engine.state.participants[id].roundsPlayed
   }])), participantScores);
   engine.join('P3');
   assert.deepEqual(engine.state.participantIds, ['P1', 'P2', 'P3']);
-  assert.equal(engine.state.participants.P1.totalHalfPoints, 2);
+  assert.equal(engine.state.participants.P1.totalPoints, 10);
 });
 
 test('TouchService down events submit one tap immediately and up only releases it', () => {
@@ -2160,7 +2221,7 @@ test('mouse uses the same fixed exit strip and tap confirmation as TouchService'
 });
 
 
-test('sequence covers only unanswered numbered cells, hides their values and resets covers after a mistake', () => {
+test('sequence covers only unanswered numbered cells, hides values and preserves opened numbers after a mistake', () => {
   const engine = createEngine('memory_sequence');
   const round = engine.state.currentRound, player = round.players.P1;
   const read = () => createStageSnapshot(engine, rules, zones).playerViews.P1.sequence;
@@ -2181,9 +2242,9 @@ test('sequence covers only unanswered numbered cells, hides their values and res
   assert.equal(read().covered[first], false);
   engine.act('P1', { index: first });
   assert.equal(read().hearts, rules.games.memory_sequence.heartsPerRound - 1);
-  assert.equal(read().covered[first], true);
+  assert.equal(read().covered[first], false, 'a wrong press locks input but keeps opened numbers visible');
   assert.equal(read().covered[empty], false);
-  assert.ok(read().values.every(value => value === 0));
+  assert.equal(read().values[first], 1, 'opened numbers remain visible after a mistake');
   engine.finishRound('deadline');
   assert.deepEqual(read().values, player.values);
   assert.equal(read().covered.some(Boolean), false);
@@ -2309,7 +2370,7 @@ test('1–8 player positions, rotations and touch sources stay fixed across game
       advance(engine, rules.common.roundResultsSeconds * 1000); check();
       engine.returnToLobby(); check();
     }
-    for (const [index, id] of engine.state.participantIds.entries()) engine.state.participants[id].totalHalfPoints = index * 7;
+    for (const [index, id] of engine.state.participantIds.entries()) engine.state.participants[id].totalPoints = index * 7;
     engine.endSession(); check();
     assert.equal(engine.finalRankings()[0].zoneId, `P${count}`, 'ranking order differs from physical positions');
     const restored = new GameEngine({ rules, zones, initialState: structuredClone(engine.state), onSave() {} });
@@ -2555,7 +2616,7 @@ test('both five-minute rounds: every opening cell is safe, bounded, reproducible
   for (const [round,size,low,high] of [[1,6,14,18],[2,10,9,14]]) {
     for (let cell=0;cell<size*size;cell++) {
       const e=createEngine('minesweeper',{round,seed:100+cell,participants:['P1','P2']});
-      assert.equal(e.state.currentRound.limitMs,300000);
+      assert.equal(e.state.currentRound.limitMs,150000);
       for (const id of ['P2','P1']) {
         e.act(id,{type:'reveal',index:cell});
         const p=e.currentPlayer(id), b=p.mineBoard;
@@ -2666,7 +2727,7 @@ test('mine bonuses use final correct flags on personal boards, settle once and e
   assert.ok(result.rows[0].score>result.rows[1].score);
   for(const row of result.rows){
     assert.equal(row.score,row.basePoints+row.correctFlags);
-    assert.equal(row.pointsHalf,row.score*2);
+    assert.equal(row.points,row.score);
     assert.equal(row.rank,1+result.rows.filter(other=>other.score>row.score).length);
     assert.equal(e.finalRankings().find(r=>r.zoneId===row.zoneId).score,row.score);
   }

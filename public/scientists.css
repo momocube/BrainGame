@@ -331,9 +331,12 @@
 .zone .zone-content.long-station>.zone-header{
   width:var(--header-width);height:var(--wall-header-height);transform:scale(var(--header-zoom));transform-origin:top left
 }
-.long-station .player-game-header{grid-template-columns:190px minmax(0,1fr);grid-template-rows:34px 66px 24px;align-content:center}
+.long-station .player-game-header{grid-template-columns:190px minmax(0,1fr);grid-template-rows:44px 60px 24px;align-content:center}
+.long-station .player-game-header>.player-game-title{grid-column:1/-1;grid-row:1;min-width:0;font-size:32px;line-height:34px;gap:10px}
+.long-station .player-game-header>.player-game-clock{grid-column:1/-1;grid-row:2;min-width:0;height:60px}
+.long-station .player-game-header>.zone-detail{grid-column:1/-1;grid-row:3;min-width:0;text-align:center}
 .long-station .player-game-header>.zone-detail{height:auto;line-height:1.12;white-space:normal;align-self:center;text-wrap:balance}
-.long-station .player-game-header.personal-maze-header{grid-template-rows:44px 60px}
+.long-station .player-game-header.personal-maze-header{grid-template-rows:44px 64px}
 .long-station .player-game-header.sequence-game-header{grid-template-columns:150px minmax(0,1fr)}
 .zone-content.long-station.player-results-content>.zone-header:not(.personal-countdown-header){grid-template-columns:128px minmax(0,1fr);padding:5px 8px}
 .zone-content.player-results-content>.poker-hand-result{

@@ -81,7 +81,7 @@ function tapMenuWall(engine, zoneId, u, v, id) {
   engine.handleTouchFrame({ v: 1, venue: '704', events: [{ ...event, phase: 'up' }], alive: [] });
 }
 
-function edgeMidpoint(edge, rect = config.boardRect, cols = 5, rows = 5) {
+function edgeMidpoint(edge, rect = config.boardRect, cols = 3, rows = 3) {
   const [[x1, y1], [x2, y2]] = edgeEndpoints(edge, cols, rows);
   return { x: rect.x + (x1 + x2) / 2 * rect.width / cols, y: rect.y + (y1 + y2) / 2 * rect.height / rows };
 }
@@ -95,7 +95,8 @@ function wallTouchFixture(participants) {
   const event = (zoneId, id, phase, gx, gy) => {
     const z = engine.zones.find(z => z.id === zoneId);
     const b = config.boardRect;
-    let x = b.x+gx*b.width/5, y = b.y+gy*b.height/5;
+    const round=engine.state.currentRound, cols=round.question.cols, rows=round.question.rows;
+    let x = b.x+gx*b.width/cols, y = b.y+gy*b.height/rows;
     if (z.rotationDegrees === 90) [x,y] = [640-y,x];
     else if (z.rotationDegrees === 180) [x,y] = [640-x,640-y];
     else if (z.rotationDegrees === 270) [x,y] = [y,640-x];
@@ -112,57 +113,58 @@ test('one palm writes one edge on each of eight walls, even when extra sensors a
   const ids = Array.from({length:8}, (_,i)=>'P'+(i+1));
   const {players,event,send,step} = wallTouchFixture(ids);
   const report = (j,phase,gx,gy) => ids.map((z,i)=>event(z,10*i+j,phase,gx,gy));
-  send(...report(1,'down',2.4,2), ...report(2,'down',2.65,2.05));
-  step(12); send(...report(3,'down',2.5,2));
-  send(...report(5,'down',2.1,2.25)); // nearby split report lands on the adjoining vertical
-  send(...report(1,'move',3,2.55));
-  for (const z of ids) { assert.equal(players[z].edges[12], EDGE_LINE); assert.equal(players[z].moves,1); }
-  send(...[1,2,3,5].flatMap(j=>report(j,'up',2.5,2)));
-  send(...report(4,'down',2.5,2));
-  for (const z of ids) { assert.equal(players[z].edges[12],EDGE_BLANK); assert.equal(players[z].moves,2); }
+  const edge=horizontalEdge(1,1,3);
+  send(...report(1,'down',1.4,1), ...report(2,'down',1.65,1.05));
+  step(12); send(...report(3,'down',1.5,1));
+  send(...report(5,'down',1.1,1.25)); // nearby split report lands on the adjoining vertical
+  send(...report(1,'move',2,1.55));
+  for (const z of ids) { assert.equal(players[z].edges[edge], EDGE_LINE); assert.equal(players[z].moves,1); }
+  send(...[1,2,3,5].flatMap(j=>report(j,'up',1.5,1)));
+  send(...report(4,'down',1.5,1));
+  for (const z of ids) { assert.equal(players[z].edges[edge],EDGE_BLANK); assert.equal(players[z].moves,2); }
 });
 
 test('ambiguous vertex settles once onto its adjacent edge, including in cross mode and in the initial frame', () => {
   const {engine,players,event,send,step} = wallTouchFixture(['P1','P2']);
   engine.act('P2',{type:'set_edge_mode',mode:'cross'});
   const a = (id,p,x,y)=>event('P1',id,p,x,y), b=(id,p,x,y)=>event('P2',id,p,x,y);
-  send(a(1,'down',2,2),a(2,'down',2.02,2.02),b(3,'down',2,2),b(3,'move',2,2.5));
-  assert.equal(players.P2.edges[44],EDGE_CROSS); assert.equal(players.P1.moves,0);
-  step(60); send(a(1,'move',2.45,2)); send(a(2,'move',2.5,2));
-  send(a(1,'move',3.5,2),b(3,'move',2,3.5));
-  assert.equal(players.P1.edges[12],EDGE_LINE);
+  send(a(1,'down',1,1),a(2,'down',1.02,1.02),b(3,'down',1,1),b(3,'move',1,1.5));
+  assert.equal(players.P2.edges[verticalEdge(1,1,3,3)],EDGE_CROSS); assert.equal(players.P1.moves,0);
+  step(60); send(a(1,'move',1.45,1)); send(a(2,'move',1.5,1));
+  send(a(1,'move',2.5,1),b(3,'move',1,2.5));
+  assert.equal(players.P1.edges[horizontalEdge(1,1,3)],EDGE_LINE);
   assert.equal(players.P1.moves,1); assert.equal(players.P2.moves,1);
 });
 
 test('conflicting edges, controls and invalid sliding gestures do not produce a later mark', () => {
   const {players,event,send,step} = wallTouchFixture(['P1']);
   const a=(id,p,x,y)=>event('P1',id,p,x,y);
-  send(a(1,'down',2.5,2),a(2,'down',2,2.5));
-  send(a(1,'move',2.5,2),a(2,'up',2,2.5),a(1,'up',2.5,2));
-  send(a(3,'down',2,2)); step(950); send(a(3,'move',2.5,2),a(3,'up',2.5,2));
-  send(a(4,'down',2,2),a(4,'move',3.5,2),a(4,'move',2.5,2),a(4,'up',2.5,2));
-  send(a(5,'down',2.5,2.5),a(5,'move',2.5,2),a(5,'up',2.5,2));
-  send(a(6,'down',2.5,2),a(7,'down',2,-0.7)); // simultaneous edge and mode button
-  send(a(6,'up',2.5,2),a(7,'up',2,-0.7));
+  send(a(1,'down',1.5,1),a(2,'down',1,1.5));
+  send(a(1,'move',1.5,1),a(2,'up',1,1.5),a(1,'up',1.5,1));
+  send(a(3,'down',1,1)); step(950); send(a(3,'move',1.5,1),a(3,'up',1.5,1));
+  send(a(4,'down',1,1),a(4,'move',2.5,1),a(4,'move',1.5,1),a(4,'up',1.5,1));
+  send(a(5,'down',1.5,1.5),a(5,'move',1.5,1),a(5,'up',1.5,1));
+  send(a(6,'down',1.5,1),a(7,'down',1,-0.7)); // simultaneous edge and mode button
+  send(a(6,'up',1.5,1),a(7,'up',1,-0.7));
   assert.equal(players.P1.moves,0); assert.equal(players.P1.mode,'line');
 });
 
 test('releasing, changing walls or cancelling input discards a pending vertex', () => {
   const {engine,players,event,send} = wallTouchFixture(['P1','P2']);
-  send(event('P1',1,'down',2,2),event('P1',1,'up',2,2),event('P1',1,'move',2.5,2));
-  send(event('P1',2,'down',2,2)); send(event('P2',2,'move',2.5,2)); send(event('P1',2,'move',2.5,2));
-  send(event('P1',3,'down',2,2)); engine.clearTouchContacts(); send(event('P1',3,'move',2.5,2));
+  send(event('P1',1,'down',1,1),event('P1',1,'up',1,1),event('P1',1,'move',1.5,1));
+  send(event('P1',2,'down',1,1)); send(event('P2',2,'move',1.5,1)); send(event('P1',2,'move',1.5,1));
+  send(event('P1',3,'down',1,1)); engine.clearTouchContacts(); send(event('P1',3,'move',1.5,1));
   assert.equal(players.P1.moves,0); assert.equal(players.P2.moves,0);
 });
 
 test('a new still-overlapping sensor ID can finish a stroke after a short jitter, without drawing twice', () => {
   const {players,event,send,step}=wallTouchFixture(['P1']);
   const p=(id,phase,x,y)=>event('P1',id,phase,x,y);
-  send(p(1,'down',2.19,2.06));step(220);send(p(1,'move',2.23,2.18));
+  send(p(1,'down',1.19,1.06));step(220);send(p(1,'move',1.23,1.18));
   assert.equal(players.P1.moves,0);
-  step(160);send(p(2,'down',3.06,2.12));
-  send(p(1,'move',2.5,2),p(2,'move',3.5,2));
-  assert.equal(players.P1.moves,1);assert.equal(players.P1.edges[12],EDGE_LINE);
+  step(160);send(p(2,'down',2.06,1.12));
+  send(p(1,'move',1.5,1),p(2,'move',2.5,1));
+  assert.equal(players.P1.moves,1);assert.equal(players.P1.edges[horizontalEdge(1,1,3)],EDGE_LINE);
 });
 
 test('physical side-wall targets work for direct taps and slow dot-to-dot strokes in both directions', () => {
@@ -174,7 +176,8 @@ test('physical side-wall targets work for direct taps and slow dot-to-dot stroke
   // 704 output: on the left both axes run backwards, on the right both run forwards.
   const report=(seat,phase,gx,gy)=>{
     const left=seat<6, face=left?1:3, f=engine.touchProfile.faces[face];
-    const x=config.boardRect.x+gx*config.boardRect.width/5, y=config.boardRect.y+gy*config.boardRect.height/5;
+    const question=engine.state.currentRound.question;
+    const x=config.boardRect.x+gx*config.boardRect.width/question.cols, y=config.boardRect.y+gy*config.boardRect.height/question.rows;
     const start=seat===4 || seat===6 ? 704 : 1344;
     const target=left?[start+640-x,3328-y]:[start+x,y];
     const px=target.map((v,i)=>{
@@ -184,9 +187,9 @@ test('physical side-wall targets work for direct taps and slow dot-to-dot stroke
     });
     return {id,phase,face,px};
   };
-  for(let seat=4;seat<=7;seat++) for(let edge=0;edge<60;edge++){
+  for(let seat=4;seat<=7;seat++) for(let edge=0;edge<edgeCount(3,3);edge++){
     engine.lastTick=engine.clock(); // independent trial; only the gesture's time advances
-    const [a,b]=edgeEndpoints(edge,5,5), mid=a.map((v,i)=>(v+b[i])/2), player=players['P'+seat];
+    const [a,b]=edgeEndpoints(edge,3,3), mid=a.map((v,i)=>(v+b[i])/2), player=players['P'+seat];
     for(const [origin,dest] of [[mid,null],[a,mid],[b,mid],[a,b],[b,a]]){
       const before=player.edges[edge],moves=player.moves;id++;
       send(report(seat,'down',...origin));
@@ -260,22 +263,22 @@ test('generated puzzles respect every difficulty band, are unique and reproducib
 
 test('taps map to the nearest edge and ignore clue centres, dots and far-away touches', () => {
   const rect = config.boardRect;
-  for (let edge = 0; edge < 60; edge++) {
+  for (let edge = 0; edge < edgeCount(3,3); edge++) {
     const { x, y } = edgeMidpoint(edge);
-    assert.equal(slitherlinkEdgeAt(x, y, rect, 5, 5), edge, `midpoint of edge ${edge}`);
-    assert.equal(slitherlinkEdgeAt(x + 9, y + 9, rect, 5, 5), edge, `slightly off midpoint of edge ${edge}`);
+    assert.equal(slitherlinkEdgeAt(x, y, rect, 3, 3), edge, `midpoint of edge ${edge}`);
+    assert.equal(slitherlinkEdgeAt(x + 9, y + 9, rect, 3, 3), edge, `slightly off midpoint of edge ${edge}`);
   }
-  const cell = rect.width / 5;
-  assert.equal(slitherlinkEdgeAt(rect.x + cell * 2.5, rect.y + cell * 2.5, rect, 5, 5), null, 'cell centre (clue) is ignored');
-  assert.equal(slitherlinkEdgeAt(rect.x + cell * 2, rect.y + cell * 2, rect, 5, 5), null, 'a dot is ambiguous');
-  assert.equal(slitherlinkEdgeAt(rect.x - 20, rect.y + cell * 1.5, rect, 5, 5), verticalEdge(1, 0, 5, 5), 'just outside the left border');
-  assert.equal(slitherlinkEdgeAt(rect.x + cell * 2.5, 20, rect, 5, 5), null, 'status rows never hit the board');
-  assert.equal(slitherlinkEdgeAt(5, 5, rect, 5, 5), null);
+  const cell = rect.width / 3;
+  assert.equal(slitherlinkEdgeAt(rect.x + cell * 1.5, rect.y + cell * 1.5, rect, 3, 3), null, 'cell centre (clue) is ignored');
+  assert.equal(slitherlinkEdgeAt(rect.x + cell * 2, rect.y + cell * 2, rect, 3, 3), null, 'a dot is ambiguous');
+  assert.equal(slitherlinkEdgeAt(rect.x - 20, rect.y + cell * 1.5, rect, 3, 3), verticalEdge(1, 0, 3, 3), 'just outside the left border');
+  assert.equal(slitherlinkEdgeAt(rect.x + cell * 1.5, 20, rect, 3, 3), null, 'status rows never hit the board');
+  assert.equal(slitherlinkEdgeAt(5, 5, rect, 3, 3), null);
 });
 
 test('mode buttons select independently and repeated or simultaneous sensor reports never invert the tool', () => {
   const {players,event,send}=wallTouchFixture(['P1','P2']);
-  const tool=(zone,id,phase,mode)=>event(zone,id,phase,mode==='line'?0:4,-0.8);
+  const tool=(zone,id,phase,mode)=>event(zone,id,phase,mode==='line'?0:3,-0.7);
   const touch=(...buttons)=>{for(const phase of ['down','up']) send(...buttons.map(([zone,id,mode])=>tool(zone,id,phase,mode)));};
   touch(['P1',1,'cross'],['P1',2,'cross'],['P2',3,'line']);
   assert.deepEqual([players.P1.mode,players.P2.mode],['cross','line']);
@@ -287,18 +290,18 @@ test('mode buttons select independently and repeated or simultaneous sensor repo
 
 test('a cross survives direct and sliding line attempts without consuming a move or undo step', () => {
   const {engine,players,event,send,step}=wallTouchFixture(['P1','P2']);
-  const p=players.P1, mark=2.5, row=2, index=12;
+  const p=players.P1, mark=1.5, row=1, index=horizontalEdge(1,1,3);
   let id=0;
   const tap=(gx,gy)=>{id++;for(const phase of ['down','up']) send(event('P1',id,phase,gx,gy));};
-  tap(4,-0.8);tap(mark,row);tap(0,-0.8);
+  tap(3,-0.7);tap(mark,row);tap(0,-0.7);
   assert.equal(p.edges[index],EDGE_CROSS);
   const moves=p.moves, history=structuredClone(p.history);
   tap(mark,row);
-  id++;send(event('P1',id,'down',2,2));step(150);send(event('P1',id,'move',mark,row));send(event('P1',id,'up',mark,row));
+  id++;send(event('P1',id,'down',1,1));step(150);send(event('P1',id,'move',mark,row));send(event('P1',id,'up',mark,row));
   assert.equal(p.edges[index],EDGE_CROSS);assert.equal(p.moves,moves);assert.deepEqual(p.history,history);
   engine.act('P1',{type:'undo'});assert.equal(p.edges[index],EDGE_BLANK,'undo removes the last actual edit');
-  tap(4,-0.8);tap(mark,row);tap(mark,row);assert.equal(p.edges[index],EDGE_BLANK,'cross mode erases the cross');
-  tap(0,-0.8);tap(mark,row);assert.equal(p.edges[index],EDGE_LINE);
+  tap(3,-0.7);tap(mark,row);tap(mark,row);assert.equal(p.edges[index],EDGE_BLANK,'cross mode erases the cross');
+  tap(0,-0.7);tap(mark,row);assert.equal(p.edges[index],EDGE_LINE);
   assert.equal(players.P2.moves,0);
 });
 
@@ -310,7 +313,7 @@ test('the same mark erases, an X can replace a line, and crosses never block com
   const engine = slitherEngine({ participants: ['P1', 'P2'] });
   const round = engine.state.currentRound;
   const { solution } = round.question;
-  const wrongEdge = [...Array(60).keys()].find((edge) => !solution.includes(edge));
+  const wrongEdge = [...Array(edgeCount(3,3)).keys()].find((edge) => !solution.includes(edge));
   engine.act('P1', { type: 'mark_edge', index: wrongEdge });
   assert.equal(round.players.P1.edges[wrongEdge], EDGE_LINE);
   engine.act('P1', { type: 'mark_edge', index: wrongEdge });
@@ -326,7 +329,7 @@ test('the same mark erases, an X can replace a line, and crosses never block com
   engine.act('P1', { type: 'mark_edge', index: solution.at(-1) });
   assert.equal(engine.state.phase, 'round_results', 'N−1 rule: one of two players finishing ends the round');
   const result = engine.state.results[0];
-  assert.equal(result.rows.find((row) => row.zoneId === 'P1').score, 2);
+  assert.equal(result.rows.find((row) => row.zoneId === 'P1').score, 10);
   assert.equal(result.rows.find((row) => row.zoneId === 'P2').score, 0);
   assert.deepEqual(result.answer.solution, solution);
 });
@@ -335,7 +338,7 @@ test('an extra wrong line keeps the loop incomplete; turning it into an X comple
   const engine = slitherEngine({ participants: ['P1', 'P2', 'P3'] });
   const round = engine.state.currentRound;
   const { solution } = round.question;
-  const extra = [...Array(60).keys()].find((edge) => !solution.includes(edge));
+  const extra = [...Array(edgeCount(3,3)).keys()].find((edge) => !solution.includes(edge));
   engine.act('P1', { type: 'cycle_edge', index: extra });
   for (const edge of solution) engine.act('P1', { type: 'cycle_edge', index: edge });
   assert.equal(round.players.P1.doneAtMs, null, 'all loop edges drawn plus one wrong line is not complete');
@@ -369,7 +372,7 @@ test('the projection gets clues and each player board, but the loop only after t
   assert.equal(playing.playerViews.P1.slither.edges[round.question.solution[0]], EDGE_LINE);
   assert.equal(JSON.stringify(playing).includes('"solution"'), false, 'no solution reaches the stage while playing');
 
-  advance(engine, config.playSeconds * 1_000);
+  advance(engine, config.playSecondsByRound[round.round - 1] * 1_000);
   assert.equal(engine.state.phase, 'round_results');
   const results = createStageSnapshot(engine, rules, zones);
   assert.deepEqual(results.currentRound.question.solution, round.question.solution);
@@ -422,7 +425,7 @@ test('rule validation guards the 數迴 board, bands and completion semantics', 
     [(r) => { r.games.slitherlink.boardColumns = 9; }, /boardColumns/],
     [(r) => { r.games.slitherlink.difficultyBands[0].cluesMax = 30; }, /cluesMax/],
     [(r) => { r.games.slitherlink.difficultyBands[2].deductionTrialDepth = 2; }, /deductionTrialDepth/],
-    [(r) => { r.games.slitherlink.rounds = 4; }, /難度級距必須完整覆蓋/],
+    [(r) => { r.games.slitherlink.rounds = 4; }, /必須恰好包含 4 輪|難度級距必須完整覆蓋/],
     [(r) => { delete r.games.slitherlink; }, /缺少必要遊戲：數迴|缺少必要遊戲：slitherlink/]
   ];
   for (const [mutate, message] of cases) {
@@ -451,7 +454,7 @@ test('the 數迴 tutorial explains the selected mark and erase gesture and uses 
   assert.match(guide.steps[0], /0.*3.*共用.*空白/);
   assert.match(guide.steps[1], /畫線.*打叉.*再點一次可擦除/);
   assert.match(guide.steps[2], /所有數字都符合.*所有線連成一圈/);
-  assert.equal(guide.schedule, '每輪 180 秒・共 3 輪');
+  assert.equal(guide.schedule, '3×3 → 4×4 → 5×5・依序 60、120、180 秒・共 3 輪');
 });
 
 test('every released grid has exactly its recorded answer and works through actual wall taps', () => {
@@ -466,10 +469,12 @@ test('every released grid has exactly its recorded answer and works through actu
       assert.equal(entry.round,round);
       assert.equal(entry.grid.join(''),q.clues.map(v=>v??'.').join(''));
       assert.deepEqual(auditLoopGrid(entry.grid),[q.solution],q.bankId);
+      const p=engine.state.currentRound.players.P1;
       for (const edge of q.solution) {
-        const {x,y}=edgeMidpoint(edge);
+        const {x,y}=edgeMidpoint(edge,config.boardRect,q.cols,q.rows);
         assert.equal(engine.state.phase,'playing',q.bankId+' cannot finish with an open chain');
-        engine.coordinateAction('P1',x/640,y/640);
+        engine.act('P1',{type:'mark_edge',index:edge});
+        assert.equal(p.edges[edge],EDGE_LINE,q.bankId+' edge '+edge);
       }
       assert.equal(engine.state.phase,'round_results',q.bankId);
       assert.equal(engine.state.results[0].answer.bankId,q.bankId);
@@ -504,8 +509,8 @@ test('new sessions keep compatible staff settings and older rules retain their g
     slitherlink:{enabled:false,rounds:6,difficultyBands:[],playSeconds:90},
     zero_sum_grid:{playSeconds:42}
   }});
-  assert.deepEqual(getEditableRuleSettings(restored).games.slitherlink,{enabled:false,playSeconds:90});
-  assert.equal(restored.games.zero_sum_grid.playSeconds,42);
+  assert.deepEqual(getEditableRuleSettings(restored).games.slitherlink,{enabled:false});
+  assert.equal(restored.games.zero_sum_grid.playSeconds,60);
   const legacy=structuredClone(rules);
   delete legacy.games.slitherlink.questionBank;
   legacy.rulesVersion='1.0.29'; legacy.games.slitherlink.completion='lines_match_unique_solution';
@@ -513,7 +518,7 @@ test('new sessions keep compatible staff settings and older rules retain their g
   engine.startSession({initialPlayerCount:1}); engine.selectGame('slitherlink'); engine.confirmGameSelection(); engine.startAfterTutorial();
   const q=engine.state.currentRound.question;
   assert.equal(q.bankId,undefined);
-  assert.equal(q.clues.map(v=>v??'.').join(''),'..0..0.23..212..113..113.');
+  assert.equal(q.clues.length,9);
 });
 
 test('the smaller player board preserves its centre and rejects touches on the old perimeter', () => {

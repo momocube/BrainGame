@@ -44,8 +44,8 @@ test('projection reveals start balls, hides them while shuffling, and ignores in
   const [a,b,c]=q.solution;tap(e,'P1',a);confirm(e,'P1');assert.equal(p.doneAtMs,null);
   tap(e,'P1',a);assert.deepEqual(p.selected,[]);for(const i of [c,a,b])tap(e,'P1',i);
   assert.deepEqual(r.players.P2.selected,[]);confirm(e,'P1');assert.equal(e.state.phase,'playing');assert.ok(p.doneAtMs);
-  advance(e,20000);assert.equal(e.state.phase,'round_results');assert.deepEqual(pub(e).currentRound.question.solution,q.solution);
-  assert.deepEqual(e.state.results[0].rows.map(x=>x.score),[2,0]);
+  advance(e,rules.games.cup_shuffle.playSeconds*1000);assert.equal(e.state.phase,'round_results');assert.deepEqual(pub(e).currentRound.question.solution,q.solution);
+  assert.deepEqual(e.state.results[0].rows.map(x=>x.score),[10,0]);
 });
 test('lane repicks, wrong-answer lock, tied finishes, and the last correct player earns points',()=>{
   const e=start(2,3),r=e.state.currentRound,q=r.question;
@@ -55,7 +55,7 @@ test('lane repicks, wrong-answer lock, tied finishes, and the last correct playe
   for(const p of ['P2','P3']){tap(e,p,a);tap(e,p,b);confirm(e,p);}assert.equal(e.state.phase,'playing');
   advance(e,4999);tap(e,'P1',a);assert.deepEqual(r.players.P1.selected,[]);
   advance(e,1);tap(e,'P1',b);tap(e,'P1',a);confirm(e,'P1');
-  assert.equal(e.state.phase,'round_results');assert.deepEqual(e.state.results[0].rows.map(r=>r.score),[2,3,3]);
+  assert.equal(e.state.phase,'round_results');assert.deepEqual(e.state.results[0].rows.map(r=>r.score),[1,10,10]);
 });
 test('a palm on a physical side-wall cup counts once until lifted, and ambiguous or simultaneous answers are handled per player',()=>{
   const e=start(4,8),r=e.state.currentRound,q=r.question;advance(e,answerAt(q));
@@ -110,7 +110,7 @@ test('five playable rounds end in the lobby, and old eight-game sessions remain 
   for(let i=1;i<=5;i++){const r=e.state.currentRound;assert.equal(r.round,i);advance(e,answerAt(r.question));
     for(const slot of r.question.solution)tap(e,'P1',slot);confirm(e,'P1');scores.push(e.state.results[0].rows[0].score);
     advance(e,5000);if(i<5)advance(e,3000);}
-  assert.equal(e.state.phase,'lobby');assert.deepEqual(scores,[1,1,1,1,1]);
+  assert.equal(e.state.phase,'lobby');assert.deepEqual(scores,[10,10,10,10,10]);
   const older=structuredClone(rules);older.rulesVersion='1.0.34';delete older.games.cup_shuffle;assert.ok(validateGameRules(older));
   const updated=applySavedRuleSettings(rules,{rulesVersion:'1.0.34',games:{minesweeper:{enabled:false}}});
   assert.equal(updated.games.minesweeper.enabled,false);assert.equal(updated.games.cup_shuffle.rounds,5);

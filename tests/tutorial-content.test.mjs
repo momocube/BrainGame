@@ -40,15 +40,19 @@ test("numeric and choice-game tutorials reflect editable penalties and round len
 test("special-game tutorials preserve poker phases and memory-sequence reset rules", () => {
   const poker = getGameTutorial("memory_poker", rules.games.memory_poker);
   assert.match(poker.steps[0], /記憶 16 張牌 20 秒/);
-  assert.match(poker.schedule, /選牌 10 秒/);
-  assert.match(poker.schedule, /揭曉 3 秒/);
+  assert.match(poker.schedule, /選牌 30 秒/);
+  assert.match(poker.schedule, /比牌 10 秒/);
 
   const sequence = getGameTutorial("memory_sequence", rules.games.memory_sequence);
-  assert.match(sequence.steps[0], /5–10 秒/);
-  assert.match(sequence.steps[1], /從 1 重來；不鎖答/);
+  assert.match(sequence.steps[0], /5–15 秒/);
+  assert.match(sequence.steps[1], /已經答對的數字保留/);
   assert.match(sequence.steps[1], /黑色空格不扣心/);
   assert.match(sequence.steps[2], /3 顆心/);
-  assert.match(sequence.schedule, /共 10 輪・每輪記憶 5–10 秒／作答 12–24 秒/);
+  assert.match(sequence.schedule, /共 10 輪・每輪記憶 5–15 秒／作答 12–30 秒/);
+
+  const slither = getGameTutorial("slitherlink", rules.games.slitherlink);
+  assert.match(slither.steps[0], /3×3、4×4、5×5/);
+  assert.match(slither.schedule, /3×3 → 4×4 → 5×5/);
 });
 
 test("unknown games cannot silently fall back to a generic tutorial", () => {

@@ -8,6 +8,6 @@ export function rankScores(rows) {
 export function settledStandings(state) {
   return rankScores((state.participantIds??[]).map(zoneId=>{
     const player=state.participants?.[zoneId];
-    return {zoneId,score:Number(player?.totalHalfPoints??0)/2,roundsPlayed:Number(player?.roundsPlayed??0)};
+    return {zoneId,score:Number(player?.totalPoints??0),roundsPlayed:Number(player?.roundsPlayed??0)};
   }));
 }

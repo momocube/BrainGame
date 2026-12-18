@@ -616,7 +616,8 @@ function makeSlitherlink(round, config, randomInt) {
   if (config.questionBank === 'v1') return pickSlitherlinkQuestion(round, randomInt);
   const band = difficultyBand(config, round);
   return generateSlitherlinkPuzzle({
-    cols: config.boardColumns, rows: config.boardRows,
+    cols: config.boardColumnsByRound?.[round - 1] ?? config.boardColumns,
+    rows: config.boardRowsByRound?.[round - 1] ?? config.boardRows,
     cluesMin: band.cluesMin, cluesMax: band.cluesMax,
     regionCellsMin: band.regionCellsMin, regionCellsMax: band.regionCellsMax,
     trialDepth: band.deductionTrialDepth
@@ -1017,7 +1018,9 @@ function validateGeneratedQuestion(gameId, round, question, rules, seed) {
     const { cols, rows, clues, solution } = question;
     const shown = clues?.filter((clue) => clue != null).length ?? -1;
     const counts = Array.isArray(solution) ? clueCountsForLoop(solution, cols, rows) : [];
-    if (cols !== config.boardColumns || rows !== config.boardRows || !Array.isArray(clues) || clues.length !== cols * rows ||
+    if (cols !== (config.boardColumnsByRound?.[round - 1] ?? config.boardColumns) ||
+        rows !== (config.boardRowsByRound?.[round - 1] ?? config.boardRows) ||
+        !Array.isArray(clues) || clues.length !== cols * rows ||
         clues.some((clue, cell) => clue != null && (!Number.isInteger(clue) || clue < 0 || clue > 3 || clue !== counts[cell])) ||
         shown < band.cluesMin || shown > band.cluesMax || question.clueCount !== shown ||
         !isSingleLoop(solution, cols, rows) || countSolutions(cols, rows, clues, 2) !== 1) {
@@ -1102,7 +1105,32 @@ export class GameEngine {
     this.restoredRulesError = null;
     let activeRules = this.configuredRules;
     if (initialState?.sessionId && initialState.rulesSnapshot) {
-      try { activeRules = validateGameRules(structuredClone(initialState.rulesSnapshot)); }
+      try {
+        const snapshotRules = structuredClone(initialState.rulesSnapshot);
+        // v46 had longer reviewed spatial schedules. Keep its saved bank while
+        // bringing the structural arrays in line with the v66 five-round game.
+        if (Number(String(snapshotRules.rulesVersion).split('.')[2]) < 40) {
+          for (const gameId of ['cube_count', 'solid_puzzle']) {
+            const config = snapshotRules.games?.[gameId];
+            if (!config || config.rounds === 5) continue;
+            config.rounds = 5;
+            config.firstPlacePointsByRound = Array.from({ length: 5 }, () => 10);
+            // The old v1 bank is tied to its original difficulty bands. Trim
+            // those reviewed bands to the five-round schedule instead of
+            // replacing them with bands that only exist in the v2 bank.
+            if (Array.isArray(config.difficultyBands)) {
+              config.difficultyBands = config.difficultyBands
+                .filter((band) => band.firstRound <= 5)
+                .map((band) => ({ ...band, lastRound: Math.min(band.lastRound, 5) }));
+            }
+            for (const field of ['roundBoards', 'minesByRound', 'numberCountByRound', 'memorySecondsByRound',
+              'answerSecondsByRound', 'playSecondsByRound', 'boardColumnsByRound', 'boardRowsByRound']) {
+              if (Array.isArray(config[field])) config[field] = config[field].slice(0, 5);
+            }
+          }
+        }
+        activeRules = validateGameRules(snapshotRules);
+      }
       catch (error) { this.restoredRulesError = error; }
     }
     this.configureRules(this.restoredRulesError ? this.configuredRules : activeRules);
@@ -1163,6 +1191,14 @@ export class GameEngine {
 
   recoverAfterRestart() {
     for (const participant of Object.values(this.state.participants ?? {})) participant.name = playerName(participant.zoneId);
+    // Older snapshots stored two units per point. Convert them to the closest
+    // integer because v66 never presents or stores half points.
+    for (const participant of Object.values(this.state.participants ?? {})) {
+      if (participant.totalPoints === undefined) {
+        participant.totalPoints = Math.round(Number(participant.totalHalfPoints ?? 0) / 2);
+      }
+      delete participant.totalHalfPoints;
+    }
     this.state.exitConfirmation = null;
     if (this.restoredRulesError && this.state.sessionId && !['idle', 'final_results'].includes(this.state.phase)) {
       this.state.currentRound = null;
@@ -1308,7 +1344,7 @@ export class GameEngine {
     for (let i = 1; i <= initialPlayerCount; i++) {
       const id = `P${i}`;
       this.state.participantIds.push(id);
-      this.state.participants[id] = { zoneId: id, name: playerName(id), joinedAt: this.state.sessionStartedAt, totalHalfPoints: 0, roundsPlayed: 0 };
+      this.state.participants[id] = { zoneId: id, name: playerName(id), joinedAt: this.state.sessionStartedAt, totalPoints: 0, roundsPlayed: 0 };
     }
     this.refreshPlayerLayout();
     this.state.notice = `場次開始；已加入 ${initialPlayerCount} 位玩家，可直接選擇遊戲，或由工作人員繼續加入玩家。`;
@@ -1455,7 +1491,7 @@ export class GameEngine {
     const maximum = Math.min(this.knownPlayerIds.size, this.rules.common.maxAnswerZones ?? this.knownPlayerIds.size);
     if (this.state.participantIds.length >= maximum) throw new Error(`本場最多配置 ${maximum} 位玩家`);
     if (zoneId !== nextZoneId) throw new Error(`依加入順序，下一位角色為 ${playerName(nextZoneId)}`);
-    this.state.participants[zoneId] = { zoneId, name: playerName(zoneId), joinedAt: new Date().toISOString(), totalHalfPoints: 0, roundsPlayed: 0 };
+    this.state.participants[zoneId] = { zoneId, name: playerName(zoneId), joinedAt: new Date().toISOString(), totalPoints: 0, roundsPlayed: 0 };
     this.state.participantIds.push(zoneId);
     this.refreshPlayerLayout();
     this.state.notice = `${playerName(zoneId)} 已加入；請依角色頭像與名字前往對應答題區。`;
@@ -2501,7 +2537,7 @@ export class GameEngine {
     let done = 0;
     const mineThreshold=round.gameId === 'minesweeper' && this.rules.games.minesweeper.endCondition.startsWith('n_minus_one');
     if (round.gameId === 'minesweeper') done = players.filter((p) => p.doneAtMs !== null).length;
-    else if (round.gameId === 'memory_sequence') done = players.filter((p) => p.doneAtMs !== null || p.eliminatedAtMs !== null).length;
+    else if (round.gameId === 'memory_sequence') done = players.filter((p) => p.doneAtMs !== null).length;
     else if (round.gameId !== 'memory_poker') done = players.filter((p) => p.doneAtMs !== null).length;
     if (round.gameId==='cup_shuffle') {
       if (done===n) this.finishRound('all_correct');
@@ -2510,7 +2546,7 @@ export class GameEngine {
     if (n === 1 && done === 1 && (mineThreshold || !['minesweeper', 'memory_poker'].includes(round.gameId))) this.finishRound('single_player_complete');
     else if (mineThreshold && n >= 2 && done >= n-1) this.finishRound('n_minus_one_correct');
     else if (round.gameId === 'minesweeper' && done === n) this.finishRound('all_finished');
-    else if (round.gameId === 'memory_sequence' && done === n) this.finishRound('all_finished_or_eliminated');
+    else if (round.gameId === 'memory_sequence' && done === n) this.finishRound('all_finished');
     else if (!['minesweeper', 'memory_sequence', 'memory_poker'].includes(round.gameId) && n >= 2 && done >= n - 1) this.finishRound('n_minus_one_correct');
   }
 
@@ -2602,7 +2638,11 @@ export class GameEngine {
       if (gameId === 'minesweeper') return player.doneAtMs !== null ? [0, player.doneAtMs + player.penaltyMs] : [1, -player.safeProgress];
       if (gameId === 'memory_sequence') return player.doneAtMs !== null ? [0, player.doneAtMs]
         : [1, -player.bestProgress, player.firstReached[player.bestProgress] ?? Infinity];
-      if (gameId === 'memory_poker') return [...player.rankKey.map((x) => -x)];
+      if (gameId === 'memory_poker') {
+        // Hand strength decides first. Among equal hands, an earlier confirmed
+        // answer wins; players auto-submitted at the deadline share the tie.
+        return [...player.rankKey.map((x) => -x), player.doneAtMs ?? Infinity];
+      }
       return [player.doneAtMs ?? Infinity];
     };
     ranked.sort((a, b) => {
@@ -2620,16 +2660,24 @@ export class GameEngine {
       : [this.rules.games[gameId].firstPlacePoints ?? n];
     const firstPlace = pointSchedule[round.round - 1] ?? pointSchedule.at(-1) ?? n;
     const pointsForPosition = position => n <= 1 ? firstPlace : 1 + (firstPlace - 1) * (n - position) / (n - 1);
+    // Before the next group, players who did not submit remain unranked.
+    // Ties occupy one rank together and every tied player receives that
+    // rank's full integer score. The following group retains competition
+    // ranking (1,2,2,4), so no half points are ever stored.
     let cursor = 0;
+    let competitionRank = 1;
     while (cursor < ranked.length) {
       let end = cursor + 1;
       while (end < ranked.length && compareMetric(metric(ranked[cursor]), metric(ranked[end])) === 0) end++;
-      const averagePoints = Array.from({length: end - cursor}, (_, index) => pointsForPosition(cursor + index + 1))
-        .reduce((sum, value) => sum + value, 0) / (end - cursor);
-      const units = Math.round(averagePoints * unitsPerPoint);
+      // A tie receives the complete score for its occupied rank. The next
+      // group keeps competition ranking, so a tie for first leaves the next
+      // player at third place. Round each rank score to an integer point.
+      const rankPoints = Math.round(pointsForPosition(competitionRank));
+      const units = rankPoints * unitsPerPoint;
       for (let i = cursor; i < end; i++) awards[ranked[i].id] = units;
-      for (let i = cursor; i < end; i++) ranked[i].player.rank = cursor + 1;
+      for (let i = cursor; i < end; i++) ranked[i].player.rank = competitionRank;
       cursor = end;
+      competitionRank = cursor + 1;
     }
     const flagAwards = new Map();
     if (gameId === 'minesweeper' && this.rules.games.minesweeper.pointsPerCorrectFlag) {
@@ -2646,7 +2694,7 @@ export class GameEngine {
     }
     for (const { id, player } of entries) {
       const person = this.state.participants[id];
-      if (person) { person.totalHalfPoints += awards[id]; person.roundsPlayed++; }
+      if (person) { person.totalPoints = Number(person.totalPoints ?? 0) + awards[id]; person.roundsPlayed++; }
     }
     const result = {
       roundId: round.id, ...(round.modelKey && {modelKey:round.modelKey}), ...(round.pieceKey && {pieceKey:round.pieceKey}), gameId, gameName: this.gameNames[gameId], round: round.round, reason,
@@ -2654,7 +2702,7 @@ export class GameEngine {
       generatorVersion: round.generatorVersion, rulesVersion: round.rulesVersion,
       elapsedMs: round.elapsedMs, participantCount: n,
       rows: entries.map(({ id, player }) => ({
-        zoneId: id, rank: player.rank ?? null, pointsHalf: awards[id],
+        zoneId: id, rank: player.rank ?? null, points: awards[id],
         score: awards[id] / unitsPerPoint, completed: gameId === 'memory_poker'
           ? (player.selected.length === this.rules.games.memory_poker.selectedCardsRequired || player.deadlineOneCard === true)
           : player.doneAtMs !== null,

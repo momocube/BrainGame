@@ -666,7 +666,12 @@
 .poker-public-display .public-card,.question-content .poker-public-display .public-card,.round-result-question .poker-public-display .public-card{box-sizing:border-box;flex:0 0 auto;width:min(22cqw,66.6667cqh);height:auto;max-width:none;max-height:none;aspect-ratio:2 / 3;border-width:3px;border-radius:14px}
 
 .cube-player-body>.numeric-entry-display{padding:0 2px}
-.cube-player-body .numeric-entry-value{font-size:32px;font-variant-numeric:tabular-nums}
+.cube-player-body .numeric-entry-value{font-size:48px;font-variant-numeric:tabular-nums}
+.ten-sum-board .numeric-entry-value{font-size:48px}
+
+.poker-hand-result{position:relative}
+.poker-lock-flash{position:absolute;inset:0;z-index:4;display:grid;place-items:center;pointer-events:none;background:rgba(114,216,199,.38);color:#f3fffd;font-size:64px;font-weight:900;text-shadow:0 3px 18px #062b2c;animation:poker-lock-flash 420ms ease-out both}
+@keyframes poker-lock-flash{0%{opacity:0;transform:scale(1.08)}20%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.96)}}
 
 .rectangle-question{gap:8px;padding:6px 12px}
 .rectangle-question>.floor-title{flex:none;font-size:clamp(26px,4.5cqw,48px);line-height:1.12}

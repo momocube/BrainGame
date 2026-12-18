@@ -15,13 +15,13 @@ function archiveFromState(state, zoneNames, rulesSnapshot, previous) {
   const participantIds = Array.isArray(state.participantIds) ? state.participantIds : [];
   const participants = participantIds.map((zoneId) => {
     const participant = state.participants?.[zoneId] ?? {};
-    const totalHalfPoints = Number(participant.totalHalfPoints ?? 0);
+    const totalPoints = Number(participant.totalPoints ?? 0);
     return {
       zoneId,
       name: participant.name ?? zoneNames.get(zoneId) ?? zoneId,
       joinedAt: participant.joinedAt ?? null,
-      totalHalfPoints,
-      score: totalHalfPoints / 2,
+      totalPoints,
+      score: totalPoints,
       roundsPlayed: Number(participant.roundsPlayed ?? 0)
     };
   });

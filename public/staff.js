@@ -444,7 +444,7 @@ function renderZones(data) {
     item.append(label, status);
     if (participant) {
       const score = document.createElement('div'); score.className = 'score';
-      score.textContent = `${(participant.totalHalfPoints / 2).toFixed(participant.totalHalfPoints % 2 ? 1 : 0)} 分`;
+      score.textContent = `${participant.totalPoints ?? 0} 分`;
       const rounds = document.createElement('small'); rounds.textContent = `已結算 ${participant.roundsPlayed} 輪`;
       item.append(score, rounds);
     } else {

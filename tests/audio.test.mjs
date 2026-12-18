@@ -87,13 +87,16 @@ test('mine reveal, flags and penalties are separate cues; repeated hits do not r
 });
 test('sequence completion and elimination replace ordinary key and heart-loss sounds', () => {
   const e = engine('memory_sequence'), p = e.currentPlayer('P1');
-  const good = p.values.indexOf(1), bad = p.values.indexOf(2);
+  const good = p.values.indexOf(1), bad = p.values.indexOf(3);
   assert.deepEqual(cues(e, () => e.act('P1', { index: good })), []);
   e.tick(e.state.currentRound.question.memorySeconds * 1000);
   assert.deepEqual(cues(e, () => e.act('P1', { index: good })), ['G06']);
   assert.deepEqual(cues(e, () => e.act('P1', { index: good })), ['G07']);
+  e.tick(p.wrongUntilMs - e.state.currentRound.elapsedMs);
   assert.deepEqual(cues(e, () => e.act('P1', { index: bad })), ['G07']);
+  e.tick(p.wrongUntilMs - e.state.currentRound.elapsedMs);
   assert.deepEqual(cues(e, () => e.act('P1', { index: bad })), ['G08']);
+  e.tick(p.wrongUntilMs - e.state.currentRound.elapsedMs);
   assert.deepEqual(cues(e, () => e.act('P1', { index: bad })), []);
 });
 test('poker flips by phase, auto-submits only complete selections and shares one countdown', () => {
@@ -103,10 +106,9 @@ test('poker flips by phase, auto-submits only complete selections and shares one
   assert.deepEqual(cues(e, () => e.act('P1', { type: 'confirm' })), ['G05']);
   assert.deepEqual(cues(e, () => e.act('P1', { type: 'confirm' })), []);
   for (const index of [0,1]) e.act('P2', { type: 'toggle_card', index });
-  assert.deepEqual(cues(e, () => e.tick(10000)).sort(), ['G04','G05','S07']);
-  assert.deepEqual(cues(e, () => e.tick(100)), []);
-  e.tick(900); e.tick(1000);
-  assert.deepEqual(cues(e, () => e.tick(1000)), ['G04','S13']);
+  assert.deepEqual(cues(e, () => e.tick(10000)), []);
+  assert.deepEqual(cues(e, () => e.tick(10000)), []);
+  assert.deepEqual(cues(e, () => e.tick(10000)).sort(), ['G04','S13']);
 });
 test('slitherlink changes and undo are audible, empty undo is silent, solved line prioritizes success', () => {
   const e = engine('slitherlink');

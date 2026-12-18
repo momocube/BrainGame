@@ -108,11 +108,12 @@ for(const game of Object.keys(rules.games)){
     const xy=await loc.evaluate(n=>{const b=n.getBoundingClientRect();return {x:(b.left+b.right)/2,y:(b.top+b.bottom)/2};});
     const n=requests;await page.mouse.click(xy.x,xy.y);await wait(()=>requests>=n+2);
   };
-  await tapEdge();assert.equal(readPlayer().edges[29],2);
-  await tapControl('.slither-rule-note');assert.equal(readPlayer().edges[29],2,'instruction is not a tool');
-  await tapControl('.slither-undo[aria-disabled="false"]');assert.equal(readPlayer().edges[29],0,'undo');
+  const marked=()=>readPlayer().edges.findIndex(v=>v===2);
+  await tapEdge();const target=marked();assert.ok(target>=0,'edge receives cross mark');
+  await tapControl('.slither-rule-note');assert.equal(readPlayer().edges[target],2,'instruction is not a tool');
+  await tapControl('.slither-undo[aria-disabled="false"]');assert.equal(readPlayer().edges[target],0,'undo');
   await tapEdge();await tapControl('.slither-clear');assert.ok(readPlayer().edges.every(v=>!v),'clear');
-  await tapControl('.slither-undo[aria-disabled="false"]');assert.equal(readPlayer().edges[29],2,'undo restores cleared board');
+  await tapControl('.slither-undo[aria-disabled="false"]');assert.equal(readPlayer().edges[target],2,'undo restores cleared board');
  }else if(game==='cup_shuffle'){
    advance(answerAt(q));publish();await wall.locator('.cup-confirm').waitFor();
    for (const id of engine.state.participantIds) {
@@ -143,7 +144,7 @@ for(const game of Object.keys(rules.games)){
  engine.returnToLobby();publish();await page.locator('.shared-game-tile').first().waitFor();
  console.log(count+' seats '+game+' OK');
 }
-engine.state.participants.P1.totalHalfPoints=20;engine.endSession();publish();await page.locator('.final-results-wall').first().waitFor();assert.equal(await page.locator('.final-results-wall .final-wall-content > *').count(),count);
+engine.state.participants.P1.totalPoints=20;engine.endSession();publish();await page.locator('.final-results-wall').first().waitFor();assert.equal(await page.locator('.final-results-wall .final-wall-content > *').count(),count);
 assert.equal(errors.length,0,errors.join('\n'));
 const sizes=await page.locator('.final-player-zone').evaluateAll(ns=>ns.map(n=>[n.offsetWidth,n.offsetHeight]));
 assert.ok(sizes.every(s=>s[0]===396&&s[1]===292),JSON.stringify(sizes));
