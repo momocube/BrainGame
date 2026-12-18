@@ -20,7 +20,7 @@ const tutorials = {
       "將每個 2×2 區塊的四個數字相加，計算總和為 0 的區塊有幾個。",
       `輸入區塊總數再確認；答錯清空輸入、鎖答 ${number(config, "wrongAnswerLockSeconds", 5)} 秒，倒數照常。`
     ],
-    schedule: `每輪 ${number(config, "playSeconds", 60)} 秒・共 ${number(config, "rounds", 10)} 輪`
+    schedule: `共 ${number(config, "rounds", 5)} 輪・每輪 ${number(config, "playSeconds", 60)} 秒`
   }) : config.questionMode === 'rectangle_detective' ? ({
     goal: '沿著題目牆上的線，找出所有矩形。正方形也算。',
     steps: [
@@ -45,7 +45,7 @@ const tutorials = {
       "用四向鍵每次旋轉 90 度；按「自動旋轉」順時針轉，再按即停。每根柱子都是實心，空位不算。",
       `輸入小方塊總數，再按數字鍵盤右上方的確定；答錯清空輸入並鎖答 ${number(config, "wrongAnswerLockSeconds", 5)} 秒。`
     ],
-    schedule: `每輪 ${number(config, "playSeconds", 60)} 秒・共 ${number(config, "rounds", 10)} 輪`
+    schedule: `每輪 ${number(config, "playSeconds", 60)} 秒・共 ${number(config, "rounds", 5)} 輪`
   }),
   solid_puzzle: (config) => ({
     goal: `轉動牆面上的 3D 立體題目，從 ${number(config, "optionCount", 6)} 個 3D 零件中找出能補滿缺口的形狀。`,
@@ -54,7 +54,7 @@ const tutorials = {
       "題目呈現現有物件；從六個 3D 零件中找出能補滿外框的形狀，可旋轉、不能鏡像或拆開。",
       `點選 A–F 再按零件選區右上方的確定；確認前可改選。答錯清除選取、鎖答 ${number(config, "wrongAnswerLockSeconds", 5)} 秒，選項保留。`
     ],
-    schedule: `每輪 ${number(config, "playSeconds", 30)} 秒・共 ${number(config, "rounds", 10)} 輪`
+    schedule: `每輪 ${number(config, "playSeconds", 60)} 秒・共 ${number(config, "rounds", 5)} 輪`
   }),
   memory_poker: (config) => ({
     goal: `在自己的牆上記住 ${number(config, "memoryCards", 16)} 張牌的位置；蓋牌後選 ${number(config, "selectedCardsRequired", 2)} 張，搭配 ${number(config, "communityCards", 3)} 張公共牌比牌型。`,
@@ -65,7 +65,7 @@ const tutorials = {
       `蓋牌後，${number(config, 'communityCards', 3)} 張公共牌原地亮起。選 ${number(config, 'selectedCardsRequired', 2)} 個位置並確認鎖定，組成 ${number(config, 'communityCards', 3) + number(config, 'selectedCardsRequired', 2)} 張牌。不同玩家可選同張。`,
       "選滿者到時自動提交；少選者得 0 分。依德州牌型、點數比大小；同分平手，不比花色或選牌速度。"
     ],
-    schedule: `記憶 ${number(config, "memorySeconds", 20)} 秒・選牌 ${number(config, "selectionSeconds", 10)} 秒・揭曉 ${number(config, "revealCountdownSeconds", 3)} 秒・共 ${number(config, "rounds", 5)} 輪累積`
+    schedule: `每輪共 ${number(config, "memorySeconds", 20) + number(config, "selectionSeconds", 37) + number(config, "revealCountdownSeconds", 3)} 秒：記憶 ${number(config, "memorySeconds", 20)} 秒・選牌 ${number(config, "selectionSeconds", 37)} 秒・揭曉 ${number(config, "revealCountdownSeconds", 3)} 秒・共 ${number(config, "rounds", 5)} 輪累積`
   }),
   map_view: (config) => config.questionMode === 'maze_locate' ? ({
     goal: config.answerMode === 'direct_map_cell'
@@ -96,7 +96,7 @@ const tutorials = {
       "先點選 A–F，再按牆面底部的確認鍵。",
       `答錯會清除選取並鎖答 ${number(config, "wrongAnswerLockSeconds", 5)} 秒；不會刪除選項。`
     ],
-    schedule: `每輪 ${number(config, "playSeconds", 30)} 秒・共 ${number(config, "rounds", 20)} 輪`
+    schedule: `每輪 ${number(config, "playSeconds", 30)} 秒・共 ${number(config, "rounds", 10)} 輪`
   }),
   memory_sequence: (config) => {
     const memoryTimes = config?.memorySecondsByRound ?? [6, 6, 5, 5, 5, 5, 5, 5, 5, 5];
@@ -107,7 +107,7 @@ const tutorials = {
       goal: (config?.sequenceMode === 'progressive' ? '首輪 4 個數字，每輪多 1 個，直到 13 個。' : '') + '記住位置；蓋成白格後，從 1 開始依序點。',
       steps: [
         `記憶時間依輪次為 ${low}–${high} 秒；蓋牌後依輪次有 ${answerLow}–${answerHigh} 秒作答。`,
-        `黑色空格不扣心。數字順序按錯扣 1 心，數字全部蓋回並從 1 重來；不鎖答。`,
+        `黑色空格不扣心。數字順序按錯扣 1 心，鎖答 ${number(config, "wrongAnswerLockSeconds", 2)} 秒；已經答對的數字保留，從下一個尚未答對的數字繼續。`,
         `${number(config, "heartsPerRound", 3)} 顆心用完即淘汰；依序完成整串即可完成本輪。`
       ],
       schedule: `共 ${number(config, "rounds", 10)} 輪・每輪記憶 ${low}–${high} 秒／作答 ${answerLow}–${answerHigh} 秒`
@@ -129,7 +129,7 @@ const tutorials = {
       "左側「畫線」、右側「打叉」。同模式再點一次可擦除；想把叉改成線，先用「打叉」擦掉叉記。",
       "所有數字都符合，且所有線連成一圈才會自動完成。不能有斷線、分岔、交叉或第二個圈；不用經過每個點。"
     ],
-    schedule: `每輪 ${number(config, "playSeconds", 180)} 秒・共 ${number(config, "rounds", 3)} 輪`
+    schedule: `第 1–3 輪依序 60、120、180 秒・共 ${number(config, "rounds", 3)} 輪`
   })
 };
 

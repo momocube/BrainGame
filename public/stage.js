@@ -402,8 +402,9 @@ function renderZone(zone, view, data, communityRow, rotationCanvas) {
     for (let i = 0; i < Math.min(gameConfig.heartsPerRound ?? 3, 5); i++) hearts.append(el('span', i < remaining ? 'heart-full' : 'heart-empty', i < remaining ? '♥' : '♡'));
     if ((gameConfig.heartsPerRound ?? 3) > 5) hearts.textContent = `♥ × ${remaining}`;
     clock.append(hearts);
+    const sequenceLock = panel.sequence?.lockRemainingMs > 0 ? `　鎖答 ${secondsLeft(panel.sequence.lockRemainingMs)}` : '';
     header.append(el('div', 'zone-detail', round.elapsedMs < (q.memorySeconds ?? 0) * 1000
-      ? `記住 1 到 ${q.count} 的位置` : `下一個：${(panel.sequence?.progress ?? 0) + 1}　最佳：${panel.sequence?.bestProgress ?? 0}`));
+      ? `記住 1 到 ${q.count} 的位置` : `下一個：${(panel.sequence?.progress ?? 0) + 1}　最佳：${panel.sequence?.bestProgress ?? 0}${sequenceLock}`));
   } else if (round.gameId==='cup_shuffle') {
     header.append(el('div','zone-detail',q.lanes&&q.rows>1 ? q.rows+' 排・每排 1 球' : (q.rows*3)+' 杯・'+q.balls+' 球'));
   } else if (round.gameId === 'slitherlink') {
@@ -848,7 +849,8 @@ function renderZoneResult(header, body, panel, data) {
     header.append(playerIdentity(panel.zoneId,'portrait','zone-result-identity'),el('div','zone-result-heading',rank?'本輪第 '+rank+' 名':'本輪未排名'),el('div','zone-result-detail','本輪獲得 '+(resultRow?.score ?? 0)+' 分'));
     body.classList.add('poker-hand-result');
     const personal=el('div','personal-poker-hand');
-    personal.append(el('strong','round-completion-label',resultRow?.pokerHand?.name ?? '未選滿牌'));
+    const pokerLabel = resultRow?.pokerHand ? `${resultRow.pokerHand.name}${resultRow.deadlineOneCard ? '（截止單牌）' : ''}` : '未選滿牌';
+    personal.append(el('strong','round-completion-label',pokerLabel));
     if(resultRow?.pokerHand)personal.append(pokerHandStrip(resultRow.pokerHand));
     body.append(personal,personalPokerTable(data.results[0].rows,panel.zoneId));
     return;
@@ -1299,7 +1301,7 @@ function personalPokerTable(rows,ownId) {
     const item=el('div','personal-poker-row');
     item.dataset.player=row.zoneId;item.classList.toggle('own-hand',row.zoneId===ownId);
     item.append(el('strong','poker-place',row.rank?'第'+row.rank+'名':'未排名'),playerIdentity(row.zoneId,'icon'),
-      el('strong','poker-type',row.pokerHand?.name??'未選滿'));
+      el('strong','poker-type',row.pokerHand ? row.pokerHand.name + (row.deadlineOneCard ? '（單牌）' : '') : '未選滿'));
     if(row.pokerHand)item.append(pokerHandStrip(row.pokerHand));
     table.append(item);
   }

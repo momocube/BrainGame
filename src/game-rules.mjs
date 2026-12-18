@@ -57,7 +57,7 @@ const NUMBER_BOUNDS = {
   rounds: [1, 100], playSeconds: [1, 3600], wrongAnswerLockSeconds: [0, 3600],
   penaltySecondsPerDistinctMine: [0, 3600], memorySeconds: [1, 600],
   selectionSeconds: [1, 600], revealCountdownSeconds: [0, 60], answerSeconds: [1, 3600],
-  heartsPerRound: [1, 20], optionCount: [2, 26], minimumDistinctVisibleClues: [1, 20]
+  heartsPerRound: [1, 20], optionCount: [2, 26], minimumDistinctVisibleClues: [1, 20], maxPointsPerGame: [1, 1000]
 };
 
 const ADDITIONAL_NUMBER_BOUNDS = {
@@ -74,6 +74,7 @@ function isRecord(value) {
 }
 
 const fixedSequenceFields = ['rounds','numberCountByRound','answerSeconds','answerSecondsByRound'];
+const fixedBalancedFields = ['rounds','playSeconds','playSecondsByRound','firstPlacePointsByRound'];
 
 function assertInteger(value, name, min, max) {
   if (!Number.isInteger(value) || value < min || value > max) {
@@ -187,7 +188,7 @@ function validateCommon(common) {
     'formula', 'ties', 'storageUnitsPerPoint', 'normalizeAcrossGameTypes',
     'gameSetBonusPoints', 'unrankedIncompletePoints', 'sessionScoreTies'
   ], 'common.scoring');
-  if (scoring.formula !== 'participant_count_minus_rank' || scoring.ties !== 'average_occupied_rank_points' ||
+  if (!['participant_count_minus_rank', 'configured_first_place_linear'].includes(scoring.formula) || scoring.ties !== 'average_occupied_rank_points' ||
       scoring.sessionScoreTies !== 'shared_rank') throw new Error('common.scoring 使用不支援的計分方式');
   assertInteger(scoring.storageUnitsPerPoint, 'common.scoring.storageUnitsPerPoint', 2, 1000);
   if (scoring.storageUnitsPerPoint % 2 !== 0) {
@@ -196,6 +197,11 @@ function validateCommon(common) {
   assertInteger(scoring.gameSetBonusPoints, 'common.scoring.gameSetBonusPoints', 0, 10000);
   assertInteger(scoring.unrankedIncompletePoints, 'common.scoring.unrankedIncompletePoints', 0, 10000);
   assertBoolean(scoring.normalizeAcrossGameTypes, 'common.scoring.normalizeAcrossGameTypes');
+  if (scoring.formula === 'configured_first_place_linear') {
+    if (!Object.hasOwn(scoring, 'maxPointsPerGame')) throw new Error('common.scoring 缺少 maxPointsPerGame');
+    assertInteger(scoring.maxPointsPerGame, 'common.scoring.maxPointsPerGame', 1, 1000);
+    if (scoring.maxPointsPerGame !== 50) throw new Error('本版每款遊戲最高總分必須是 50 分');
+  }
 
   const layout = common.layout;
   if (!isRecord(layout)) throw new Error('common.layout 格式錯誤');
@@ -337,12 +343,18 @@ function validateGameStructure(gameId, config, rulesVersion) {
     if (!Object.hasOwn(config, field)) throw new Error(`${gameId} 缺少 ${field}`);
     assertBoolean(config[field], `${gameId}.${field}`);
   }
-  for (const field of ['minesByRound', 'numberCountByRound', 'memorySecondsByRound', 'answerSecondsByRound']) {
+  for (const field of ['minesByRound', 'numberCountByRound', 'memorySecondsByRound', 'answerSecondsByRound', 'playSecondsByRound', 'firstPlacePointsByRound']) {
     if (!Object.hasOwn(config, field)) continue;
     if (!Array.isArray(config[field]) || config[field].length !== config.rounds) {
       throw new Error(`${gameId}.${field} 必須恰好包含 ${config.rounds} 輪設定`);
     }
     config[field].forEach((value, index) => assertInteger(value, `${gameId}.${field}[${index}]`, 1, 1000));
+  }
+  if (Object.hasOwn(config, 'firstPlacePointsByRound') && config.firstPlacePointsByRound.reduce((sum, value) => sum + value, 0) !== 50) {
+    throw new Error(`${gameId}.firstPlacePointsByRound 每輪第一名總和必須是 50 分`);
+  }
+  if (Object.hasOwn(config, 'playSecondsByRound') && config.playSecondsByRound.length !== config.rounds) {
+    throw new Error(`${gameId}.playSecondsByRound 必須恰好包含 ${config.rounds} 輪設定`);
   }
   for (const [field, rect] of Object.entries(config)) {
     if (field.endsWith('Rect')) assertRect(rect, `${gameId}.${field}`, 640, 640);
@@ -643,7 +655,7 @@ export function getEditableRuleSettings(rules) {
     const settings = { enabled: config.enabled !== false };
     for (const field of EDITABLE_GAME_FIELDS) {
       if (gameId==='cup_shuffle' && field==='rounds') continue;
-      if (config.sequenceMode === 'progressive' && fixedSequenceFields.includes(field)) continue;
+      if (fixedBalancedFields.includes(field) || (config.sequenceMode === 'progressive' && fixedSequenceFields.includes(field))) continue;
       if (config.imageBank === 'progressive_v2' && ['rounds','difficultyBands'].includes(field)) continue;
       if (config.questionBank === 'v1' && gameId === 'slitherlink' && ['rounds','difficultyBands'].includes(field)) continue;
       if (field === 'wrongAnswerLockSeconds' || (['rectangle_detective','target_sum_rectangles'].includes(config.questionMode) && field === 'rounds')) continue;
@@ -657,7 +669,7 @@ export function getEditableRuleSettings(rules) {
 
 // Preserve compatible staff preferences when upgrading the old mine and grid schedules.
 export function applySavedRuleSettings(rules, settings) {
-  const versions = ['1.0.27','1.0.28','1.0.29','1.0.30','1.0.31','1.0.32','1.0.33','1.0.34','1.0.35','1.0.36','1.0.37','1.0.38','1.0.39'];
+  const versions = ['1.0.27','1.0.28','1.0.29','1.0.30','1.0.31','1.0.32','1.0.33','1.0.34','1.0.35','1.0.36','1.0.37','1.0.38','1.0.39','1.0.40'];
   const from = versions.indexOf(settings?.rulesVersion), to = versions.indexOf(rules.rulesVersion);
   if (to >= 2 && from >= 0 && from < to && isRecord(settings.games)) {
     const games = { ...settings.games };
@@ -688,6 +700,13 @@ export function applySavedRuleSettings(rules, settings) {
         games.memory_sequence.memorySecondsByRound = games.memory_sequence.memorySecondsByRound.map((s,i)=>
           i>=4 && Number.isInteger(s) ? Math.max(rules.games.memory_sequence.minimumLaterMemorySeconds,s) : s);
     }
+    if (to >= versions.indexOf('1.0.40')) {
+      for (const [gameId, values] of Object.entries(games)) if (isRecord(values)) {
+        for (const field of fixedBalancedFields) delete values[field];
+        if (gameId === 'memory_poker') for (const field of ['memorySeconds','selectionSeconds','revealCountdownSeconds']) delete values[field];
+        if (gameId === 'memory_sequence') for (const field of ['memorySecondsByRound','answerSecondsByRound','wrongAnswerLockSeconds','resetToFirstNumberOnError','reconcealCompletedCellsOnError']) delete values[field];
+      }
+    }
     settings = {rulesVersion:rules.rulesVersion, games};
   }
   return applyEditableRuleSettings(rules, settings);
@@ -711,7 +730,7 @@ export function applyEditableRuleSettings(rules, settings) {
         config.enabled = value;
         continue;
       }
-      if ((gameId==='cup_shuffle' && field==='rounds') || (config.sequenceMode === 'progressive' && fixedSequenceFields.includes(field)) ||
+      if ((gameId==='cup_shuffle' && field==='rounds') || fixedBalancedFields.includes(field) || (config.sequenceMode === 'progressive' && fixedSequenceFields.includes(field)) ||
           (config.imageBank === 'progressive_v2' && ['rounds','difficultyBands'].includes(field)) ||
           (gameId === 'slitherlink' && config.questionBank === 'v1' && ['rounds','difficultyBands'].includes(field)) ||
           (['rectangle_detective','target_sum_rectangles'].includes(config.questionMode) && field === 'rounds') || !EDITABLE_GAME_FIELDS.has(field) || !Object.hasOwn(config, field) ||

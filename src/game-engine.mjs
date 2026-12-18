@@ -604,7 +604,7 @@ function initialPlayerRound(gameId, question, rules, randomInt, sequenceVariantI
     const variant = question.variantPositions[sequenceVariantIndex ?? randomInt(question.variantPositions.length)];
     const values = Array(question.cols * question.rows).fill(0);
     variant.forEach((cell, index) => { values[cell] = index + 1; });
-    return { values, hearts: rules.games.memory_sequence.heartsPerRound, progress: 0, bestProgress: 0, firstReached: {}, doneAtMs: null, eliminatedAtMs: null, presses: 0, wrongCount: 0 };
+    return { values, hearts: rules.games.memory_sequence.heartsPerRound, progress: 0, bestProgress: 0, firstReached: {}, doneAtMs: null, eliminatedAtMs: null, presses: 0, wrongCount: 0, wrongUntilMs: 0 };
   }
   if (gameId === 'slitherlink') {
     return { mode: 'line', edges: Array(edgeCount(question.cols, question.rows)).fill(EDGE_BLANK), doneAtMs: null, moves: 0, history: [] };
@@ -690,18 +690,18 @@ function evaluatePoker(cards) {
   const counts = new Map();
   for (const rank of ranks) counts.set(rank, (counts.get(rank) ?? 0) + 1);
   const groups = [...counts].map(([rank, count]) => [count, rank]).sort((a, b) => b[0] - a[0] || b[1] - a[1]);
-  const flush = cards.every((card) => card.suit === cards[0].suit);
+  const flush = cards.length >= 5 && cards.every((card) => card.suit === cards[0].suit);
   const unique = [...new Set(ranks)];
   const straightHigh = unique.length === 5 && unique[0] - unique[4] === 4 ? unique[0]
     : unique.join(',') === '14,5,4,3,2' ? 5 : 0;
   if (flush && straightHigh) return { category: 8, name: '同花順', key: [8, straightHigh] };
-  if (groups[0][0] === 4) return { category: 7, name: '鐵支', key: [7, groups[0][1], groups[1][1]] };
-  if (groups[0][0] === 3 && groups[1][0] === 2) return { category: 6, name: '葫蘆', key: [6, groups[0][1], groups[1][1]] };
+  if (groups[0]?.[0] === 4) return { category: 7, name: '鐵支', key: [7, groups[0][1], groups[1]?.[1] ?? 0] };
+  if (groups[0]?.[0] === 3 && groups[1]?.[0] === 2) return { category: 6, name: '葫蘆', key: [6, groups[0][1], groups[1][1]] };
   if (flush) return { category: 5, name: '同花', key: [5, ...ranks] };
   if (straightHigh) return { category: 4, name: '順子', key: [4, straightHigh] };
   if (groups[0][0] === 3) return { category: 3, name: '三條', key: [3, groups[0][1], ...groups.slice(1).map((g) => g[1])] };
-  if (groups[0][0] === 2 && groups[1][0] === 2) return { category: 2, name: '兩對', key: [2, groups[0][1], groups[1][1], groups[2][1]] };
-  if (groups[0][0] === 2) return { category: 1, name: '一對', key: [1, groups[0][1], ...groups.slice(1).map((g) => g[1])] };
+  if (groups[0]?.[0] === 2 && groups[1]?.[0] === 2) return { category: 2, name: '兩對', key: [2, groups[0][1], groups[1][1], groups[2]?.[1] ?? 0] };
+  if (groups[0]?.[0] === 2) return { category: 1, name: '一對', key: [1, groups[0][1], ...groups.slice(1).map((g) => g[1])] };
   return { category: 0, name: '高牌', key: [0, ...ranks] };
 }
 
@@ -729,11 +729,12 @@ function compareKey(a, b) {
   return 0;
 }
 
-function currentRoundLimit(gameId, question, rules) {
+function currentRoundLimit(gameId, question, rules, round = question.round ?? 1) {
   const config = rules.games[gameId];
   if (gameId === 'memory_sequence') return question.memorySeconds * 1000 + (question.answerSeconds ?? config.answerSeconds) * 1000;
   if (gameId === 'cup_shuffle') return answerAt(question)+config.playSeconds*1000;
   if (gameId === 'memory_poker') return pokerTiming(config).revealEnd;
+  if (Array.isArray(config.playSecondsByRound)) return config.playSecondsByRound[round - 1] * 1000;
   return config.playSeconds * 1000;
 }
 
@@ -1543,7 +1544,7 @@ export class GameEngine {
       id: crypto.randomUUID(), questionId, seed, ...(modelKey && {modelKey}), ...(pieceKey && {pieceKey}), rngAlgorithm: RNG_ALGORITHM,
       generatorVersion: QUESTION_GENERATOR_VERSION, rulesVersion: this.rules.rulesVersion,
       gameId, round, participantIds,
-      question, limitMs: currentRoundLimit(gameId, question, this.rules), elapsedMs: 0,
+      question, limitMs: currentRoundLimit(gameId, question, this.rules, round), elapsedMs: 0,
       countdownMs: this.rules.common.countdownSeconds * 1000,
       players: Object.fromEntries(participantIds.map((id, index) => {
         const variantIndex = sequenceVariantOrder
@@ -1800,7 +1801,7 @@ export class GameEngine {
     const config = this.rules.games.memory_sequence;
     const t = actionAtMs - question.memorySeconds * 1000;
     const answerSeconds = question.answerSeconds ?? config.answerSeconds;
-    if (t < 0 || t >= answerSeconds * 1000 || player.doneAtMs !== null || player.eliminatedAtMs !== null) return;
+    if (t < 0 || t >= answerSeconds * 1000 || player.doneAtMs !== null || player.eliminatedAtMs !== null || actionAtMs < player.wrongUntilMs) return;
     const index = Number(action.index);
     if (!Number.isInteger(index) || index < 0 || index >= question.cols * question.rows) return;
     if (player.values[index] === 0) return;
@@ -1813,9 +1814,9 @@ export class GameEngine {
       if (player.progress === question.count) player.doneAtMs = t;
     } else {
       player.hearts--;
-      player.progress = 0;
       player.wrongCount = (player.wrongCount ?? 0) + 1;
-      player.lastError = '答錯，請從 1 重新開始';
+      player.wrongUntilMs = actionAtMs + config.wrongAnswerLockSeconds * 1000;
+      player.lastError = `答錯，鎖答 ${config.wrongAnswerLockSeconds} 秒；已開啟的數字保留`;
       if (player.hearts <= 0) player.eliminatedAtMs = t;
     }
   }
@@ -2513,21 +2514,86 @@ export class GameEngine {
     else if (!['minesweeper', 'memory_sequence', 'memory_poker'].includes(round.gameId) && n >= 2 && done >= n - 1) this.finishRound('n_minus_one_correct');
   }
 
+  autoSubmitPendingAnswers(round) {
+    const { gameId, question } = round;
+    const config = this.rules.games[gameId] ?? {};
+    const at = round.limitMs;
+    for (const player of Object.values(round.players)) {
+      if (player.doneAtMs !== null || player.eliminatedAtMs != null) continue;
+      if (gameId === 'memory_poker') {
+        const count = player.selected.length;
+        if (count === this.rules.games.memory_poker.selectedCardsRequired) {
+          player.locked = true;
+          player.doneAtMs = at;
+          player.submittedAtDeadline = true;
+        } else if (count === 1) {
+          // A one-card hand is accepted only by the deadline path; manual confirm remains disabled.
+          player.locked = true;
+          player.doneAtMs = at;
+          player.deadlineOneCard = true;
+          player.submittedAtDeadline = true;
+        }
+        continue;
+      }
+      if (gameId === 'zero_sum_grid' || gameId === 'cube_count') {
+        if (!player.entry || !/^\d+$/.test(player.entry)) continue;
+        const value = Number(player.entry);
+        if (value < config.numericInputMinimum || value > config.numericInputMaximum) continue;
+        player.submissions++;
+        player.submittedAtDeadline = true;
+        const correct = gameId === 'zero_sum_grid' ? value === question.answers.length : value === question.total;
+        if (correct) player.doneAtMs = at;
+        continue;
+      }
+      if (gameId === 'solid_puzzle') {
+        if (!player.selection) continue;
+        player.submissions++;
+        player.submittedAtDeadline = true;
+        if (player.selection === question.correctId) player.doneAtMs = at;
+        continue;
+      }
+      if (gameId === 'map_view') {
+        if (question.kind === 'maze_locate' && question.layout) {
+          if (!player.selection?.cell || !player.selection?.heading) continue;
+          player.submissions++;
+          player.submittedAtDeadline = true;
+          if (player.selection.cell === question.correct.cell && player.selection.heading === question.correct.heading) {
+            player.doneAtMs = at;
+          }
+        } else if (player.selection) {
+          player.submissions++;
+          player.submittedAtDeadline = true;
+          if (player.selection === question.correctId) player.doneAtMs = at;
+        }
+        continue;
+      }
+      if (gameId === 'cup_shuffle' && player.selected.length === question.balls) {
+        player.submittedAtDeadline = true;
+        if (player.selected.slice().sort((a,b)=>a-b).join(',') === question.solution.slice().sort((a,b)=>a-b).join(',')) {
+          player.doneAtMs = at;
+        }
+      }
+    }
+  }
+
   finishRound(reason) {
     if (this.state.phase !== 'playing') return;
     const round = this.state.currentRound, n = round.participantIds.length;
     const entries = round.participantIds.map((id) => ({ id, player: round.players[id] }));
     const gameId = round.gameId;
+    if (reason === 'deadline') this.autoSubmitPendingAnswers(round);
     for (const { player } of entries) {
-      if (gameId === 'memory_poker' && player.selected.length === this.rules.games.memory_poker.selectedCardsRequired) {
+      if (gameId === 'memory_poker' && [1, this.rules.games.memory_poker.selectedCardsRequired].includes(player.selected.length)) {
         const cards = [...player.selected.map((i) => round.question.cards[i]), ...round.question.community];
-        const evaluated = evaluateBestPokerHand(cards);
-        player.hand = { labels: evaluated.cards.map((c) => c.label), name: evaluated.name };
-        player.rankKey = evaluated.key;
+        const evaluated = player.selected.length === 1
+          ? { ...evaluatePoker(cards), cards }
+          : evaluateBestPokerHand(cards);
+        player.hand = { labels: (evaluated.cards ?? cards).map((c) => c.label), name: evaluated.name };
+        player.rankKey = player.selected.length === 1 ? [-1, ...evaluated.key] : evaluated.key;
       }
     }
     const ranked = entries.filter(({ player }) => {
-      if (gameId === 'memory_poker') return player.selected.length === this.rules.games.memory_poker.selectedCardsRequired;
+      if (gameId === 'memory_poker') return player.selected.length === this.rules.games.memory_poker.selectedCardsRequired || player.deadlineOneCard === true;
       if (gameId === 'minesweeper') return player.doneAtMs !== null || player.safeProgress > 0;
       if (gameId === 'memory_sequence') return player.doneAtMs !== null || player.bestProgress > 0;
       return player.doneAtMs !== null;
@@ -2549,16 +2615,21 @@ export class GameEngine {
     });
     const awards = Object.fromEntries(entries.map(({ id }) => [id, 0]));
     const unitsPerPoint = this.rules.common.scoring.storageUnitsPerPoint;
+    const pointSchedule = Array.isArray(this.rules.games[gameId].firstPlacePointsByRound)
+      ? this.rules.games[gameId].firstPlacePointsByRound
+      : [this.rules.games[gameId].firstPlacePoints ?? n];
+    const firstPlace = pointSchedule[round.round - 1] ?? pointSchedule.at(-1) ?? n;
+    const pointsForPosition = position => n <= 1 ? firstPlace : 1 + (firstPlace - 1) * (n - position) / (n - 1);
     let cursor = 0;
-    let distinctRank = 0;
     while (cursor < ranked.length) {
       let end = cursor + 1;
       while (end < ranked.length && compareMetric(metric(ranked[cursor]), metric(ranked[end])) === 0) end++;
-      const units = Math.max(0, n - distinctRank) * unitsPerPoint;
+      const averagePoints = Array.from({length: end - cursor}, (_, index) => pointsForPosition(cursor + index + 1))
+        .reduce((sum, value) => sum + value, 0) / (end - cursor);
+      const units = Math.round(averagePoints * unitsPerPoint);
       for (let i = cursor; i < end; i++) awards[ranked[i].id] = units;
       for (let i = cursor; i < end; i++) ranked[i].player.rank = cursor + 1;
       cursor = end;
-      distinctRank++;
     }
     const flagAwards = new Map();
     if (gameId === 'minesweeper' && this.rules.games.minesweeper.pointsPerCorrectFlag) {
@@ -2584,7 +2655,11 @@ export class GameEngine {
       elapsedMs: round.elapsedMs, participantCount: n,
       rows: entries.map(({ id, player }) => ({
         zoneId: id, rank: player.rank ?? null, pointsHalf: awards[id],
-        score: awards[id] / unitsPerPoint, completed: gameId === 'memory_poker' ? player.selected.length === this.rules.games.memory_poker.selectedCardsRequired : player.doneAtMs !== null,
+        score: awards[id] / unitsPerPoint, completed: gameId === 'memory_poker'
+          ? (player.selected.length === this.rules.games.memory_poker.selectedCardsRequired || player.deadlineOneCard === true)
+          : player.doneAtMs !== null,
+        ...(player.deadlineOneCard && { deadlineOneCard: true }),
+        ...(player.submittedAtDeadline && { submittedAtDeadline: true }),
         elapsedMs: player.doneAtMs,
         mineHits: player.hits?.length ?? 0,
         ...(gameId === 'minesweeper' && { firstCell: player.mineBoard?.anchor ?? null, penaltyMs: player.penaltyMs, ...flagAwards.get(id) }),

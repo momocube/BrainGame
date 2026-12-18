@@ -118,9 +118,11 @@ export function createStageSnapshot(engine, rules, zones) {
     } else if (gameId === 'memory_sequence') {
       const memoryMs = rules.games.memory_sequence.memorySecondsByRound[round - 1] * 1000;
       const memoryPhase = engine.state.phase === 'playing' && elapsedMs < memoryMs;
+      view.lockRemainingMs = Math.max(0, (player.wrongUntilMs ?? 0) - elapsedMs);
       const showSolution = resultPhase;
       view.sequence = {
         hearts: player.hearts, progress: player.progress, bestProgress: player.bestProgress,
+        lockRemainingMs: Math.max(0, (player.wrongUntilMs ?? 0) - elapsedMs),
         wrongCount: player.wrongCount ?? 0,
         covered: player.values.map((value) => !memoryPhase && !showSolution && value > player.progress),
         values: memoryPhase || showSolution ? [...player.values]
