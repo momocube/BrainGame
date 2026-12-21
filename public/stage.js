@@ -1830,6 +1830,7 @@ let lastStageEventAt = 0;
 let stageStatePollInFlight = false;
 let lastStagePaintReportAt = 0;
 let lastStagePaintClientId = null;
+let lastReportedVisibility = null;
 let lastStageRenderAt = 0;
 let lastStageRenderDurationMs = 0;
 let lastStageRenderGapMs = null;
@@ -1839,29 +1840,31 @@ const MIN_STAGE_RENDER_INTERVAL_MS = 200;
 const STAGE_STATE_POLL_INTERVAL_MS = 1_000;
 const STAGE_STATE_POLL_AFTER_SILENCE_MS = 1_500;
 function reportStagePaint() {
-  if (!stageRendered || !stageClientId || document.visibilityState !== 'visible') return;
+  const visibility = document.visibilityState;
+  if (!stageRendered || !stageClientId || (visibility !== 'visible' && !state?.webTabs)) return;
   const now = Date.now();
-  if (lastStagePaintClientId === stageClientId && now - lastStagePaintReportAt < 900) return;
+  if (lastStagePaintClientId === stageClientId && lastReportedVisibility === visibility && now - lastStagePaintReportAt < 900) return;
   const clientId = stageClientId;
   const audioRequestedAt = performance.now();
   lastStagePaintReportAt = now;
   lastStagePaintClientId = clientId;
-  requestAnimationFrame(() => {
-    requestAnimationFrame(() => {
-      if (!stageRendered || stageClientId !== clientId || document.visibilityState !== 'visible') return;
-      fetch('/api/stage-ready', {
+  lastReportedVisibility = visibility;
+  const report = () => {
+    if (!stageRendered || stageClientId !== clientId || document.visibilityState !== visibility) return;
+    fetch('/api/stage-ready', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           clientId, visibilityState: document.visibilityState,
           audioEligible: stageAudio.eligible, audioStatus: stageAudio.status(),
           renderDurationMs: lastStageRenderDurationMs, renderGapMs: lastStageRenderGapMs
         })
-      }).then(async (response) => {
+    }).then(async (response) => {
         if (response.status === 409 && stageClientId === clientId) { stageRendered = false; stageAudio.silence(); }
         if (response.ok && stageClientId === clientId && document.visibilityState === 'visible') stageAudio.setLease(await response.json(), audioRequestedAt);
-      }).catch(() => {});
-    });
-  });
+    }).catch(() => {});
+  };
+  if (visibility === 'hidden') report();
+  else requestAnimationFrame(() => requestAnimationFrame(report));
 }
 function queueStageRender(data) {
   pendingStageState = data;
@@ -1936,8 +1939,8 @@ window.setInterval(() => {
   if (!stageStreamConnected || Date.now() - lastStageEventAt >= STAGE_STATE_POLL_AFTER_SILENCE_MS) pollStageState();
 }, STAGE_STATE_POLL_INTERVAL_MS);
 document.addEventListener('visibilitychange', () => {
-  if (document.visibilityState === 'visible') reportStagePaint();
-  else stageAudio.silence();
+  if (document.visibilityState !== 'visible') stageAudio.silence();
+  reportStagePaint();
 });
 document.addEventListener('keydown', (event) => { if (event.key.toLowerCase() === 'f') document.documentElement.requestFullscreen?.(); });
 installMouseInput(venue, () => ({ clientId: stageClientId, revision: state?.input?.phaseRevision }),
