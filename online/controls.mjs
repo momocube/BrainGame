@@ -1,10 +1,18 @@
 export function performControl(engine, stageReadyClients, body) {
   switch (body.action) {
+    case 'station-check':
+      engine.assertCanStartSession();stationCheck=createStationCheck(zones,body.count);touchDiagnostics.reset();idleInput.reset();engine.phaseRevision++;publish();break;
+    case 'stop-station-check':
+      stationCheck=null;touchDiagnostics.reset();idleInput.reset();engine.phaseRevision++;publish();break;
+    case 'recover-session':
+      engine.assertCanStartSession();
+      if(!pendingSession||!stageReadyClients().length)throw new Error('請先開啟遊戲畫面，並確認有可接回的場次');
+      engine.restoreSession(pendingSession);clearPending();publish();break;
     case 'start-session':
       engine.assertCanStartSession();
       if (!stageReadyClients().length) throw new Error('遊戲畫面尚未完成繪製，無法開始場次。');
       if (body.openingMode !== undefined && !['full', 'skip'].includes(body.openingMode)) throw new Error('未知開場方式');
-      engine.startSession({ opening: body.openingMode !== 'skip' });
+      engine.startSession({ opening: body.openingMode !== 'skip' });clearPending();
       break;
     case 'pause': engine.pause('工作人員暫停'); break;
     case 'resume':

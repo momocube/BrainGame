@@ -1,9 +1,9 @@
-/** Half-point totals remain exact, including tied rankings. */
+/** Count integer point totals without introducing fractional displays. */
 export function countedScore(from, to, elapsedMs, durationMs = 1600) {
   const progress = Math.min(1, Math.max(0, elapsedMs / durationMs));
   if (progress === 1 || to <= from) return to;
   const eased = 1 - (1 - progress) ** 3;
-  return Math.min(to, from + Math.floor((to - from) * 2 * eased) / 2);
+  return Math.min(to, Math.round(from + (to - from) * eased));
 }
 
 /** Keep one timestamp across DOM rebuilds; changing rounds drops old effects. */

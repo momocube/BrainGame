@@ -19,10 +19,13 @@ export function sideWallChipPosition(face, px, profile) {
   });
 }
 
-export function slitherTargetAt(config, x, y) {
+// Round 2/3 use 4x4 and 5x5 boards while the legacy config keeps a 3x3
+// boardColumns/boardRows fallback. Always pass the live question dimensions
+// so artwork, hit testing and edge indices refer to the same grid.
+export function slitherTargetAt(config, x, y, cols = config.boardColumns, rows = config.boardRows) {
   const tool = slitherToolAt(config,x,y);
   if (tool) return tool;
-  const b = config.boardRect, cols = config.boardColumns, rows = config.boardRows;
+  const b = config.boardRect;
   const edge = slitherlinkEdgeAt(x, y, b, cols, rows);
   if (edge != null) return edge;
   const gx = (x-b.x)*cols/b.width, gy = (y-b.y)*rows/b.height;
@@ -42,20 +45,20 @@ export function slitherToolAt(config,x,y) {
 
 const near = (a, b) => Math.hypot(a.gx-b.gx, a.gy-b.gy) <= SETTLE_TRAVEL;
 
-export function slitherSample(config, layout, pos) {
+export function slitherSample(config, layout, pos, cols = config.boardColumns, rows = config.boardRows) {
   const x = pos.u*layout.localDesignWidth, y = pos.v*layout.localDesignHeight;
   const b = config.boardRect;
-  const gx = (x-b.x)*config.boardColumns/b.width, gy = (y-b.y)*config.boardRows/b.height;
-  let target = slitherTargetAt(config, x, y);
+  const gx = (x-b.x)*cols/b.width, gy = (y-b.y)*rows/b.height;
+  let target = slitherTargetAt(config, x, y, cols, rows);
   // A tap on a visible dot rarely lands exactly on the mathematical tie. Give
   // the dot its own small square before committing a line. Mid-edge taps stay immediate.
   if ((target == null || target === 'vertex' || Number.isInteger(target)) &&
-      Math.round(gx)>=0 && Math.round(gx)<=config.boardColumns && Math.round(gy)>=0 && Math.round(gy)<=config.boardRows &&
+      Math.round(gx)>=0 && Math.round(gx)<=cols && Math.round(gy)>=0 && Math.round(gy)<=rows &&
       Math.max(Math.abs(gx-Math.round(gx)),Math.abs(gy-Math.round(gy))) <= .25) target = 'vertex';
   return { target, gx, gy };
 }
 
-export function beginSlitherPress(contact, sample, active, config) {
+export function beginSlitherPress(contact, sample, active, config, cols = config.boardColumns, rows = config.boardRows) {
   if (!Number.isInteger(sample.target) && sample.target !== 'vertex') return;
   let group = null, continuation = null;
   for (const other of active) {
@@ -66,7 +69,7 @@ export function beginSlitherPress(contact, sample, active, config) {
     // this as a stroke when the original, still-live contact started at a dot.
     if (p.maySettle && !p.group.closed && contact.started>other.started) {
       const probe={...other,slitherPress:{...p}};
-      const edge=settleSlitherMove(probe,sample,contact.started,config);
+      const edge=settleSlitherMove(probe,sample,contact.started,config,cols,rows);
       if (edge!=null) { group=p.group; continuation=edge; break; }
     }
     // A second sensor can report its down one service frame later.
@@ -81,7 +84,7 @@ export function beginSlitherPress(contact, sample, active, config) {
   return continuation;
 }
 
-export function settleSlitherMove(contact, sample, now, config) {
+export function settleSlitherMove(contact, sample, now, config, cols = config.boardColumns, rows = config.boardRows) {
   const p = contact.slitherPress;
   if (!p?.maySettle || p.group.closed) return null;
   const vx = Math.round(p.origin.gx), vy = Math.round(p.origin.gy);
@@ -100,7 +103,6 @@ export function settleSlitherMove(contact, sample, now, config) {
   if (Math.abs(major)<=.25 || minor>.33 || Math.abs(major)-minor<.12 ||
       (major-start)*Math.sign(major)<.18) return null;
   const c=vx-(horizontal && dx<0 ? 1 : 0), r=vy-(!horizontal && dy<0 ? 1 : 0);
-  const {boardColumns:cols,boardRows:rows}=config;
   if (c<0 || r<0 || c >= cols+(horizontal?0:1) || r >= rows+(horizontal?1:0)) return null;
   p.maySettle = false;
   return horizontal ? horizontalEdge(r,c,cols) : verticalEdge(r,c,cols,rows);

@@ -1,4 +1,3 @@
-import {autoDegreesPerMs} from './auto-rotation.mjs';
 const axes = [[1,2],[2,0],[0,1]];
 const square = [[0,0],[1,0],[1,1],[0,1]];
 const colors = ['#31869b','#24677f','#79ddd0'];
@@ -45,7 +44,7 @@ function prepareModel({bounds, cells, outline}) {
 }
 
 // Each player owns their canvas and motion. Idle walls do not schedule frames.
-export function createRotationView(question, panel, rect) {
+export function createRotationView(question, panel, rect, time = {elapsedMs:0,active:true}) {
   const canvas = document.createElement('canvas');
   canvas.className = 'spatial-rotation';
   canvas.setAttribute('role','img');
@@ -61,9 +60,7 @@ export function createRotationView(question, panel, rect) {
   const scale = (Math.min(width,height)-24)/Math.hypot(...question.rotationModel.bounds);
   const xs = new Float64Array(vertices.length), ys = new Float64Array(vertices.length);
   let previousOctant, visibleFaces, visibleEdges;
-  let spin = panel.autoSpinning, offset = panel.autoYaw ?? 0, sampleAt = performance.now(), spinFrame = 0;
   function draw(yaw,pitch) {
-    yaw += offset + (spin ? Math.max(0,performance.now()-sampleAt)*autoDegreesPerMs : 0);
     const az = yaw*Math.PI/180, el = pitch*Math.PI/180;
     const ca = Math.cos(az), sa = Math.sin(az), ce = Math.cos(el), se = Math.sin(el);
     const signs = [ce*ca,ce*sa,se].map(v => Math.abs(v)<1e-9 ? 0 : Math.sign(v));
@@ -96,59 +93,52 @@ export function createRotationView(question, panel, rect) {
   const initial = panel.rotationAngles ?? panel.camera;
   let yaw = initial.azimuthDegrees, pitch = initial.elevationDegrees;
   let sequence = panel.rotationTrail?.at(-1)?.sequence ?? 0, frame = 0;
-  const waiting = [];
-  draw(yaw,pitch);
-  function animateSpin() {
-    spinFrame = 0;
-    if (!spin || !canvas.isConnected) return;
-    if (!frame) draw(yaw,pitch);
-    spinFrame = requestAnimationFrame(animateSpin);
+  const waiting=[];
+  let turn=null,spin=panel.autoRotation,anchor=time.elapsedMs,received=performance.now(),active=time.active;
+  const running=()=>active && spin?.startedAtMs!=null;
+  function paint(now){
+    const elapsed=anchor+(active?Math.max(0,now-received):0);
+    const autoMs=(spin?.accumulatedMs??0)+(spin?.startedAtMs!=null?Math.max(0,elapsed-spin.startedAtMs):0);
+    draw(yaw+(autoMs%12000)*360/12000,pitch);
   }
-  if (spin) spinFrame = requestAnimationFrame(animateSpin);
-  function startTurn() {
-    const target = waiting.shift();
-    if (!target) return;
-    const fromYaw = yaw, fromPitch = pitch, start = performance.now();
-    const reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const duration = Math.max(90,350/(1+waiting.length*.5));
-    function tick(now) {
-      if (!canvas.isConnected) return;
-      const t = reduced ? 1 : Math.max(0,Math.min(1,(now-start)/duration));
-      const eased = t*t*(3-2*t);
-      yaw = fromYaw+(target.azimuthDegrees-fromYaw)*eased;
-      pitch = fromPitch+(target.elevationDegrees-fromPitch)*eased;
-      draw(yaw,pitch);
-      if (t<1) frame = requestAnimationFrame(tick);
-      else { frame = 0; startTurn(); }
+  function schedule(){if(!frame && (running()||turn||waiting.length))frame=requestAnimationFrame(tick);}
+  function tick(now){
+    frame=0;if(!canvas.isConnected)return;
+    if(!turn && waiting.length){
+      turn={fromYaw:yaw,fromPitch:pitch,to:waiting.shift(),start:now,duration:Math.max(90,350/(1+waiting.length*.5))};
     }
-    frame = requestAnimationFrame(tick);
+    if(turn){
+      const t=window.matchMedia('(prefers-reduced-motion: reduce)').matches?1:Math.min(1,Math.max(0,(now-turn.start)/turn.duration));
+      const eased=t*t*(3-2*t);
+      yaw=turn.fromYaw+(turn.to.azimuthDegrees-turn.fromYaw)*eased;
+      pitch=turn.fromPitch+(turn.to.elevationDegrees-turn.fromPitch)*eased;
+      if(t===1)turn=null;
+    }
+    paint(now);schedule();
   }
-  function update(next) {
-    if (spin || next.autoSpinning || offset !== (next.autoYaw ?? 0)) {
-      spin = next.autoSpinning; offset = next.autoYaw ?? 0; sampleAt = performance.now();
-      if (spin && !spinFrame) spinFrame = requestAnimationFrame(animateSpin);
-      if (!spin) { cancelAnimationFrame(spinFrame); spinFrame = 0; }
-      draw(yaw,pitch);
+  function update(next,time){
+    const now=performance.now(), changed=spin?.startedAtMs!==next.autoRotation?.startedAtMs ||
+      spin?.accumulatedMs!==next.autoRotation?.accumulatedMs || active!==time.active;
+    // Round time excludes paused time. Keep a local clock between packets.
+    if(changed || Math.abs(time.elapsedMs-(anchor+now-received))>600){
+      anchor=time.elapsedMs;received=now;
     }
-    const turns = next.rotationTrail;
-    if (!turns?.length || turns.at(-1).sequence <= sequence) return;
-    if (turns[0].sequence > sequence+1 || waiting.length >= 12) {
-      // A suspended or overloaded wall resumes at the authoritative angle.
-      cancelAnimationFrame(frame); frame = 0; waiting.length = 0;
-      const latest = turns.at(-1);
-      sequence = latest.sequence; yaw = latest.azimuthDegrees; pitch = latest.elevationDegrees;
-      draw(yaw,pitch);
-      return;
+    active=time.active;spin=next.autoRotation;
+    const turns=next.rotationTrail;
+    if(turns?.length && turns.at(-1).sequence>sequence){
+      if(turns[0].sequence>sequence+1 || waiting.length>=12){
+        turn=null;waiting.length=0;
+        const latest=turns.at(-1);
+        sequence=latest.sequence;yaw=latest.azimuthDegrees;pitch=latest.elevationDegrees;paint(now);
+      }else for(const dest of turns)if(dest.sequence>sequence){waiting.push(dest);sequence=dest.sequence;}
     }
-    for (const turn of turns) if (turn.sequence > sequence) {
-      waiting.push(turn); sequence = turn.sequence;
-    }
-    if (!frame) startTurn();
+    if(changed)paint(now);
+    if(!running()&&!turn&&!waiting.length && frame){cancelAnimationFrame(frame);frame=0;}
+    schedule();
   }
-  renderers.set(canvas,update);
-  return canvas;
+  paint(received);schedule();
+  renderers.set(canvas,update);return canvas;
 }
-
-export function updateRotationView(canvas, panel) {
-  renderers.get(canvas)?.(panel);
+export function updateRotationView(canvas,panel,time){
+  renderers.get(canvas)?.(panel,time);
 }

@@ -147,7 +147,7 @@
 
 /* One shared lobby menu spans the fixed CAVE wall surfaces; the floor carries shared status and onboarding controls. */
 .shared-menu-content{grid-template-rows:128px 512px}
-.shared-menu-body{padding:0;width:100%}
+.shared-menu-body{padding:0}
 .shared-game-tile{width:100%;height:100%;display:grid;align-content:center;justify-items:center;gap:18px;padding:24px;border:3px solid var(--zone-cell-border);background:var(--zone-cell);color:#f5f8ff;text-align:center}
 .shared-game-tile.random-game{border-color:var(--zone-action-border);background:#143f46;color:var(--zone-action-text)}
 .shared-game-tile strong{font-size:40px;line-height:1.15;font-weight:900}
@@ -247,7 +247,7 @@
 .slither-floor-board{flex:0 1 auto;height:68%;aspect-ratio:1;max-width:92%;min-height:0}
 .slither-floor-board svg{display:block;width:100%;height:100%}
 .round-result-question .slither-floor-board{height:58%}
-.shared-menu-split{display:grid;grid-template-columns:repeat(var(--split,2),minmax(0,1fr));width:100%;height:512px}
+.shared-menu-split{display:grid;grid-template-columns:repeat(var(--split,2),minmax(0,1fr));width:640px;height:512px}
 .shared-menu-split .shared-game-tile{padding:16px}
 .shared-menu-split .shared-game-tile strong{font-size:34px}
 .shared-menu-split .shared-game-tile small{font-size:20px}
@@ -578,6 +578,8 @@
 .model-rotate-button.rotate-left,.model-rotate-button.rotate-right{flex-direction:column;gap:6px}
 .model-rotate-label{font-size:20px}
 .model-rotate-arrow,.maze-heading-arrow{font-size:32px;line-height:1}
+.model-auto-rotate{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;background:#163e50;color:#ecfffc;border:2px solid #70a9bc;border-radius:12px;font:800 21px/1 sans-serif;padding:0}
+.model-auto-rotate[aria-pressed=true]{background:#17604c;border-color:#93ffcc;color:#f3fff7}
 .model-rotate-button:active,.maze-heading-button:active{background:#196b6d}
 .cube-player-body>.numeric-entry-display{grid-template-rows:18px minmax(0,1fr);padding:0 12px}
 .cube-player-body .numeric-entry-label{font-size:14px;line-height:18px}
@@ -664,7 +666,12 @@
 .poker-public-display .public-card,.question-content .poker-public-display .public-card,.round-result-question .poker-public-display .public-card{box-sizing:border-box;flex:0 0 auto;width:min(22cqw,66.6667cqh);height:auto;max-width:none;max-height:none;aspect-ratio:2 / 3;border-width:3px;border-radius:14px}
 
 .cube-player-body>.numeric-entry-display{padding:0 2px}
-.cube-player-body .numeric-entry-value{font-size:32px;font-variant-numeric:tabular-nums}
+.cube-player-body .numeric-entry-value{font-size:48px;font-variant-numeric:tabular-nums}
+.ten-sum-board .numeric-entry-value{font-size:48px}
+
+.poker-hand-result{position:relative}
+.poker-lock-flash{position:absolute;inset:0;z-index:4;display:grid;place-items:center;pointer-events:none;background:rgba(114,216,199,.38);color:#f3fffd;font-size:64px;font-weight:900;text-shadow:0 3px 18px #062b2c;animation:poker-lock-flash 420ms ease-out both}
+@keyframes poker-lock-flash{0%{opacity:0;transform:scale(1.08)}20%{opacity:1;transform:scale(1)}100%{opacity:0;transform:scale(.96)}}
 
 .rectangle-question{gap:8px;padding:6px 12px}
 .rectangle-question>.floor-title{flex:none;font-size:clamp(26px,4.5cqw,48px);line-height:1.12}
@@ -672,11 +679,34 @@
 .rectangle-board-area{flex:1;min-height:0;width:100%;display:flex;justify-content:center;align-items:center}
 .rectangle-board,.rectangle-board-area>.sum-grid-board{display:block;width:100%;height:100%}
 
+.sum-grid-question>.floor-title{min-height:1.65em;display:flex;align-items:center;justify-content:center}
+.sum-grid-question .rectangle-question-id{font-size:.42em;white-space:nowrap;letter-spacing:.015em;margin-inline-start:.45em}
+.sum-grid-target{color:#ffdc61;font-size:1.6em;line-height:1;font-weight:900;vertical-align:-.045em}
 .rectangle-question-id{font-size:.55em;vertical-align:middle;letter-spacing:.04em;color:#a4c2ba;margin-inline-start:.7em}
 
-/* Keep the rule under the 5×5 grid; all three controls stay clear. */
-.slither-rule-note{position:absolute;left:16px;right:16px;bottom:8px;text-align:center;font-size:22px;font-weight:700;line-height:1.23;color:#d3ebe7;pointer-events:none;text-wrap:balance}
+/* The rule has its own area below the short-wall board or between the long-wall controls. */
+.slither-rule-note{position:absolute;left:12px;right:12px;bottom:8px;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;font-size:22px;font-weight:700;line-height:1.2;color:#d3ebe7;pointer-events:none}
+.slither-rule-note>span{white-space:nowrap}
+.rectangle-results{display:grid;grid-template-rows:auto minmax(0,1fr);width:100%;height:100%;min-height:0;max-height:100%;padding:6px 10px 10px;gap:6px}
+.rectangle-results-title{display:flex;justify-content:center;align-items:baseline;gap:16px;color:#ffe392;font-size:32px;line-height:1.2}
+.rectangle-results-title small{color:#d9f3ed;font-size:22px}
+.rectangle-solution-grid{display:grid;grid-template-columns:repeat(var(--cols),minmax(0,1fr));grid-template-rows:repeat(var(--rows),minmax(0,1fr));gap:5px;min-height:0}
+.rectangle-example{position:relative;display:grid;grid-template-columns:auto minmax(0,1fr);align-items:start;min-height:0;padding:3px;border:1px solid #486573;border-radius:6px;background:#102632}
+.rectangle-example>.solution-number{min-width:1.15em;font-size:18px;font-weight:800;line-height:1.2;color:#ffe392;text-align:center}
+.rectangle-example>svg{width:100%;height:100%;min-height:0;min-width:0}
+.rectangle-example .sum-grid-match{fill:#ffda63;fill-opacity:.2;stroke:#ffe073;stroke-width:7}
+.many-solutions{gap:2px}.many-solutions>.rectangle-example{display:block;padding:1px}.many-solutions .solution-number{display:none}
+
 .right-maze-question.question-content-playing{grid-template-rows:76px minmax(0,1fr)}
 .right-maze-question .round-timer{font-size:56px;line-height:64px}
 
-.model-rotate-button.auto-rotate[aria-pressed="true"]{background:#176950;border-color:#8ff1c6}
+.narrow-station.zone-content{grid-template-rows:128px minmax(0,1fr)}
+.narrow-station>.cube-player-body,.narrow-station>.maze-locate-player-body,.narrow-station>.player-answer-panel.maze-locate-player-body{height:calc(var(--station-height) - 128px)}
+.zone-body.ten-sum-board{position:relative;display:block;padding:0}.ten-sum-board>.floor-stack{position:absolute;left:3px;top:16px;width:318px;height:475px}.ten-sum-board .rectangle-board-area{width:310px;height:310px;max-width:none;max-height:none}.ten-sum-board .floor-title{font-size:32px}.ten-sum-board .floor-subtitle{font-size:22px}.ten-sum-board .numeric-entry-display{gap:0}.ten-sum-board .numeric-entry-value{font-size:42px}.ten-sum-result>.floor-stack{width:100%;height:100%}
+.ten-final-wrap{grid-template-rows:repeat(2,minmax(0,1fr))}.rank-scoreboard[data-rank="9"]{--rank-ink:#efb9fb;--rank-surface:#54335c}.rank-scoreboard[data-rank="10"]{--rank-ink:#a1d9fc;--rank-surface:#294a62}
+
+.narrow-station>.mine-body{height:calc(var(--station-height) - 128px)}
+
+.station-check{position:absolute;inset:0;z-index:99;background:#091820;pointer-events:none}.check-slot{position:absolute;outline:4px solid #9adfc4;outline-offset:-4px;padding:4px}.check-grid{position:relative;display:grid;width:100%;height:100%;grid-template:repeat(4,1fr)/repeat(4,1fr)}.check-cell{display:grid;place-items:center;border:2px solid #3c6c78;color:#c1d7db;font-size:32px;font-weight:700}.check-cell.hit{color:#14201e;background:#ffdb70}.check-name,.check-caption{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);color:white;background:#16485d;padding:6px 16px;white-space:nowrap;border-radius:8px;font-size:28px}.check-caption{font-size:48px}.seat-change{position:absolute;z-index:16;display:grid;place-items:center;pointer-events:none}.seat-change-label{background:#213845;border:4px solid #ffda77;border-radius:18px;padding:16px;display:grid;justify-items:center;font-size:25px;color:white}.seat-change-label img{width:70px;height:70px}
+
+.narrow-station>.slither-body{height:calc(var(--station-height) - 128px)}

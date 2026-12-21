@@ -60,7 +60,7 @@ function rectangleLesson(step) {
     ? '<g fill="#36b69a" opacity=".35"><rect x="165" y="120" width="150" height="150"/><rect x="325" y="120" width="150" height="150"/></g>'
     : '<rect x="160" y="115" width="320" height="160" fill="none" stroke="#ffcf53" stroke-width="12"/>';
   return svg(outline + highlight + (step === 2 ? confirm('輸入 3 → 確定') :
-    text(320,355,step === 0 ? '先數出 2 個正方形' : '外框也是 1 個矩形',30,'#ffdf70')));
+    text(320,355,step === 0 ? '先數出 2 個小矩形' : '外框也是 1 個矩形',30,'#ffdf70')));
 }
 function sumGridLesson(step) {
   const board = {cols:3, rows:2, cells:[1,2,6,2,5,3]};
@@ -137,9 +137,9 @@ function slither(step) {
 }
 const stories={
   minesweeper:{steps:['任選一格，首揭安全','按旗子標記地雷','翻開所有安全格'],draw:mine},
-  zero_sum_grid:{steps:['找總和符合的長方形','換個位置，重疊也算','單格 3 也算，輸入總數'],draw:sumGridLesson},
-  cube_count:{steps:['四向轉 90°，或點自動旋轉','觀察實心柱，數全部方塊','輸入總數，按確定']},
-  solid_puzzle:{steps:['自動旋轉，再點一次停止','比對六個 3D 零件','點選答案，按確定']},
+  zero_sum_grid:{steps:['找總和符合的矩形','換個位置，重疊也算','單格 3 也算，輸入總數'],draw:sumGridLesson},
+  cube_count:{steps:['四向按鈕，每次轉 90°','觀察實心柱，數全部方塊','輸入總數，按確定']},
+  solid_puzzle:{steps:['旋轉牆上的 3D 題目','比對六個 3D 零件','點選答案，按確定']},
   memory_poker:{steps:['先記憶 16 張牌','公開三張，再選兩張','五張比牌型，多輪累積'],draw:poker},
   map_view:{steps:['記住前方景象','比對位置與朝向','點選答案，按確定'],draw:map},
   memory_sequence:{steps:['記住數字與位置','蓋牌後從 1 開始','依序點完全部數字'],draw:sequence},

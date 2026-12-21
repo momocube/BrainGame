@@ -1,6 +1,8 @@
 import { localFetch as fetch, LocalEvents as EventSource } from '../online/client.mjs';
+import {stationViewport,stationGameConfig,sumStationLayout} from './station-layout.mjs';
 import { sumGridBoardSvg } from './sum-grid-board.mjs';
 import { rectangleBoardSvg } from './rectangle-board.mjs';
+import { rectangleResults } from './rectangle-results.mjs';
 import { mineModeIcon } from './mine-controls.mjs';
 import { el, positionPlayerRect, setTextIfChanged } from './stage-dom.mjs';
 import { appendMazeView, renderMazeLocatePlayer, updateMazeSelection } from './stage-maze.mjs';
@@ -112,6 +114,7 @@ function updatePlayerArrivals(data, opening) {
     seenPlayers.add(id);
     if (opening) continue;
     playerArrivalTimes.set(id, performance.now());
+    if(data.phase==='lobby'&&['P9','P10'].includes(id))showSeatChanges(data,id);
     const toast = el('div', 'player-arrival-toast');
     const scientist = scientistForPlayer(id);
     toast.style.setProperty('--arrival-accent', scientist?.arrivalAccent ?? '#80e3d8');
@@ -190,7 +193,7 @@ function sharedMenuTile(option, data, split) {
     tile.append(glow);
   }
   tile.append(el('strong', '', option.name));
-  tile.append(el('small', '', option.id === 'random' ? '全體共同抽選一款遊戲' : (option.id === 'zero_sum_grid' && data.gameRules?.games?.zero_sum_grid?.questionMode === 'target_sum_rectangles' ? '數出總和等於目標的長方形' : `全體共同遊玩・${option.rounds} 輪`)));
+  tile.append(el('small', '', option.id === 'random' ? '全體共同抽選一款遊戲' : (option.id === 'zero_sum_grid' && data.gameRules?.games?.zero_sum_grid?.questionMode === 'target_sum_rectangles' ? '數出總和等於目標的矩形' : `全體共同遊玩・${option.rounds} 輪`)));
   tile.append(el('span', 'shared-game-prompt', data.phase === 'lobby' ? (split ? '觸碰此半邊選擇' : '觸碰此區域選擇') : '全場確認中'));
   if (data.phase === 'lobby' && !(data.layout?.participantCount > 0)) {
     tile.setAttribute('aria-disabled', 'true');
@@ -277,9 +280,7 @@ function renderSharedMenuZone(zone, options, data) {
   node.style.cssText = rectStyle(zone.rect);
   const inner = el('div', 'zone-inner');
   const content = el('div', 'zone-content shared-menu-content');
-  const width = zone.id === 'right-wall-menu' ? zone.rect.width : 640;
-  content.style.width = width + 'px'; content.style.height = '640px';
-  content.style.left = `calc(50% - ${width / 2}px)`;
+  content.style.width = '640px'; content.style.height = '640px';
   content.style.transform = `rotate(${zone.rotationDegrees}deg)`;
   const header = el('div', 'zone-header');
   const body = el('div', 'zone-body shared-menu-body');
@@ -321,11 +322,26 @@ function renderPreviewMask(data, target) {
 }
 
 function renderZone(zone, view, data, communityRow, rotationCanvas) {
-  const node = el('section', 'zone'); node.dataset.zoneId = zone.id; node.style.cssText = rectStyle(zone.rect);
+  const id=data.currentRound?.gameId, viewport=stationViewport(zone,id);
+  if(id){const cfg=stationGameConfig(id,data.gameRules.games[id],zone,data.participantIds.length);data={...data,gameRules:{...data.gameRules,games:{...data.gameRules.games,[id]:cfg}}};}
+  const node = el('section', 'zone'); node.dataset.zoneId = zone.id; node.dataset.game = id ?? ''; node.style.cssText = rectStyle(zone.rect);
   const inner = el('div', 'zone-inner');
   const content = el('div', 'zone-content');
   content.style.width = '640px'; content.style.height = '640px';
   content.style.transform = `rotate(${zone.rotationDegrees}deg)`;
+  if (viewport.scale<1){
+    const blockHeight=viewport.height+viewport.header-128;
+    content.classList.add('narrow-station');
+    content.classList.toggle('long-station',viewport.long);
+    content.style.setProperty('--station-height',viewport.height+'px');
+    content.style.setProperty('--station-header',viewport.header+'px');
+    content.style.setProperty('--wall-header-height',viewport.header*viewport.scale+'px');
+    content.style.setProperty('--header-width',640*viewport.scale+'px');
+    content.style.setProperty('--header-zoom',String(1/viewport.scale));
+    content.style.height=blockHeight+'px';
+    content.style.top='calc(50% - '+(blockHeight-viewport.inset*viewport.scale)/2+'px)';
+    content.style.transform+=' scale('+viewport.scale+')';
+  }
   const header = el('div', 'zone-header');
   const body = el('div', 'zone-body');
   content.append(header, body); inner.append(content); node.append(inner);
@@ -347,7 +363,7 @@ function renderZone(zone, view, data, communityRow, rotationCanvas) {
     renderZoneResult(header, body, panel, data); return node;
   }
   if (data.phase !== 'playing' || !data.currentRound) {
-    header.append(el('div', 'zone-head', `累積 ${(panel.score ?? 0).toFixed(1)} 分`));
+    header.append(el('div', 'zone-head', `累積 ${Math.round(panel.score ?? 0)} 分`));
     body.classList.add('zone-body-centered'); return node;
   }
   const round = data.currentRound, q = round.question ?? {};
@@ -387,8 +403,9 @@ function renderZone(zone, view, data, communityRow, rotationCanvas) {
     for (let i = 0; i < Math.min(gameConfig.heartsPerRound ?? 3, 5); i++) hearts.append(el('span', i < remaining ? 'heart-full' : 'heart-empty', i < remaining ? '♥' : '♡'));
     if ((gameConfig.heartsPerRound ?? 3) > 5) hearts.textContent = `♥ × ${remaining}`;
     clock.append(hearts);
+    const sequenceLock = panel.sequence?.lockRemainingMs > 0 ? `　鎖答 ${secondsLeft(panel.sequence.lockRemainingMs)}` : '';
     header.append(el('div', 'zone-detail', round.elapsedMs < (q.memorySeconds ?? 0) * 1000
-      ? `記住 1 到 ${q.count} 的位置` : `下一個：${(panel.sequence?.progress ?? 0) + 1}　最佳：${panel.sequence?.bestProgress ?? 0}`));
+      ? `記住 1 到 ${q.count} 的位置` : `下一個：${(panel.sequence?.progress ?? 0) + 1}　最佳：${panel.sequence?.bestProgress ?? 0}${sequenceLock}`));
   } else if (round.gameId==='cup_shuffle') {
     header.append(el('div','zone-detail',q.lanes&&q.rows>1 ? q.rows+' 排・每排 1 球' : (q.rows*3)+' 杯・'+q.balls+' 球'));
   } else if (round.gameId === 'slitherlink') {
@@ -416,19 +433,20 @@ function renderZone(zone, view, data, communityRow, rotationCanvas) {
     return node;
   }
   if (round.gameId === 'minesweeper') renderMineZone(body, panel.mine, q, gameConfig, data.gameRules.common.layout);
+  else if (round.gameId === 'zero_sum_grid' && data.participantIds.length>=9){body.classList.add('ten-sum-board');const layout=sumStationLayout(data.gameRules.common.layout,zone), question=renderGridQuestion(q);if(layout.sumQuestionRect)positionPlayerRect(question,layout.sumQuestionRect);body.append(question);renderKeypad(body,layout,panel.entry,panel.lockRemainingMs,128);}
   else if (round.gameId === 'zero_sum_grid') renderKeypad(body, data.gameRules?.common?.layout, panel.entry, panel.lockRemainingMs);
   else if (round.gameId === 'cube_count') {
-    if (gameConfig.modelRect) renderCubePlayer(body, q, panel, gameConfig, data.gameRules?.common?.layout, rotationCanvas);
+    if (gameConfig.modelRect) renderCubePlayer(body, q, panel, gameConfig, data.gameRules?.common?.layout, rotationCanvas, motionTime(data));
     else renderKeypad(body, data.gameRules?.common?.layout, panel.entry, panel.lockRemainingMs);
   }
   else if (round.gameId === 'solid_puzzle') {
-    if (gameConfig.modelRect) renderSolidPuzzlePlayer(body, q, panel, gameConfig, rotationCanvas);
+    if (gameConfig.modelRect) renderSolidPuzzlePlayer(body, q, panel, gameConfig, rotationCanvas, motionTime(data));
     else renderChoices(body, q.choices ?? [], panel.selection, 'piece', panel.choiceOrder, gameConfig);
   }
   else if (round.gameId === 'map_view') renderMapPlayer(body, q, panel.selection, gameConfig);
   else if (round.gameId === 'memory_poker') renderPokerZone(body, panel, q, round.elapsedMs, gameConfig, communityRow);
-  else if (round.gameId === 'memory_sequence') renderSequenceZone(body, panel.sequence, round, false, flashSequenceError);
-  else if (round.gameId==='cup_shuffle') body.append(cupBoard(q,panel.cups,round.elapsedMs));
+  else if (round.gameId === 'memory_sequence') renderSequenceZone(body, panel.sequence, round, false, flashSequenceError,gameConfig.sequenceBoardRect);
+  else if (round.gameId==='cup_shuffle') body.append(cupBoard(q,panel.cups,round.elapsedMs,gameConfig.cupExtra));
   else if (round.gameId === 'slitherlink') renderSlitherlinkZone(body, panel.slither, q, gameConfig);
   if (round.gameId === 'memory_sequence' && panel.error) {
     const detail=header.querySelector('.zone-detail'); detail.textContent=panel.error; detail.classList.add('sequence-error-detail');
@@ -470,8 +488,9 @@ function renderSlitherlinkZone(body, slither = {}, q = {}, config = {}, solution
     cols: q.cols ?? config.boardColumns, rows: q.rows ?? config.boardRows,
     clues: q.clues ?? [], edges: slither?.edges ?? [], solution,
     rect: config.boardRect ?? { x: 80, y: 144, width: 480, height: 480 },
-    viewBox: '0 128 640 512', className: 'slither-svg', label: '數迴作答盤'
+    viewBox: '0 128 640 '+(config.boardViewHeight??512), className: 'slither-svg', label: '數迴作答盤'
   });
+  if(config.boardViewHeight){board.style.height=config.boardViewHeight+'px';board.firstElementChild.style.height=config.boardViewHeight+'px';}
   body.classList.add('slither-body');
   body.append(board);
   if(!solution && config.modeRect) {
@@ -490,7 +509,10 @@ function renderSlitherlinkZone(body, slither = {}, q = {}, config = {}, solution
     positionPlayerRect(clear,config.clearRect);body.append(bar,clear);
   }
   if (!solution && config.questionBank==='v1') {
-    board.append(el('div','slither-rule-note','數字＝這格四邊的線數；空白格不限邊數。所有線連成一個圈，叉可不打。'));
+    const note=el('div','slither-rule-note');
+    note.append(el('span','','數字＝四邊線數；空白不限。'),el('span','','連成一個圈，叉可不打。'));
+    if(config.ruleNoteRect)positionPlayerRect(note,config.ruleNoteRect);
+    body.append(note);
   }
   if (!solution && config.undoRect) {
     const undo = el('div', 'slither-undo' + (slither.canUndo ? '' : ' disabled'));
@@ -574,14 +596,10 @@ function renderKeypad(body, layout = {}, entry = '', lockRemainingMs = 0, origin
 const MODEL_ROTATION_LABELS = {
   left: ['←', '左轉 90°'], right: ['→', '右轉 90°'], up: ['↑', '上轉 90°'], down: ['↓', '下轉 90°']
 };
-function renderModelRotationControls(body, config, panel) {
-  if (panel.autoYaw !== undefined && config.modelAutoRotateRect) {
-    const active = panel.autoSpinning, button = el('div','model-rotate-button auto-rotate');
-    button.setAttribute('role','button'); button.setAttribute('aria-pressed',String(active));
-    button.setAttribute('aria-label',active ? '停止旋轉' : '自動旋轉');
-    button.append(el('span','model-rotate-arrow',active ? 'Ⅱ' : '↻'), el('span','model-rotate-label',active ? '停止旋轉' : '自動旋轉'));
-    positionPlayerRect(button,config.modelAutoRotateRect); body.append(button);
-  }
+function motionTime(data){
+  return {elapsedMs:data.currentRound.elapsedMs,active:!data.exitConfirmation && data.phase==='playing'};
+}
+function renderModelRotationControls(body, config, q, panel) {
   for (const control of config.modelRotateButtons ?? []) {
     const [arrow, label] = MODEL_ROTATION_LABELS[control.direction] ?? ['', control.direction];
     const button = el('div', `model-rotate-button rotate-${control.direction}`);
@@ -591,16 +609,24 @@ function renderModelRotationControls(body, config, panel) {
     positionPlayerRect(button, control.rect);
     body.append(button);
   }
+  if(config.autoRotateRect && q.rotationModel){
+    const on=panel.autoRotation?.startedAtMs!=null;
+    const toggle=el('button','model-auto-rotate');
+    toggle.type='button';toggle.setAttribute('aria-label',on?'停止旋轉':'自動旋轉');
+    toggle.setAttribute('aria-pressed',String(on));
+    toggle.append(el('span','',on?'停止':'自動'),el('span','','旋轉'));
+    positionPlayerRect(toggle,config.autoRotateRect);body.append(toggle);
+  }
 }
-function renderCubePlayer(body, q = {}, panel = {}, config = {}, commonLayout = {}, rotationCanvas) {
+function renderCubePlayer(body, q = {}, panel = {}, config = {}, commonLayout = {}, rotationCanvas, time) {
   body.classList.add('cube-player-body');
   const model = el('div', 'cube-player-model');
   positionPlayerRect(model, config.modelRect);
-  if (q.rotationModel) model.append(rotationCanvas ?? createRotationView(q,panel,config.modelRect));
+  if (q.rotationModel) model.append(rotationCanvas ?? createRotationView(q,panel,config.modelRect,time));
   else model.append(createCubeViewSvg(q, panel.camera?.azimuthDegrees ?? 45,
     panel.camera?.elevationDegrees ?? config.cameraElevationDegrees ?? 35, { viewWidth: config.modelRect.width, viewHeight: config.modelRect.height, margin: 8 }));
   body.append(model);
-  renderModelRotationControls(body, config, panel);
+  renderModelRotationControls(body, config, q, panel);
   renderKeypad(body, {
     ...commonLayout,
     numericEntryRect: config.numericEntryRect,
@@ -609,11 +635,11 @@ function renderCubePlayer(body, q = {}, panel = {}, config = {}, commonLayout = 
     numericConfirmRect: config.numericConfirmRect
   }, panel.entry, panel.lockRemainingMs, 128);
 }
-function renderSolidPuzzlePlayer(body, q = {}, panel = {}, config = {}, rotationCanvas) {
+function renderSolidPuzzlePlayer(body, q = {}, panel = {}, config = {}, rotationCanvas, time) {
   body.classList.add('puzzle-choice-body', 'solid-player-body');
   const model = el('div', 'solid-player-model');
   positionPlayerRect(model, config.modelRect);
-  if (q.rotationModel) model.append(rotationCanvas ?? createRotationView(q,panel,config.modelRect));
+  if (q.rotationModel) model.append(rotationCanvas ?? createRotationView(q,panel,config.modelRect,time));
   else if(q.bankId) model.append(spatialImage(q.bankId,panel.camera?.azimuthDegrees,panel.camera?.elevationDegrees));
   else model.append(createIsometricSvg(remainingSolidCells(q.target ?? [3, 3, 2], q.missing ?? []), {
     bounds: q.target ?? [3, 3, 2], azimuthDegrees: panel.camera?.azimuthDegrees ?? 45,
@@ -622,7 +648,7 @@ function renderSolidPuzzlePlayer(body, q = {}, panel = {}, config = {}, rotation
     label: '可旋轉的立體方塊題目模型'
   }));
   body.append(model);
-  renderModelRotationControls(body, config, panel);
+  renderModelRotationControls(body, config, q, panel);
   renderChoices(body, q.choices ?? [], panel.selection, 'piece', panel.choiceOrder, config);
 }
 
@@ -644,6 +670,7 @@ function renderChoices(body, choices, selection, kind, choiceOrder = null, confi
   }
   body.classList.add('puzzle-choice-body');
   const confirm = el('div', 'ready-button confirm-button puzzle-confirm');
+  if (config.modelRotateButtons) confirm.classList.add('with-model-controls');
   if (!config.modelRotateButtons) confirm.append(el('span', 'choice-selection-count', `已選 ${selection ? 1 : 0} / 1`));
   confirm.append(el('span', '', '確定'));
   for (const [node, rect] of [[grid, config.choiceGridRect], [confirm, config.confirmRect]]) {
@@ -703,9 +730,9 @@ function renderShapeCells(cells) {
 function renderCommunityRow(row, labels, config) {
   if (!row) {
     row = el('div', 'personal-community');
-    positionPlayerRect(row, config.selectionInfoRect);
     row.append(el('strong'), el('div', 'community-slots'));
   }
+  positionPlayerRect(row, config.selectionInfoRect);
   const strip = row.lastElementChild;
   const count = labels?.length || config.communityCards;
   const reveal = row.dataset.state === 'pending' && Boolean(labels?.length);
@@ -763,7 +790,7 @@ function renderPokerZone(body, panel, q, elapsedMs, config, communityRow) {
   }
 }
 
-function renderSequenceZone(body, sequence = {}, round, forceReveal = false, flashWrong = false) {
+function renderSequenceZone(body, sequence = {}, round, forceReveal = false, flashWrong = false, rect = null) {
   const memoryMs = (round.question?.memorySeconds ?? 0) * 1000;
   const memory = forceReveal || round.elapsedMs < memoryMs;
   const cols = round.question?.cols ?? 10, rows = round.question?.rows ?? 8;
@@ -779,6 +806,7 @@ function renderSequenceZone(body, sequence = {}, round, forceReveal = false, fla
     grid.append(cell);
   }
   const board = el('div', 'sequence-board-wrap');
+  if(rect)positionPlayerRect(board,rect);
   board.append(grid);
   if (!forceReveal && flashWrong) {
     const flash = el('div', 'sequence-wrong-flash');
@@ -809,22 +837,34 @@ function renderZoneResult(header, body, panel, data) {
   const question = data.currentRound?.question;
   const answer = data.results?.[0]?.answer;
   const config = data.gameRules?.games?.[gameId] ?? {};
+  if(gameId==='zero_sum_grid' && answer && (['target_sum_rectangles','rectangle_detective'].includes(question?.kind)||data.participantIds.length>=9)){
+    header.append(playerIdentity(panel.zoneId,'portrait','zone-result-identity'),el('div','zone-result-heading','本輪解答'),resultPointsDetail('本輪獲得 ', resultRow?.score ?? 0, ' 分'));
+    body.classList.add('ten-sum-result');body.append(renderGridQuestion(question,answer));return;
+  }
   if(gameId==='cup_shuffle'){
-    header.append(playerIdentity(panel.zoneId,'portrait','zone-result-identity'),el('div','zone-result-heading','杯球揭曉'),el('div','zone-result-detail','本關獲得 '+(resultRow?.score??0)+' 分'));
-    body.append(cupBoard(question,panel.cups));return;
+    header.append(playerIdentity(panel.zoneId,'portrait','zone-result-identity'),el('div','zone-result-heading','杯球揭曉'),resultPointsDetail('本關獲得 ', resultRow?.score ?? 0, ' 分'));
+    body.append(cupBoard(question,panel.cups,0,config.cupExtra));return;
   }
   if(gameId==='memory_poker'){
-    header.append(playerIdentity(panel.zoneId,'portrait','zone-result-identity'),el('div','zone-result-heading','本輪牌型'),el('div','zone-result-detail','本輪獲得 '+(resultRow?.score ?? 0)+' 分'));
+    const rank=resultRow?.rank;
+    header.append(playerIdentity(panel.zoneId,'portrait','zone-result-identity'),el('div','zone-result-heading',rank?'本輪第 '+rank+' 名':'本輪未排名'),resultPointsDetail('本輪獲得 ', resultRow?.score ?? 0, ' 分'));
     body.classList.add('poker-hand-result');
-    if(resultRow?.pokerHand)body.append(pokerHandStrip(resultRow.pokerHand));
-    body.append(el('div','round-completion-label',resultRow?.pokerHand?.name ?? '未選滿牌，沒有牌型'));return;
+    const lockFlash = el('div', 'poker-lock-flash', '已鎖定');
+    lockFlash.setAttribute('aria-hidden', 'true');
+    body.append(lockFlash);
+    const personal=el('div','personal-poker-hand');
+    const pokerLabel = resultRow?.pokerHand ? `${resultRow.pokerHand.name}${resultRow.deadlineOneCard ? '（截止單牌）' : ''}` : '未選滿牌';
+    personal.append(el('strong','round-completion-label',pokerLabel));
+    if(resultRow?.pokerHand)personal.append(pokerHandStrip(resultRow.pokerHand));
+    body.append(personal,personalPokerTable(data.results[0].rows,panel.zoneId));
+    return;
   }
   const personalAnswer = answer && (gameId === 'cube_count' || gameId === 'solid_puzzle' || gameId === 'slitherlink' ||
     (gameId === 'map_view' && question?.kind === 'maze_locate' && question.layout && config.mazeMapRect));
   if (personalAnswer) {
     header.parentElement.classList.add('player-answer-content');
     header.append(playerIdentity(panel.zoneId, 'portrait', 'zone-result-identity'));
-    header.append(el('div', 'zone-result-heading', '本輪解答'), el('div', 'zone-result-detail', `本輪獲得 ${resultRow?.score ?? 0} 分`));
+    header.append(el('div', 'zone-result-heading', '本輪解答'), resultPointsDetail('本輪獲得 ', resultRow?.score ?? 0, ' 分'));
     if (question?.imageSet === 'v2') header.querySelector('.zone-result-heading').textContent += '　'+question.bankId;
     body.classList.add('player-answer-panel');
     if (gameId === 'slitherlink') {
@@ -833,7 +873,8 @@ function renderZoneResult(header, body, panel, data) {
       body.append(el('div','slither-result-key','金線：正解　青線：你畫對的邊　紅虛線：多畫的邊'));
     } else if (gameId === 'cube_count') {
       body.append(el('div', 'personal-answer-title', `正確答案：${answer.total} 個小方塊`));
-      body.append(createCubeViewSvg(question, panel.camera?.azimuthDegrees ?? 45, panel.camera?.elevationDegrees ?? 35,
+      if(question.bankId)body.append(spatialImage(question.bankId,panel.camera?.azimuthDegrees ?? 45,panel.camera?.elevationDegrees ?? 35));
+      else body.append(createCubeViewSvg(question, panel.camera?.azimuthDegrees ?? 45, panel.camera?.elevationDegrees ?? 35,
         { viewWidth: 600, viewHeight: 380, margin: 20 }));
     } else if (gameId === 'solid_puzzle') {
       body.append(renderPuzzleFloor(question, answer));
@@ -866,7 +907,7 @@ function pokerPhase(elapsedMs, config) {
 function sequencePhase(round, config) {
   const memoryMs = (round.question?.memorySeconds ?? 0) * 1000;
   if (round.elapsedMs < memoryMs) return `記憶 ${secondsLeft(memoryMs - round.elapsedMs)}`;
-  return `作答 ${secondsLeft(config.answerSeconds * 1000 - (round.elapsedMs - memoryMs))}`;
+  return `作答 ${secondsLeft((round.question?.answerSeconds ?? config.answerSeconds) * 1000 - (round.elapsedMs - memoryMs))}`;
 }
 
 function renderGameFloor(data, scene, ranks, ranked) {
@@ -892,19 +933,19 @@ function renderGameFloor(data, scene, ranks, ranked) {
     if (!card) {
       card = el('div', 'station-score rank-scoreboard');
       card.dataset.player = id;
-      card.append(el('span', 'station-player', scientistForPlayer(id)?.name ?? id), el('span', 'station-total-label', '總分'), el('strong'));
+      card.append(playerIdentity(id, 'icon', 'station-player'), el('strong', 'station-score-value'));
       scores.append(card);
     }
     if (card.dataset.seat !== seat.x + ':' + seat.y + ':' + seat.rotation) {
+      if(data.phase==='lobby'&&ids.length>=9)card.animate([{outline:'8px solid #ffdc77'},{outline:'0px solid transparent'}],{duration:2800});
       card.dataset.seat = seat.x + ':' + seat.y + ':' + seat.rotation;
       card.style.cssText = `left:${seat.x}px;top:${seat.y}px;width:${seat.width}px;height:${seat.height}px;transform:translate(-50%,-50%) rotate(${seat.rotation}deg)`;
     }
     const standing = ranks.get(id);
     const rank = ranked ? standing?.rank : null;
     if (card.dataset.rank !== String(rank ?? 0)) card.dataset.rank = String(rank ?? 0);
-    setTextIfChanged(card.querySelector('.station-total-label'), rank ? `總分 · 第${rank}名` : '總分');
     const total = String(standing.score);
-    const value = card.lastElementChild;
+    const value = card.querySelector('.station-score-value');
     value.style.setProperty('--total-length', String(total.length));
     setTextIfChanged(value, total + ' 分');
   }
@@ -927,24 +968,26 @@ function renderFloor(data, opening) {
   const ranked=[...ranks.values()].some(r=>r.roundsPlayed>0 || r.score>0);
   renderGameFloor(data, rotor.parentElement, ranks, ranked);
   for(const spoke of [...rotor.children])if(!ids.includes(spoke.dataset.id))spoke.remove();
-  const newIdentities = [];
+  const newMarkers = [];
   ids.forEach((id,i)=>{
     let spoke=rotor.querySelector('[data-id="'+id+'"]');
     if(!spoke){
       spoke=el('div','roster-spoke');spoke.dataset.id=id;const marker=el('div','roster-marker');
       const identity=playerIdentity(id,'portrait','orbit-identity');identity.prepend(el('strong','orbit-rank'));
       marker.append(identity);spoke.append(marker);rotor.append(spoke);
-      newIdentities.push(identity);
+      newMarkers.push(marker);
     }
     spoke.style.setProperty('--angle',(i*360/ids.length)+'deg');
     const rank = ranked ? ranks.get(id)?.rank : null;
     if (spoke.dataset.rank !== String(rank ?? 0)) spoke.dataset.rank = String(rank ?? 0);
     setTextIfChanged(spoke.querySelector('.orbit-rank'), rank ? '第 '+rank+' 名' : '');
   });
-  if (newIdentities.length) {
-    const time = rotor.getAnimations()[0]?.currentTime;
-    if (time != null) for (const identity of newIdentities) {
-      const spin = identity.getAnimations()[0];
+  if (newMarkers.length) {
+    // Every spoke and counter-spin starts from the same timeline so a join
+    // cannot leave one portrait tilted or one marker visibly behind.
+    const time = rotor.getAnimations()[0]?.currentTime ?? 0;
+    for (const marker of newMarkers) {
+      const spin = marker.getAnimations()[0];
       if (spin) spin.currentTime = time;
     }
   }
@@ -1025,20 +1068,22 @@ function renderQuestionPanel(panel, data) {
 }
 
 function renderGridQuestion(q = {}, answer = null) {
+  if(answer && ['target_sum_rectangles','rectangle_detective'].includes(q?.kind))return rectangleResults(q,answer);
   if (q?.kind === 'target_sum_rectangles') {
     const wrap = el('div','floor-stack rectangle-question sum-grid-question');
-    const heading = el('div','floor-title', answer ? '答案：' + answer.count + ' 個長方形' : '目標數：' + q.targetSum);
+    const heading = el('div','floor-title','目標數：');
+    heading.append(el('strong','sum-grid-target',String(q.targetSum)));
     heading.append(el('small','rectangle-question-id',q.bankId));
     const area = el('div','rectangle-board-area');
-    area.innerHTML = sumGridBoardSvg(q, answer?.blocks?.slice(0,1));
-    const caption = answer ? '目標數：' + q.targetSum + '｜金框示範其中一個解' : '總和符合的長方形有幾個？';
+    area.innerHTML = sumGridBoardSvg(q);
+    const caption = '總和等於目標的矩形有幾個？';
     wrap.append(heading, area, el('div','floor-subtitle',caption));
     return wrap;
   }
   if (q?.kind === 'rectangle_detective') {
     const wrap = el('div','floor-stack rectangle-question');
-    const title = answer ? `答案：${answer.count} 個矩形` : q.level + '・' + q.mapName;
-    const caption = answer ? `正方形 ${answer.squares} 個 ＋ 其他矩形 ${answer.count-answer.squares} 個` : '圖中共有幾個矩形？正方形也算。';
+    const title = q.level + '・' + q.mapName;
+    const caption = '圖中共有幾個矩形？正方形也算。';
     const area = el('div','rectangle-board-area');
     area.innerHTML = rectangleBoardSvg(q);
     const heading = el('div','floor-title',title);
@@ -1254,15 +1299,19 @@ function pokerHandStrip(hand) {
   }
   return strip;
 }
-function renderPokerStandings(data,target) {
-  const board=el('div','poker-standings');board.append(el('h2','','本輪牌型排名'));
-  const rows=[...(data.results[0].rows)].sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity));
-  for(const row of rows) {
-    const item=el('div','poker-standing');item.dataset.player=row.zoneId;
-    item.append(el('strong','poker-place',row.rank?'第 '+row.rank+' 名':'—'),playerIdentity(row.zoneId,'icon'),pokerHandStrip(row.pokerHand),el('strong','poker-type',row.pokerHand?.name??'未選滿'));
-    board.append(item);
+function personalPokerTable(rows,ownId) {
+  const table=el('div','personal-poker-table');
+  const sorted=[...rows].sort((a,b)=>(a.rank??Infinity)-(b.rank??Infinity));
+  table.style.setProperty('--rows',Math.ceil(sorted.length/2));
+  for(const row of sorted){
+    const item=el('div','personal-poker-row');
+    item.dataset.player=row.zoneId;item.classList.toggle('own-hand',row.zoneId===ownId);
+    item.append(el('strong','poker-place',row.rank?'第'+row.rank+'名':'未排名'),playerIdentity(row.zoneId,'icon'),
+      el('strong','poker-type',row.pokerHand ? row.pokerHand.name + (row.deadlineOneCard ? '（單牌）' : '') : '未選滿'));
+    if(row.pokerHand)item.append(pokerHandStrip(row.pokerHand));
+    table.append(item);
   }
-  target.append(board);
+  return table;
 }
 function renderPokerFloor(round) {
   const gameConfig = state?.gameRules?.games?.memory_poker ?? { communityCards: 3, selectedCardsRequired: 2 };
@@ -1471,6 +1520,12 @@ function resultScore(score, rank, added = false) {
   return value;
 }
 
+function resultPointsDetail(prefix, score, suffix) {
+  const detail = el('div', 'zone-result-detail');
+  detail.append(document.createTextNode(prefix), el('strong', 'result-points', String(score)), document.createTextNode(suffix));
+  return detail;
+}
+
 function renderReservedArea(item) {
   const node = el('div', 'reserved-overlay');
   node.setAttribute('aria-hidden', 'true');
@@ -1561,19 +1616,63 @@ function renderFinalWall(wall, rankings) {
   surface.dataset.wall = wall.name;
   surface.style.cssText = rectStyle(wall.rect);
   const content = el('div', 'final-wall-content');
-  content.style.cssText = `width:${wall.width}px;height:${wall.height}px;grid-template-columns:repeat(${wall.columns},minmax(0,1fr));transform:translate(-50%,-50%) rotate(${wall.rotationDegrees}deg)`;
+  const wrap=rankings.length>=9 && wall.name!=='left' && wall.rows.length>3;
+  const large=rankings.length>=9;
+  if(large)content.classList.add('large-field-awards');
+  content.style.cssText = `width:${wall.width}px;height:${wall.height}px;grid-template-columns:repeat(${wrap?3:wall.columns},minmax(0,1fr));transform:translate(-50%,-50%) rotate(${wall.rotationDegrees}deg)`;
+  if(large){
+    const soloWithOneWing=wall.name==='left'&&wall.extendChampion;
+    const columns=soloWithOneWing||wrap?3:wall.rows.length;
+    content.style.gridTemplateColumns='repeat('+columns+',396px)';
+    content.style.gridTemplateRows=wrap?'repeat(2,292px)':'292px';
+  }
   for (const row of wall.rows) {
     const card = renderFinalPlayerWall(row, rankings, wall.rotationDegrees);
-    if (wall.extendChampion && row.rank === 1) card.classList.add('final-extended-champion');
+    if (wall.extendChampion && row.rank === 1 && !large) card.classList.add('final-extended-champion');
     content.append(card);
   }
   surface.append(content);
   return surface;
 }
 
+function showSeatChanges(data,joined){
+  const changed=joined==='P9'?['P8','P9']:['P1','P2','P3','P10'];
+  for(const zone of data.zones.filter(z=>changed.includes(z.id))){
+    const marker=el('div','seat-change');marker.style.cssText=rectStyle(zone.rect);
+    const label=el('div','seat-change-label');label.style.transform='rotate('+zone.rotationDegrees+'deg)';
+    label.append(playerIdentity(zone.id),el('span','','請到這裡作答'));marker.append(label);venue.append(marker);
+    setTimeout(()=>marker.remove(),2800);
+  }
+}
+let lastCheckKey='';
+function paintStationCheck(check){
+  let layer=venue.querySelector('.station-check');
+  if(!check){layer?.remove();lastCheckKey='';return;}
+  const key=check.count+':'+check.revision;
+  if(layer&&lastCheckKey===key)return;
+  if(!layer){layer=el('div','station-check');venue.append(layer);}
+  lastCheckKey=key;
+  if(layer.dataset.count!==String(check.count)){
+    layer.dataset.count=String(check.count);layer.replaceChildren();
+    for(const z of check.zones){
+      const slot=el('section','check-slot');slot.dataset.station=z.id;slot.style.cssText=rectStyle(z.rect);
+      const grid=el('div','check-grid');grid.style.transform='rotate('+z.rotationDegrees+'deg)';
+      for(let r=1;r<=4;r++)for(let c=1;c<=4;c++)grid.append(el('span','check-cell',r+'・'+c));
+      const tag=el('strong','check-name',z.id+' '+scientistForPlayer(z.id).name);grid.append(tag);slot.append(grid);layer.append(slot);
+    }
+    layer.append(el('strong','check-caption'));
+  }
+  for(const [id,hit] of Object.entries(check.hits)){
+    const cells=layer.querySelector('[data-station="'+id+'"]').querySelectorAll('.check-cell');
+    cells.forEach((cell,i)=>cell.classList.toggle('hit',i===(hit.row-1)*4+hit.col-1));
+  }
+  const last=check.last;
+  layer.querySelector('.check-caption').textContent=check.count+' 人站位測試　'+(last?(last.id?last.id+'　第 '+last.row+' 列、第 '+last.col+' 欄':'站位外'):'請拍牆上的方格');
+}
 function renderNow(data) {
   if (!data) return;
   data = {...data, finalRankings:stageStandings(data), notice:characterText(data.notice)};
+  paintStationCheck(data.stationCheck);
   const opening = sessionOpening.update(data);
   updatePlayerArrivals(data, opening);
   for (const game of data.availableGames ?? []) gameNames[game.id] = game.name;
@@ -1619,7 +1718,7 @@ function renderNow(data) {
         if (panel?.joined && !panel.done && !panel.eliminated) updateMazeSelection(wall.node, panel.selection);
         wall.selection = selection;
       }
-      if (wall.rotationCanvas) updateRotationView(wall.rotationCanvas, panel);
+      if (wall.rotationCanvas) updateRotationView(wall.rotationCanvas, panel, motionTime(data));
     }
     updateVolatileStageText(data);
     return;
@@ -1661,13 +1760,7 @@ function renderNow(data) {
     const walls = sharedTutorialWalls(data.menuZones ?? [], data.layout?.floorRect);
     for (const wall of finalResultWalls(rankings, walls)) zones.append(renderFinalWall(wall, rankings));
   } else if (!idle) {
-    for (const panel of data.questionPanels ?? []) {
-      if(panel.role==='poker-standings'){
-        const wall=el('section','door-poker-wall');wall.style.cssText=rectStyle(panel.rect);
-        const face=el('div','door-poker-face');face.style.transform='rotate('+panel.rotationDegrees+'deg)';
-        renderPokerStandings(data,face);wall.append(face);zones.append(wall);
-      }else zones.append(renderQuestionPanel(panel,data));
-    }
+    for (const panel of data.questionPanels ?? []) zones.append(renderQuestionPanel(panel,data));
     for (const zone of data.zones ?? []) {
       const node = renderZone(zone, views, data, communityRows.get(zone.id));
       zones.append(node);
@@ -1758,18 +1851,18 @@ function reportStagePaint() {
   lastStagePaintClientId = clientId;
   lastReportedVisibility = visibility;
   const report = () => {
-      if (!stageRendered || stageClientId !== clientId || document.visibilityState !== visibility) return;
-      fetch('/api/stage-ready', {
+    if (!stageRendered || stageClientId !== clientId || document.visibilityState !== visibility) return;
+    fetch('/api/stage-ready', {
         method: 'POST', headers: { 'content-type': 'application/json' },
         body: JSON.stringify({
           clientId, visibilityState: document.visibilityState,
           audioEligible: stageAudio.eligible, audioStatus: stageAudio.status(),
           renderDurationMs: lastStageRenderDurationMs, renderGapMs: lastStageRenderGapMs
         })
-      }).then(async (response) => {
+    }).then(async (response) => {
         if (response.status === 409 && stageClientId === clientId) { stageRendered = false; stageAudio.silence(); }
         if (response.ok && stageClientId === clientId && document.visibilityState === 'visible') stageAudio.setLease(await response.json(), audioRequestedAt);
-      }).catch(() => {});
+    }).catch(() => {});
   };
   if (visibility === 'hidden') report();
   else requestAnimationFrame(() => requestAnimationFrame(report));

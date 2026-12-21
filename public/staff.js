@@ -49,11 +49,11 @@ const ruleFieldLabels = {
   revealCountdownSeconds: '揭曉倒數（秒）', answerSeconds: '作答時間（秒）',
   heartsPerRound: '每輪心數', optionCount: '選項數',
   minimumDistinctVisibleClues: '至少可見線索數',
-  minesByRound: '每輪地雷數（第一輪最多 8 顆，第二輪最多 10 顆）', numberCountByRound: '每輪數字數',
+  minesByRound: '每輪地雷數（1–8 顆）', numberCountByRound: '每輪數字數',
   memorySecondsByRound: '每輪記憶秒數', difficultyBands: '難度級距'
 };
 
-const diagnosticColors = ['#ff6b6b', '#5be0cb', '#8e83ff', '#ffd166', '#58a6ff', '#ff8bd1', '#9be564', '#f59e42'];
+const diagnosticColors = ['#ff6b6b', '#5be0cb', '#8e83ff', '#ffd166', '#58a6ff', '#ff8bd1', '#9be564', '#f59e42', '#f5bdff', '#92e0ff'];
 
 function drawTouchMap(data) {
   const canvas = $('#touch-map');
@@ -424,7 +424,7 @@ function renderZones(data) {
   const count = data.participantIds?.length ?? 0;
   const profile = data.layout?.profileCount ?? data.zones?.length ?? 8;
   $('#roster-help').textContent = data.phase === 'idle'
-    ? '開始場次自動加入四位玩家；可在大廳繼續增加至八位'
+    ? '開始場次自動加入四位玩家；可在大廳長按增加玩家'
     : `${count} 位玩家・套用 ${profile} 人版型；依角色頭像與名字站位`;
   const addPlayer = $('#join-next-player');
   const maximum = data.rulesSnapshot?.common?.maxAnswerZones ?? 8;
@@ -445,7 +445,7 @@ function renderZones(data) {
     item.append(label, status);
     if (participant) {
       const score = document.createElement('div'); score.className = 'score';
-      score.textContent = `${(participant.totalHalfPoints / 2).toFixed(participant.totalHalfPoints % 2 ? 1 : 0)} 分`;
+      score.textContent = `${participant.totalPoints ?? 0} 分`;
       const rounds = document.createElement('small'); rounds.textContent = `已結算 ${participant.roundsPlayed} 輪`;
       item.append(score, rounds);
     } else {
@@ -498,17 +498,12 @@ function render(data) {
   $('#notice').textContent = characterText(data.notice);
   const touch = data.input ?? { ready: false, detail: '尚未連線' };
   const touchPill = $('#touch-status');
-  touchPill.textContent = data.webTabs ? '滑鼠遊玩' : touch.ready ? `TouchService 已連線｜${touch.detail}` : `TouchService 未就緒｜${touch.detail}；可直接使用滑鼠`;
-  touchPill.className = `status-pill ${data.webTabs || touch.ready ? 'online' : 'offline'}`;
+  touchPill.textContent = touch.ready ? `TouchService 已連線｜${touch.detail}` : `TouchService 未就緒｜${touch.detail}；可直接使用滑鼠`;
+  touchPill.className = `status-pill ${touch.ready ? 'online' : 'offline'}`;
   const stageConnections = data.output?.stageConnections ?? 0;
   const stageReady = Boolean(data.output?.stageReady);
-  if (data.webTabs) {
-    $('#touch-diagnostics-open').hidden = true;
-    $('#open-stage').disabled = stageConnections > 0;
-    $('#open-stage').textContent = stageConnections ? '遊戲分頁已開啟' : '開啟遊戲分頁';
-  }
   const stagePill = $('#stage-status');
-  stagePill.textContent = stageReady && data.webTabs ? '遊戲分頁已就緒' : stageReady ? `遊戲畫面已繪製・${data.output?.stageReadyConnections ?? 0}`
+  stagePill.textContent = stageReady ? `遊戲畫面已繪製・${data.output?.stageReadyConnections ?? 0}`
     : stageConnections ? '遊戲畫面載入中・等待完成繪製' : '遊戲畫面未連線';
   stagePill.className = `status-pill ${stageReady ? 'online' : stageConnections ? 'checking' : 'offline'}`;
   const pauseAlert = $('#pause-alert');
@@ -519,7 +514,7 @@ function render(data) {
     const source = pauseSourceNames[pauseInfo.source] ?? pauseSourceNames.unknown;
     const systemAnomaly = pauseInfo.source !== 'staff';
     const stageReadiness = stageReady ? '投影畫面已恢復' : '等待投影畫面回報';
-    const touchReadiness = data.webTabs ? '使用滑鼠操作' : touch.ready ? 'TouchService 已連線' : `TouchService 未就緒：${touch.detail}`;
+    const touchReadiness = touch.ready ? 'TouchService 已連線' : `TouchService 未就緒：${touch.detail}`;
     const parsedPauseTime = Date.parse(pauseInfo.since);
     const pauseTime = Number.isFinite(parsedPauseTime) ? `${new Date(parsedPauseTime).toLocaleTimeString()}｜` : '';
     const status = data.phase === 'paused' ? '場次已自動暫停' : '工作人員已啟動恢復倒數';
@@ -539,12 +534,18 @@ function render(data) {
 
   const active = !['idle', 'final_results'].includes(data.phase);
   const startSession = $('#start-session');
-  startSession.disabled = data.phase !== 'idle' || !stageReady;
+  const check=data.stationCheck, last=check?.last;
+  for(const [id,count] of [['check-nine',9],['check-ten',10]])$('#'+id).disabled=data.phase!=='idle'||check?.count===count;
+  $('#check-stop').hidden=!check;
+  $('#check-detail').textContent=check?check.count+' 人站位測試 · '+(last?(last.id? last.id+' 第 '+last.row+' 列、第 '+last.col+' 欄':'站位外')+' · CAD '+last.x+', '+last.y:'等待拍牆'):'';
+  $('#recover-session').hidden=data.phase!=='idle'||!data.recoverable;
+  $('#recover-session').disabled=!!check||!stageReady;
+  if(data.recoverable)$('#recover-session').textContent='接回上次未完成場次（'+data.recoverable.count+' 人）';
+  startSession.disabled = data.phase !== 'idle' || !stageReady || !!check;
   $('#opening-mode').disabled = data.phase !== 'idle';
   startSession.title = !stageReady ? '遊戲畫面尚未完成繪製或回報逾時' : '開始 45 分鐘場次';
   $('#start-session-help').textContent = !stageReady
     ? '遊戲畫面尚未完成繪製或回報逾時，請確認第二螢幕後再開始場次。'
-    : data.webTabs ? '用滑鼠左鍵點選遊戲及作答，教學按住約 1 秒開始。雙螢幕時可將遊戲分頁拖到第二個螢幕。'
     : '可直接用滑鼠點擊第二螢幕的遊戲畫面；教學按住約 1 秒即開始，無需切換模式。';
   $('#pause-session').disabled = !active || data.phase === 'paused';
   const resumeSession = $('#resume-session');
@@ -572,6 +573,9 @@ function render(data) {
   }
 }
 
+for(const [id,count] of [['check-nine',9],['check-ten',10]])$('#'+id).onclick=()=>control('station-check',{count});
+$('#check-stop').onclick=()=>control('stop-station-check');
+$('#recover-session').onclick=()=>control('recover-session');
 $('#start-session').addEventListener('click', () => control('start-session', { openingMode: $('#opening-mode').value }));
 $('#pause-session').addEventListener('click', () => control('pause'));
 $('#resume-session').addEventListener('click', () => control('resume'));
@@ -582,7 +586,7 @@ $('#restart-round').addEventListener('click', () => control('restart-round'));
 $('#cancel-round').addEventListener('click', () => control('cancel-round'));
 $('#open-stage').addEventListener('click', () => {
   if (window.desktop?.isDesktop) window.desktop.focusStage();
-  else window.open('./stage.html', '704-stage');
+  else window.open('./stage.html', '704-stage', 'popup,width=1600,height=1000');
 });
 $('#touch-diagnostics-open').addEventListener('click', () => openTouchDiagnostics());
 $('#touch-diagnostics-close').addEventListener('click', () => $('#touch-diagnostics').close());

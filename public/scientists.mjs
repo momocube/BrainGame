@@ -7,9 +7,11 @@ export const SCIENTISTS = Object.freeze([
   ['05_gauss', '高斯', '#fcd34d', '#6b4613'],
   ['06_euler', '歐拉', '#fdba74', '#733519'],
   ['07_turing', '圖靈', '#67e8f9', '#125267'],
-  ['08_archimedes', '阿基米德', '#fda4af', '#702b3d']
+  ['08_archimedes', '阿基米德', '#fda4af', '#702b3d'],
+  ['09_oppenheimer', '奧本海默', '#c4b5fd', '#30205f'],
+  ['10_galileo', '伽利略', '#7dd3fc', '#123b63']
 ].map(([id, name, arrivalAccent, arrivalBackground], index) => Object.freeze({
-  id, name, arrivalAccent, arrivalBackground, zoneId: `P${index + 1}`, avatar: `./avatars/${id}.png`, icon: `./avatars/${id}.png`
+  id, name, arrivalAccent, arrivalBackground, zoneId: `P${index + 1}`, avatar: "./avatars/"+id+".png", icon: "./avatars/"+id+".png"
 })));
 
 export function scientistForPlayer(zoneId) {
@@ -22,7 +24,7 @@ export function playerName(zoneId) {
 
 // Also translate notices restored from sessions saved before character names existed.
 export function characterText(text = '') {
-  return String(text).replace(/\bP[1-8]\b/g, playerName);
+  return String(text).replace(/\bP(?:10|[1-9])\b/g, playerName);
 }
 
 export function createPlayerIdentity(document, zoneId, { variant = 'portrait', className = '' } = {}) {

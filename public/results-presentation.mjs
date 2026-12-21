@@ -12,14 +12,14 @@ export function stageStandings(data) {
   const totals=new Map((data.finalRankings??[]).map(row=>[row.zoneId,row]));
   return rankScores((data.participantIds??[...totals.keys()]).map(zoneId=>{
     const row=totals.get(zoneId), player=data.participants?.[zoneId];
-    return {zoneId,score:row?.score??data.playerViews?.[zoneId]?.score??(player?.totalHalfPoints??0)/2,
+    return {zoneId,score:row?.score??data.playerViews?.[zoneId]?.score??(player?.totalPoints??0),
       roundsPlayed:row?.roundsPlayed??player?.roundsPlayed??0};
   }));
 }
 
 /** Physical left = 0°, top = 90°, bottom = 270°, right = 180° in the CAD scene. */
 export function finalResultWalls(rankings, walls) {
-  const sorted = [...rankings].sort((a, b) => a.rank - b.rank || a.zoneId.localeCompare(b.zoneId));
+  const sorted = [...rankings].sort((a, b) => a.rank - b.rank || Number(a.zoneId.slice(1)) - Number(b.zoneId.slice(1)));
   const champions=sorted.filter(r=>r.rank===1);
   const seconds=sorted.filter(r=>r.rank===2), thirds=sorted.filter(r=>r.rank===3);
   const alone=champions.length===1;

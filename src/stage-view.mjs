@@ -1,4 +1,3 @@
-import {autoYawAt} from '../public/auto-rotation.mjs';
 import { cupPublic } from './cup-shuffle.mjs';
 import { pokerTiming, pokerStage } from '../public/poker-timing.mjs';
 import { scientistForPlayer, playerName } from '../public/scientists.mjs';
@@ -13,10 +12,10 @@ function mazeViewSvg(question) {
   const cacheKey = JSON.stringify([question.mazeId, question.layout ?? null, question.correct]);
   if (!mazeViewCache.has(cacheKey)) {
     if (mazeViewCache.size >= 128) mazeViewCache.clear();
-    const bank = loadMazeBank();
+    // Older six-choice rounds share a single map; current direct-input rounds carry their own.
     const grid = question.layout
       ? question.layout.map((line) => [...line].map((cell) => cell === '#' ? 1 : 0))
-      : bank.grid;
+      : loadMazeBank('legacy-v1').grid;
     const { row, column } = parseMazeCell(question.correct.cell);
     mazeViewCache.set(cacheKey, renderViewSvg(grid, row, column, question.correct.heading));
   }
@@ -48,12 +47,12 @@ export function createStageSnapshot(engine, rules, zones) {
   }
   const door=zones.profilePlan?.questionPanelSlots?.['entrance-question'];
   // CAD is rotated: physical Wall Right Big is face 4, shared with the entrance-side stations.
-  if (personalMaze && door) {
+  if (snapshot.participantIds.length>=9 || sourceGameId==='memory_poker'){
+    snapshot.questionPanels=[];
+    snapshot.layout.questionDisplayMode='player-only';
+  } else if (personalMaze && door) {
     snapshot.questionPanels=[{...door,id:'right-maze-question',role:'maze-question'}];
     snapshot.layout.questionDisplayMode='player-panels';
-  } else if(sourceGameId==='memory_poker'){
-    snapshot.questionPanels=engine.state.phase==='round_results' && door ? [{...door,id:'poker-wall',role:'poker-standings'}] : [];
-    snapshot.layout.questionDisplayMode='player-only';
   }else if(door && !snapshot.questionPanels?.length && snapshot.layout.questionDisplayMode==='floor' && ['zero_sum_grid','map_view','cube_count','solid_puzzle'].includes(sourceGameId)){
     snapshot.questionPanels=[{...door,id:'door-question'}];snapshot.layout.questionDisplayMode='player-panels';
   }
@@ -62,7 +61,7 @@ export function createStageSnapshot(engine, rules, zones) {
     const participant = engine.state.participants[zone.id];
     return [zone.id, {
       zoneId: zone.id, name: playerName(zone.id), character: scientistForPlayer(zone.id), joined: Boolean(participant),
-      ready: Boolean(participant?.ready), score: (participant?.totalHalfPoints ?? 0) / 2
+      ready: Boolean(participant?.ready), score: participant?.totalPoints ?? 0
     }];
   }));
   if (!sourceRound || ['paused', 'resume_countdown'].includes(engine.state.phase)) {
@@ -74,6 +73,10 @@ export function createStageSnapshot(engine, rules, zones) {
   const { gameId, question, players, elapsedMs, round } = sourceRound;
   const animatedModel = question?.imageSet === 'v2';
   const resultPhase = engine.state.phase === 'round_results';
+  // Already-settled line puzzles from older builds saved only the count.
+  if(resultPhase && question.kind==='rectangle_detective' && snapshot.results[0]?.answer && !snapshot.results[0].answer.blocks){
+    snapshot.results[0]={...snapshot.results[0],answer:{...snapshot.results[0].answer,blocks:question.answers.map(b=>[...b])}};
+  }
   for (const zoneId of sourceRound.participantIds) {
     const player = players[zoneId];
     if (!player) continue;
@@ -82,10 +85,7 @@ export function createStageSnapshot(engine, rules, zones) {
       eliminated: player.eliminatedAtMs != null,
       error: player.lastError ?? null
     });
-    if (animatedModel && rules.games[gameId].modelAutoRotateRect) {
-      view.autoYaw = autoYawAt(player.autoRotation, player.doneAtMs ?? elapsedMs);
-      view.autoSpinning = player.autoRotation?.since != null && !view.done && !engine.state.exitConfirmation && engine.state.phase === 'playing';
-    }
+    if(animatedModel && player.autoRotation)view.autoRotation={...player.autoRotation};
     if (animatedModel && player.rotationAngles) {
       view.rotationAngles = {...player.rotationAngles};
       view.rotationTrail = structuredClone(player.rotationTrail ?? []);
@@ -118,9 +118,11 @@ export function createStageSnapshot(engine, rules, zones) {
     } else if (gameId === 'memory_sequence') {
       const memoryMs = rules.games.memory_sequence.memorySecondsByRound[round - 1] * 1000;
       const memoryPhase = engine.state.phase === 'playing' && elapsedMs < memoryMs;
+      view.lockRemainingMs = Math.max(0, (player.wrongUntilMs ?? 0) - elapsedMs);
       const showSolution = resultPhase;
       view.sequence = {
         hearts: player.hearts, progress: player.progress, bestProgress: player.bestProgress,
+        lockRemainingMs: Math.max(0, (player.wrongUntilMs ?? 0) - elapsedMs),
         wrongCount: player.wrongCount ?? 0,
         covered: player.values.map((value) => !memoryPhase && !showSolution && value > player.progress),
         values: memoryPhase || showSolution ? [...player.values]
@@ -178,8 +180,8 @@ export function createStageSnapshot(engine, rules, zones) {
     };
   } else if (gameId === 'map_view') {
     publicQuestion = question.kind === 'maze_locate' ? {
-      kind: question.kind, mapId: question.mapId, directMapInput: Boolean(question.layout),
-      layout: question.layout ?? loadMazeBank().layout, difficulty: question.difficulty,
+      kind: question.kind, directMapInput: Boolean(question.layout),
+      layout: question.layout ?? loadMazeBank('legacy-v1').layout, difficulty: question.difficulty,
       viewSvg: mazeViewSvg(question),
       choices: (question.choices ?? []).map(({ id, cell, heading }) => ({ id, cell, heading }))
     } : question.kind === 'object_views' ? {

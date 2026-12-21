@@ -1,4 +1,0 @@
-BrainGame web v67
-Rules: 1.0.42
-Single-player static HTML
-

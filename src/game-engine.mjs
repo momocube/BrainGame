@@ -1,7 +1,7 @@
-import {autoYawAt} from '../public/auto-rotation.mjs';
+import {stationViewport,stationGameConfig,sumStationLayout} from '../public/station-layout.mjs';
 import {rankScores,settledStandings} from '../public/standings.mjs';
 import { generateObjectQuestion, objectProjectionSignature } from '../public/object-views.mjs';
-import { matchingRectangles, sumGridQuestion } from './sum-grid.mjs';
+import { matchingRectangles, sameRectangles, sumGridQuestion } from './sum-grid.mjs';
 import { rectangleQuestion, countFrames } from './rectangle-detective.mjs';
 import { pickSlitherlinkQuestion } from './slitherlink-bank.mjs';
 import { beginSlitherPress, resolveSlitherBatch, settleSlitherMove, sideWallChipPosition, slitherSample, slitherTargetAt, slitherToolAt } from './slitherlink-touch.mjs';
@@ -160,11 +160,6 @@ function difficultyBand(config, round) {
   return band;
 }
 
-function autoControlHit(config, layout, u, v) {
-  const r = config?.modelAutoRotateRect, x = u * layout.localDesignWidth, y = v * layout.localDesignHeight;
-  return r && x >= r.x && x < r.x + r.width && y >= r.y && y < r.y + r.height;
-}
-
 function mineBoardWithMines(cols, rows, anchor, mines) {
   const mineSet = new Set(mines);
   const numbers = Array.from({ length: cols * rows }, (_, index) => mineSet.has(index) ? -1 :
@@ -185,7 +180,7 @@ function makeMineBoard(round, config, randomInt, firstCell = null) {
   const candidates = Array.from({ length: cols * rows }, (_, i) => i).filter(i =>
     Math.max(Math.abs(i % cols - x), Math.abs(Math.floor(i / cols) - y)) > config.startSafeRadiusCells);
   // Prefer a natural flood within the opening band. On a sparse board an oversized
-  // flood can be used with the opening cap; the solver uses the same per-tap limits as play.
+  // flood can be used with the first-click limit; all later blank cells flood normally.
   let spare = null;
   for (let attempt = 0; attempt < (spec ? 32 : 5000); attempt++) {
     const board = mineBoardWithMines(cols, rows, anchor, shuffle(candidates, randomInt).slice(0, mineCount));
@@ -194,7 +189,7 @@ function makeMineBoard(round, config, randomInt, firstCell = null) {
     if (opening.safeProgress < (spec?.minOpening ?? 0)) continue;
     const oversized = opening.safeProgress > (spec?.maxOpening ?? config.maxInitialRevealCells ?? Infinity);
     if (oversized && (!spec || spare)) continue;
-    if (!canSolveMinesWithoutGuessing(board, spec?.maxOpening, spec?.maxRevealPerClick)) continue;
+    if (!canSolveMinesWithoutGuessing(board, spec?.maxOpening)) continue;
     if (!oversized) return board;
     spare = board;
   }
@@ -448,6 +443,12 @@ function makeMazeQuestion(round, config, randomInt, { usedMazeIds = [] } = {}) {
   const difficulty = band.mazeDifficulty;
   if (config.answerMode === 'direct_map_cell') {
     const size = band.mapColumns;
+    if (config.questionBank === 'fixed-v1') {
+      const used = new Set(usedMazeIds);
+      const available = loadMazeBank('fixed-v1').byDifficulty[difficulty].filter(q => !used.has(q.mazeId));
+      if (!available.length) throw new Error(`迷宮固定題庫沒有剩餘的「${difficulty}」題目`);
+      return structuredClone(available[randomInt(available.length)]);
+    }
     for (let attempt = 0; attempt < 256; attempt++) {
       const grid = carveMaze(size, () => randomInt(1_000_000) / 1_000_000, {
         branchBias: difficulty === 'easy' ? 0.32 : 0.4,
@@ -473,7 +474,7 @@ function makeMazeQuestion(round, config, randomInt, { usedMazeIds = [] } = {}) {
     }
     throw new Error(`無法產生 ${size}×${size} 迷宮定位題`);
   }
-  const bank = loadMazeBank();
+  const bank = loadMazeBank('legacy-v1');
   const pool = bank.byDifficulty[difficulty] ?? [];
   if (!pool.length) throw new Error(`迷宮題庫沒有「${difficulty}」難度的題目`);
   const used = new Set(usedMazeIds);
@@ -576,11 +577,12 @@ function makeMemorySequence(round, config, randomInt) {
   const cols = config.boardColumns, rows = config.boardRows;
   const count = config.numberCountByRound[round - 1];
   const seconds = config.memorySecondsByRound[round - 1];
+  const answerSeconds = config.answerSecondsByRound?.[round - 1] ?? config.answerSeconds;
   const canonical = shuffle(Array.from({ length: cols * rows }, (_, i) => i), randomInt).slice(0, count);
   const mirrorHorizontal = (index) => Math.floor(index / cols) * cols + (cols - 1 - index % cols);
   const mirrorVertical = (index) => (rows - 1 - Math.floor(index / cols)) * cols + index % cols;
   const positions = [canonical, canonical.map(mirrorHorizontal), canonical.map(mirrorVertical), canonical.map((index) => mirrorVertical(mirrorHorizontal(index)))];
-  return { variantPositions: positions, count, memorySeconds: seconds, cols, rows };
+  return { variantPositions: positions, count, memorySeconds: seconds, answerSeconds, cols, rows };
 }
 
 function initialPlayerRound(gameId, question, rules, randomInt, sequenceVariantIndex = null) {
@@ -602,7 +604,7 @@ function initialPlayerRound(gameId, question, rules, randomInt, sequenceVariantI
     const variant = question.variantPositions[sequenceVariantIndex ?? randomInt(question.variantPositions.length)];
     const values = Array(question.cols * question.rows).fill(0);
     variant.forEach((cell, index) => { values[cell] = index + 1; });
-    return { values, hearts: rules.games.memory_sequence.heartsPerRound, progress: 0, bestProgress: 0, firstReached: {}, doneAtMs: null, eliminatedAtMs: null, presses: 0, wrongCount: 0 };
+    return { values, hearts: rules.games.memory_sequence.heartsPerRound, progress: 0, bestProgress: 0, firstReached: {}, doneAtMs: null, eliminatedAtMs: null, presses: 0, wrongCount: 0, wrongUntilMs: 0 };
   }
   if (gameId === 'slitherlink') {
     return { mode: 'line', edges: Array(edgeCount(question.cols, question.rows)).fill(EDGE_BLANK), doneAtMs: null, moves: 0, history: [] };
@@ -614,7 +616,8 @@ function makeSlitherlink(round, config, randomInt) {
   if (config.questionBank === 'v1') return pickSlitherlinkQuestion(round, randomInt);
   const band = difficultyBand(config, round);
   return generateSlitherlinkPuzzle({
-    cols: config.boardColumns, rows: config.boardRows,
+    cols: config.boardColumnsByRound?.[round - 1] ?? config.boardColumns,
+    rows: config.boardRowsByRound?.[round - 1] ?? config.boardRows,
     cluesMin: band.cluesMin, cluesMax: band.cluesMax,
     regionCellsMin: band.regionCellsMin, regionCellsMax: band.regionCellsMax,
     trialDepth: band.deductionTrialDepth
@@ -633,9 +636,8 @@ function gridNeighbors(index, cols, rows) {
 
 function revealSafe(board, player, index, limit = Infinity) {
   if (player.flags.includes(index) || player.revealed.includes(index) || board.mines.includes(index)) return;
-  const end = player.revealed.length + limit;
   const queue = [index], seen = new Set();
-  while (queue.length && player.revealed.length < end) {
+  while (queue.length && player.revealed.length < limit) {
     const current = queue.shift();
     if (seen.has(current) || player.flags.includes(current) || player.revealed.includes(current) || board.mines.includes(current)) continue;
     seen.add(current); player.revealed.push(current);
@@ -644,7 +646,7 @@ function revealSafe(board, player, index, limit = Infinity) {
   player.safeProgress = player.revealed.length - (player.hits?.length ?? 0);
 }
 
-function canSolveMinesWithoutGuessing(board, openingLimit, laterLimit) {
+function canSolveMinesWithoutGuessing(board, openingLimit) {
   const player = { revealed: [], flags: [], safeProgress: 0 };
   const knownMines = new Set();
   revealSafe(board, player, board.anchor, openingLimit);
@@ -679,7 +681,7 @@ function canSolveMinesWithoutGuessing(board, openingLimit, laterLimit) {
     for (const cell of newMines) knownMines.add(cell);
     const safeCells = [...safe].filter((cell) => !player.revealed.includes(cell));
     if (!safeCells.length && !newMines.length) return false;
-    for (const cell of safeCells) revealSafe(board, player, cell, laterLimit);
+    for (const cell of safeCells) revealSafe(board, player, cell);
   }
   return player.safeProgress === target;
 }
@@ -689,18 +691,18 @@ function evaluatePoker(cards) {
   const counts = new Map();
   for (const rank of ranks) counts.set(rank, (counts.get(rank) ?? 0) + 1);
   const groups = [...counts].map(([rank, count]) => [count, rank]).sort((a, b) => b[0] - a[0] || b[1] - a[1]);
-  const flush = cards.every((card) => card.suit === cards[0].suit);
+  const flush = cards.length >= 5 && cards.every((card) => card.suit === cards[0].suit);
   const unique = [...new Set(ranks)];
   const straightHigh = unique.length === 5 && unique[0] - unique[4] === 4 ? unique[0]
     : unique.join(',') === '14,5,4,3,2' ? 5 : 0;
   if (flush && straightHigh) return { category: 8, name: '同花順', key: [8, straightHigh] };
-  if (groups[0][0] === 4) return { category: 7, name: '鐵支', key: [7, groups[0][1], groups[1][1]] };
-  if (groups[0][0] === 3 && groups[1][0] === 2) return { category: 6, name: '葫蘆', key: [6, groups[0][1], groups[1][1]] };
+  if (groups[0]?.[0] === 4) return { category: 7, name: '鐵支', key: [7, groups[0][1], groups[1]?.[1] ?? 0] };
+  if (groups[0]?.[0] === 3 && groups[1]?.[0] === 2) return { category: 6, name: '葫蘆', key: [6, groups[0][1], groups[1][1]] };
   if (flush) return { category: 5, name: '同花', key: [5, ...ranks] };
   if (straightHigh) return { category: 4, name: '順子', key: [4, straightHigh] };
   if (groups[0][0] === 3) return { category: 3, name: '三條', key: [3, groups[0][1], ...groups.slice(1).map((g) => g[1])] };
-  if (groups[0][0] === 2 && groups[1][0] === 2) return { category: 2, name: '兩對', key: [2, groups[0][1], groups[1][1], groups[2][1]] };
-  if (groups[0][0] === 2) return { category: 1, name: '一對', key: [1, groups[0][1], ...groups.slice(1).map((g) => g[1])] };
+  if (groups[0]?.[0] === 2 && groups[1]?.[0] === 2) return { category: 2, name: '兩對', key: [2, groups[0][1], groups[1][1], groups[2]?.[1] ?? 0] };
+  if (groups[0]?.[0] === 2) return { category: 1, name: '一對', key: [1, groups[0][1], ...groups.slice(1).map((g) => g[1])] };
   return { category: 0, name: '高牌', key: [0, ...ranks] };
 }
 
@@ -728,11 +730,12 @@ function compareKey(a, b) {
   return 0;
 }
 
-function currentRoundLimit(gameId, question, rules) {
+function currentRoundLimit(gameId, question, rules, round = question.round ?? 1) {
   const config = rules.games[gameId];
-  if (gameId === 'memory_sequence') return question.memorySeconds * 1000 + config.answerSeconds * 1000;
+  if (gameId === 'memory_sequence') return question.memorySeconds * 1000 + (question.answerSeconds ?? config.answerSeconds) * 1000;
   if (gameId === 'cup_shuffle') return answerAt(question)+config.playSeconds*1000;
   if (gameId === 'memory_poker') return pokerTiming(config).revealEnd;
+  if (Array.isArray(config.playSecondsByRound)) return config.playSecondsByRound[round - 1] * 1000;
   return config.playSeconds * 1000;
 }
 
@@ -741,7 +744,7 @@ function generateQuestion(gameId, round, rules, randomInt, context = {}) {
   switch (gameId) {
     case 'minesweeper': return makeMineBoard(round, config, randomInt);
     case 'zero_sum_grid':
-      if (config.questionMode === 'target_sum_rectangles') return sumGridQuestion(round, randomInt);
+      if (config.questionMode === 'target_sum_rectangles') return sumGridQuestion(round, randomInt, {version:config.questionBank,...context});
       return config.questionMode === 'rectangle_detective' ? rectangleQuestion(round, randomInt, config.questionBank ?? 'v1') : makeZeroGrid(round, config, randomInt);
     case 'cube_count': case 'solid_puzzle':
       if (config.imageBank === 'progressive_v2' && (gameId === 'cube_count' || config.questionMode === 'rotatable_notch'))
@@ -773,7 +776,7 @@ function freshQuestion(gameId, round, rules, firstSeed, recent = [], context = {
       const cells=question.heights.flatMap((h,k)=>Array.from({length:h},(_,z)=>[k%question.cols,Math.floor(k/question.cols),z]));
       modelKey=canonicalShape(cells);
     }
-    if ((question.kind === 'target_sum_rectangles' || (question.kind === 'rectangle_detective' && round > 1)) && i < 64 &&
+    if (((question.kind === 'target_sum_rectangles' && question.sumGridSet==null) || (question.kind === 'rectangle_detective' && round > 1)) && i < 64 &&
         recent.slice(0,8).some(r => r.answer?.bankId === question.bankId)) continue;
     if(!question.progressionVersion && modelKey && recent.some(a=>a?.modelKey===modelKey)) continue;
     if(!question.progressionVersion && pieceKey && i<64 && recent.slice(0,4).some(a=>a?.pieceKey===pieceKey)) continue;
@@ -840,15 +843,15 @@ function validateGeneratedQuestion(gameId, round, question, rules, seed) {
     if (opening.safeProgress < (spec?.minOpening ?? 0) || opening.safeProgress > (spec?.maxOpening ?? config.maxInitialRevealCells ?? Infinity)) {
       generatedQuestionError(`踩地雷第 ${round} 輪首揭格數不符規則`);
     }
-    if (!canSolveMinesWithoutGuessing(question, spec?.maxOpening, spec?.maxRevealPerClick)) generatedQuestionError(`踩地雷第 ${round} 輪無法依規則推理完成`);
+    if (!canSolveMinesWithoutGuessing(question, spec?.maxOpening)) generatedQuestionError(`踩地雷第 ${round} 輪無法依規則推理完成`);
     return;
   }
 
   if (gameId === 'zero_sum_grid') {
     if (config.questionMode === 'target_sum_rectangles') {
       if (question.kind !== config.questionMode || question.cells.length !== question.cols * question.rows ||
-          !question.cells.every(n => Number.isInteger(n) && n > 0) || !Number.isInteger(question.targetSum) ||
-          !sameList(matchingRectangles(question), question.answers) || !question.answers.length ||
+          !question.cells.every(n => config.questionBank==='v2' ? n===null || Number.isSafeInteger(n) : Number.isInteger(n) && n>0) || !Number.isInteger(question.targetSum) ||
+          !sameRectangles(matchingRectangles(question), question.answers) || !question.answers.length ||
           question.answers.length > config.numericInputMaximum) generatedQuestionError('數方格盤面或答案錯誤');
       return;
     }
@@ -953,7 +956,7 @@ function validateGeneratedQuestion(gameId, round, question, rules, seed) {
         }
         return;
       }
-      const bank = loadMazeBank();
+      const bank = loadMazeBank('legacy-v1');
       const entry = bank.byId.get(question.mazeId);
       const correct = question.choices.find((choice) => choice.id === question.correctId);
       const answerPicture = entry && visibleMazePicture(bank.grid, entry.answer.cell, entry.answer.heading);
@@ -1001,6 +1004,7 @@ function validateGeneratedQuestion(gameId, round, question, rules, seed) {
     const count = config.numberCountByRound[round - 1];
     const boardSize = config.boardColumns * config.boardRows;
     if (question.count !== count || question.memorySeconds !== config.memorySecondsByRound[round - 1] ||
+        question.answerSeconds !== (config.answerSecondsByRound?.[round - 1] ?? config.answerSeconds) ||
         question.variantPositions.length !== 4 || question.variantPositions.some((positions) =>
           positions.length !== count || new Set(positions).size !== count ||
           positions.some((index) => !Number.isInteger(index) || index < 0 || index >= boardSize))) {
@@ -1014,7 +1018,9 @@ function validateGeneratedQuestion(gameId, round, question, rules, seed) {
     const { cols, rows, clues, solution } = question;
     const shown = clues?.filter((clue) => clue != null).length ?? -1;
     const counts = Array.isArray(solution) ? clueCountsForLoop(solution, cols, rows) : [];
-    if (cols !== config.boardColumns || rows !== config.boardRows || !Array.isArray(clues) || clues.length !== cols * rows ||
+    if (cols !== (config.boardColumnsByRound?.[round - 1] ?? config.boardColumns) ||
+        rows !== (config.boardRowsByRound?.[round - 1] ?? config.boardRows) ||
+        !Array.isArray(clues) || clues.length !== cols * rows ||
         clues.some((clue, cell) => clue != null && (!Number.isInteger(clue) || clue < 0 || clue > 3 || clue !== counts[cell])) ||
         shown < band.cluesMin || shown > band.cluesMax || question.clueCount !== shown ||
         !isSingleLoop(solution, cols, rows) || countSolutions(cols, rows, clues, 2) !== 1) {
@@ -1046,12 +1052,13 @@ export function preflightGameQuestions(rules, {
       throw new Error(`題目檢查收到無效遊戲：${String(gameId)}`);
     }
     const failures = [], recent = [];
-    let checkedRounds = 0, spatialSet;
+    let checkedRounds = 0, spatialSet, sumGridSet;
     for (let round = 1; round <= config.rounds; round++) {
       try {
         const seed = seedFactory();
         if (!Number.isSafeInteger(seed) || seed < 0 || seed > 0xffff_ffff) throw new Error('題目種子不是 32 位元無號整數');
-        const {question,modelKey,pieceKey} = freshQuestion(gameId,round,rules,seed,recent,{spatialSet});
+        const {question,modelKey,pieceKey} = freshQuestion(gameId,round,rules,seed,recent,{spatialSet,sumGridSet});
+        if(question.sumGridSet!=null)sumGridSet=question.sumGridSet;
         if (question.imageSet === 'v2') spatialSet=question.set;
         recent.unshift({modelKey,pieceKey});
         validateGeneratedQuestion(gameId, round, question, rules, seed);
@@ -1079,9 +1086,9 @@ export function preflightGameQuestions(rules, {
   };
 }
 
-function questionIdFor(gameId, round, seed, rules, spatialSet) {
+function questionIdFor(gameId, round, seed, rules, spatialSet, sumGridSet) {
   const identity = JSON.stringify({
-    gameId, round, seed, ...(spatialSet && {spatialSet}),
+    gameId, round, seed, ...(spatialSet && {spatialSet}), ...(sumGridSet && {sumGridSet}),
     generatorVersion: QUESTION_GENERATOR_VERSION,
     rngAlgorithm: RNG_ALGORITHM,
     rulesVersion: rules.rulesVersion ?? null,
@@ -1098,12 +1105,38 @@ export class GameEngine {
     this.restoredRulesError = null;
     let activeRules = this.configuredRules;
     if (initialState?.sessionId && initialState.rulesSnapshot) {
-      try { activeRules = validateGameRules(structuredClone(initialState.rulesSnapshot)); }
+      try {
+        const snapshotRules = structuredClone(initialState.rulesSnapshot);
+        // v46 had longer reviewed spatial schedules. Keep its saved bank while
+        // bringing the structural arrays in line with the v66 five-round game.
+        if (Number(String(snapshotRules.rulesVersion).split('.')[2]) < 40) {
+          for (const gameId of ['cube_count', 'solid_puzzle']) {
+            const config = snapshotRules.games?.[gameId];
+            if (!config || config.rounds === 5) continue;
+            config.rounds = 5;
+            config.firstPlacePointsByRound = Array.from({ length: 5 }, () => 10);
+            // The old v1 bank is tied to its original difficulty bands. Trim
+            // those reviewed bands to the five-round schedule instead of
+            // replacing them with bands that only exist in the v2 bank.
+            if (Array.isArray(config.difficultyBands)) {
+              config.difficultyBands = config.difficultyBands
+                .filter((band) => band.firstRound <= 5)
+                .map((band) => ({ ...band, lastRound: Math.min(band.lastRound, 5) }));
+            }
+            for (const field of ['roundBoards', 'minesByRound', 'numberCountByRound', 'memorySecondsByRound',
+              'answerSecondsByRound', 'playSecondsByRound', 'boardColumnsByRound', 'boardRowsByRound']) {
+              if (Array.isArray(config[field])) config[field] = config[field].slice(0, 5);
+            }
+          }
+        }
+        activeRules = validateGameRules(snapshotRules);
+      }
       catch (error) { this.restoredRulesError = error; }
     }
-    this.zoneConfig = zones;
     this.configureRules(this.restoredRulesError ? this.configuredRules : activeRules);
-    this.knownPlayerIds = new Set(zones.players.map((player) => player.id));
+    this.zoneConfig = zones;
+    this.menuZones = structuredClone([...zones.players, ...(zones.menuExtraZones ?? [])]);
+    this.knownPlayerIds = new Set(zones.profilePlan?.rosterIds ?? zones.players.map((player) => player.id));
     this.onChange = onChange;
     this.onSave = onSave;
     this.onInput = onInput;
@@ -1125,6 +1158,14 @@ export class GameEngine {
     this.refreshPlayerLayout();
   }
 
+  restoreSession(snapshot) {
+    this.assertCanStartSession();
+    const recovered=new GameEngine({rules:this.configuredRules,zones:this.zoneConfig,touchProfile:this.touchProfile,initialState:structuredClone(snapshot),clock:this.clock,seedFactory:this.seedFactory});
+    this.configureRules(recovered.rules);this.state=recovered.state;this.audio=recovered.audio;
+    this.savedPhase=this.state.phase;this.contacts.clear();this.phaseRevision++;this.lastTick=this.clock();
+    this.refreshPlayerLayout();this.save();
+  }
+
   refreshPlayerLayout() {
     this.layout = resolvePlayerLayout(this.zoneConfig, this.state.participantIds?.length ?? 0);
     this.zones = this.layout.players;
@@ -1134,17 +1175,6 @@ export class GameEngine {
   configureRules(rules) {
     this.rules = structuredClone(rules);
     this.gameOrder = this.enabledGameIds(this.rules);
-    this.menuZones = structuredClone([...this.zoneConfig.players, ...(this.zoneConfig.menuExtraZones ?? [])]);
-    // The last two venue slots share the uninterrupted face 4 wall. When
-    // three choices land here, divide the whole wall, not just the last slot.
-    const [right, extra] = this.menuZones.slice(-2);
-    if (this.gameOrder.length + 1 > this.menuZones.length && right?.rotationDegrees === 180 &&
-        extra?.id === 'random-menu' && extra.rect.x + extra.rect.width === right.rect.x &&
-        extra.sources[0]?.face === right.sources[0]?.face) {
-      const rect = { ...extra.rect, width: extra.rect.width + right.rect.width };
-      this.menuZones.splice(-2, 2, { ...right, id: 'right-wall-menu', rect,
-        sources: [{ ...rect, face: right.sources[0].face }] });
-    }
     this.gameNames = Object.fromEntries(Object.keys(this.rules.games).map((id) => [id, this.rules.games[id].displayName ?? LABELS[id]]));
   }
 
@@ -1154,13 +1184,21 @@ export class GameEngine {
       rulesSnapshot: structuredClone(this.rules),
       phase: 'idle', sessionId: null, sessionStartedAt: null, sessionElapsedMs: 0,
       sessionExpired: false, participantIds: [], participants: {},
-      selectedGame: null, gameRoundIndex: 0, spatialSet: null, currentRound: null,
+      selectedGame: null, gameRoundIndex: 0, spatialSet: null, sumGridSet: null, currentRound: null,
       results: [], notice: '', pauseInfo: null, exitConfirmation: null, updatedAt: new Date().toISOString()
     };
   }
 
   recoverAfterRestart() {
     for (const participant of Object.values(this.state.participants ?? {})) participant.name = playerName(participant.zoneId);
+    // Older snapshots stored two units per point. Convert them to the closest
+    // integer because v66 never presents or stores half points.
+    for (const participant of Object.values(this.state.participants ?? {})) {
+      if (participant.totalPoints === undefined) {
+        participant.totalPoints = Math.round(Number(participant.totalHalfPoints ?? 0) / 2);
+      }
+      delete participant.totalHalfPoints;
+    }
     this.state.exitConfirmation = null;
     if (this.restoredRulesError && this.state.sessionId && !['idle', 'final_results'].includes(this.state.phase)) {
       this.state.currentRound = null;
@@ -1306,7 +1344,7 @@ export class GameEngine {
     for (let i = 1; i <= initialPlayerCount; i++) {
       const id = `P${i}`;
       this.state.participantIds.push(id);
-      this.state.participants[id] = { zoneId: id, name: playerName(id), joinedAt: this.state.sessionStartedAt, totalHalfPoints: 0, roundsPlayed: 0 };
+      this.state.participants[id] = { zoneId: id, name: playerName(id), joinedAt: this.state.sessionStartedAt, totalPoints: 0, roundsPlayed: 0 };
     }
     this.refreshPlayerLayout();
     this.state.notice = `場次開始；已加入 ${initialPlayerCount} 位玩家，可直接選擇遊戲，或由工作人員繼續加入玩家。`;
@@ -1453,7 +1491,7 @@ export class GameEngine {
     const maximum = Math.min(this.knownPlayerIds.size, this.rules.common.maxAnswerZones ?? this.knownPlayerIds.size);
     if (this.state.participantIds.length >= maximum) throw new Error(`本場最多配置 ${maximum} 位玩家`);
     if (zoneId !== nextZoneId) throw new Error(`依加入順序，下一位角色為 ${playerName(nextZoneId)}`);
-    this.state.participants[zoneId] = { zoneId, name: playerName(zoneId), joinedAt: new Date().toISOString(), totalHalfPoints: 0, roundsPlayed: 0 };
+    this.state.participants[zoneId] = { zoneId, name: playerName(zoneId), joinedAt: new Date().toISOString(), totalPoints: 0, roundsPlayed: 0 };
     this.state.participantIds.push(zoneId);
     this.refreshPlayerLayout();
     this.state.notice = `${playerName(zoneId)} 已加入；請依角色頭像與名字前往對應答題區。`;
@@ -1474,6 +1512,7 @@ export class GameEngine {
     if (!this.state.participantIds.length) throw new Error('請先讓玩家在大廳加入');
     this.state.selectedGame = gameId;
     this.state.spatialSet = null;
+    this.state.sumGridSet = null;
     this.state.gameRoundIndex = 0;
     this.state.participantIds.forEach((id) => {
       if (this.state.participants[id]) this.state.participants[id].ready = false;
@@ -1529,17 +1568,19 @@ export class GameEngine {
     const recent=this.state.results.filter(r=>r.gameId===gameId).slice(0,40);
     const {question,seed,randomInt,modelKey,pieceKey}=freshQuestion(gameId,round,this.rules,firstSeed,recent,
       {usedMazeIds:this.mazeIdsUsedThisRun(gameId,round), spatialSet:this.state.spatialSet,
+       sumGridSet:this.state.sumGridSet,lastSet:recent[0]?.answer?.sumGridSet,
        recentSets:this.state.results.filter(r=>r.gameId===gameId && r.answer?.spatialSet).map(r=>r.answer.spatialSet)});
     if (question.imageSet === 'v2') this.state.spatialSet=question.set;
+    if(question.sumGridSet!=null)this.state.sumGridSet=question.sumGridSet;
     const participantIds = [...this.state.participantIds];
     const sequenceVariantOrder = gameId === 'memory_sequence'
       ? shuffle(question.variantPositions.map((_, index) => index), randomInt) : null;
-    const questionId = questionIdFor(gameId, round, seed, this.rules, question.imageSet === 'v2' && question.set);
+    const questionId = questionIdFor(gameId, round, seed, this.rules, question.imageSet === 'v2' && question.set, question.sumGridSet);
     this.state.currentRound = {
       id: crypto.randomUUID(), questionId, seed, ...(modelKey && {modelKey}), ...(pieceKey && {pieceKey}), rngAlgorithm: RNG_ALGORITHM,
       generatorVersion: QUESTION_GENERATOR_VERSION, rulesVersion: this.rules.rulesVersion,
       gameId, round, participantIds,
-      question, limitMs: currentRoundLimit(gameId, question, this.rules), elapsedMs: 0,
+      question, limitMs: currentRoundLimit(gameId, question, this.rules, round), elapsedMs: 0,
       countdownMs: this.rules.common.countdownSeconds * 1000,
       players: Object.fromEntries(participantIds.map((id, index) => {
         const variantIndex = sequenceVariantOrder
@@ -1620,11 +1661,11 @@ export class GameEngine {
     const gameId = round.gameId;
     const audioBefore = structuredClone(player);
     if (action.type === 'toggle_auto_rotate') {
-      if (!['cube_count','solid_puzzle'].includes(gameId) || !this.rules.games[gameId].modelAutoRotateRect || round.question.imageSet !== 'v2') return;
-      const previous = player.autoRotation;
-      player.autoRotation = {offset: autoYawAt(previous, actionAtMs), since: previous?.since == null ? actionAtMs : null};
-    }
-    else if (action.type === 'rotate_model' && ['cube_count', 'solid_puzzle'].includes(gameId)) this.rotateModelAction(player, action);
+      if (!['cube_count','solid_puzzle'].includes(gameId) || round.question.imageSet!=='v2' || !this.rules.games[gameId].autoRotateRect) return;
+      const spin=player.autoRotation ??= {startedAtMs:null, accumulatedMs:0};
+      if(spin.startedAtMs===null)spin.startedAtMs=actionAtMs;
+      else {spin.accumulatedMs+=Math.max(0,actionAtMs-spin.startedAtMs);spin.startedAtMs=null;}
+    } else if (action.type === 'rotate_model' && ['cube_count', 'solid_puzzle'].includes(gameId)) this.rotateModelAction(player, action);
     else if (gameId === 'zero_sum_grid' || gameId === 'cube_count') this.numericAction(player, action, gameId, actionAtMs);
     else if (gameId === 'minesweeper') this.mineAction(player, action, actionAtMs);
     else if (gameId === 'solid_puzzle' || gameId === 'map_view') this.choiceAction(player, action, gameId, actionAtMs);
@@ -1725,7 +1766,7 @@ export class GameEngine {
       player.penaltyMs += this.rules.games.minesweeper.penaltySecondsPerDistinctMine * 1000;
       return;
     }
-    revealSafe(board, player, index, opening ? spec?.maxOpening : spec?.maxRevealPerClick);
+    revealSafe(board, player, index, opening ? spec?.maxOpening : Infinity);
     if (player.safeProgress === board.cols * board.rows - board.mines.length) player.doneAtMs = actionAtMs;
   }
 
@@ -1795,7 +1836,8 @@ export class GameEngine {
   sequenceAction(player, action, question, actionAtMs) {
     const config = this.rules.games.memory_sequence;
     const t = actionAtMs - question.memorySeconds * 1000;
-    if (t < 0 || t >= config.answerSeconds * 1000 || player.doneAtMs !== null || player.eliminatedAtMs !== null) return;
+    const answerSeconds = question.answerSeconds ?? config.answerSeconds;
+    if (t < 0 || t >= answerSeconds * 1000 || player.doneAtMs !== null || player.eliminatedAtMs !== null || actionAtMs < player.wrongUntilMs) return;
     const index = Number(action.index);
     if (!Number.isInteger(index) || index < 0 || index >= question.cols * question.rows) return;
     if (player.values[index] === 0) return;
@@ -1808,9 +1850,9 @@ export class GameEngine {
       if (player.progress === question.count) player.doneAtMs = t;
     } else {
       player.hearts--;
-      player.progress = 0;
       player.wrongCount = (player.wrongCount ?? 0) + 1;
-      player.lastError = '答錯，請從 1 重新開始';
+      player.wrongUntilMs = actionAtMs + config.wrongAnswerLockSeconds * 1000;
+      player.lastError = `答錯，鎖答 ${config.wrongAnswerLockSeconds} 秒；已開啟的數字保留`;
       if (player.hearts <= 0) player.eliminatedAtMs = t;
     }
   }
@@ -1845,7 +1887,8 @@ export class GameEngine {
   }
 
   coordinateAction(zoneId, u, v, heldMs = 0, eventElapsedMs = null) {
-    const layout = this.rules.common.layout;
+    const standard=this.rules.common.layout;
+    const layout=this.layout.participantCount>=9 && this.state.currentRound?.gameId==='zero_sum_grid'?sumStationLayout(standard,this.zoneById.get(zoneId)):standard;
     const width = layout.localDesignWidth;
     const height = layout.localDesignHeight;
     const x = u * width, y = v * height;
@@ -1909,17 +1952,18 @@ export class GameEngine {
     }
     if (phase !== 'playing' || !player) return;
     const gameId = this.state.currentRound.gameId;
-    if (autoControlHit(this.rules.games[gameId],layout,u,v)) {
-      this.act(zoneId,{type:'toggle_auto_rotate'},eventElapsedMs); return;
-    }
     if (gameId==='cup_shuffle') {
-      const action=cupTarget(this.state.currentRound.question.rows,x,y);
+      const action=cupTarget(this.state.currentRound.question.rows,x,y,stationGameConfig(gameId,this.rules.games[gameId],this.zoneById.get(zoneId)).cupExtra);
       if (action) this.act(zoneId,action,eventElapsedMs);
       return;
     }
+    const spinRect=this.rules.games[gameId].autoRotateRect && stationGameConfig(gameId,this.rules.games[gameId],this.zoneById.get(zoneId)).autoRotateRect;
+    if(spinRect && this.state.currentRound.question.imageSet==='v2' && inside(spinRect)){
+      this.act(zoneId,{type:'toggle_auto_rotate'},eventElapsedMs);return;
+    }
     const roundElapsedMs = eventElapsedMs == null ? this.state.currentRound.elapsedMs : eventElapsedMs;
     if (gameId === 'minesweeper') {
-      const config = this.rules.games.minesweeper;
+      const config = stationGameConfig(gameId,this.rules.games.minesweeper,this.zoneById.get(zoneId),this.layout.participantCount);
       const board = config.boardRect, toolbar = config.toolbarRect;
       if (inside(toolbar)) {
         this.act(zoneId, { type: 'set_mode', mode: x < toolbar.x + toolbar.width / 2 ? 'reveal' : 'flag' }, eventElapsedMs);
@@ -1932,7 +1976,7 @@ export class GameEngine {
       this.act(zoneId, { type: 'reveal', index: col + row * cols }, eventElapsedMs); return;
     }
     if (gameId === 'zero_sum_grid' || gameId === 'cube_count') {
-      const gameConfig = this.rules.games[gameId];
+      const gameConfig = stationGameConfig(gameId,this.rules.games[gameId],this.zoneById.get(zoneId),this.layout.participantCount);
       if (gameId === 'cube_count') {
         const rotateButton = gameConfig.modelRotateButtons?.find((button) => inside(button.rect));
         if (rotateButton) { this.act(zoneId, { type: 'rotate_model', direction: rotateButton.direction }, eventElapsedMs); return; }
@@ -1952,8 +1996,9 @@ export class GameEngine {
       return;
     }
     if (gameId === 'slitherlink') {
-      const config = this.rules.games.slitherlink;
-      const target = slitherTargetAt(config, x, y);
+      const config = stationGameConfig(gameId,this.rules.games.slitherlink,this.zoneById.get(zoneId),this.layout.participantCount);
+      const question = this.state.currentRound.question;
+      const target = slitherTargetAt(config, x, y, question.cols, question.rows);
       if(target === 'line' || target === 'cross'){
         this.act(zoneId,{type:'set_edge_mode',mode:target},eventElapsedMs); return;
       }
@@ -1965,15 +2010,15 @@ export class GameEngine {
       return;
     }
     if (gameId === 'memory_sequence') {
-      const config = this.rules.games.memory_sequence;
-      const rect = layout.interactiveRect;
+      const config = stationGameConfig(gameId,this.rules.games.memory_sequence,this.zoneById.get(zoneId));
+      const rect = config.sequenceBoardRect??layout.interactiveRect;
       if (!inside(rect)) return;
       const col = Math.floor((x - rect.x) / rect.width * config.boardColumns);
       const row = Math.floor((y - rect.y) / rect.height * config.boardRows);
       this.act(zoneId, { index: row * config.boardColumns + col }, eventElapsedMs); return;
     }
     if (gameId === 'memory_poker') {
-      const poker = this.rules.games.memory_poker;
+      const poker = stationGameConfig(gameId,this.rules.games.memory_poker,this.zoneById.get(zoneId));
       if (roundElapsedMs < pokerTiming(poker).memoryEnd ||
           roundElapsedMs >= pokerTiming(poker).selectionEnd) return;
       if (inside(poker.cardGridRect)) {
@@ -1984,7 +2029,7 @@ export class GameEngine {
       return;
     }
     if (gameId === 'solid_puzzle' || gameId === 'map_view') {
-      const config = this.rules.games[gameId];
+      const config = stationGameConfig(gameId,this.rules.games[gameId],this.zoneById.get(zoneId),this.layout.participantCount);
       if (gameId === 'solid_puzzle') {
         const rotateButton = config.modelRotateButtons?.find((button) => inside(button.rect));
         if (rotateButton) { this.act(zoneId, { type: 'rotate_model', direction: rotateButton.direction }, eventElapsedMs); return; }
@@ -2041,7 +2086,7 @@ export class GameEngine {
     const required = (this.rules.common.joinHoldSeconds ?? 2)*1000;
     const ready = contacts.find(c => now-c.started >= required + (c.releaseDelayMs ?? 0));
     if (!ready) return;
-    for (const c of contacts) c.cancelled=true; // One addition per press, including simultaneous touches.
+    for (const c of contacts) {c.cancelled=true;c.joinConsumed=true;} // One addition per press, including simultaneous touches.
     this.coordinateAction(ready.zoneId, ready.u, ready.v, required);
   }
 
@@ -2085,6 +2130,9 @@ export class GameEngine {
     if (!frame || frame.v !== 1 || frame.venue !== '704' || !Array.isArray(frame.events) || !Array.isArray(frame.alive)) return;
     const effects = [];
     const receivedAt = this.clock();
+    const current=this.state.currentRound;
+    const spinRect=source==='touch' && this.state.phase==='playing' && !this.state.exitConfirmation &&
+      current?.question?.imageSet==='v2' && this.rules.games[current.gameId].autoRotateRect;
     const cupRound = source==='touch' && this.state.phase==='playing' && !this.state.exitConfirmation &&
       this.state.currentRound?.gameId==='cup_shuffle' ? this.state.currentRound : null;
     const slither = source === 'touch' && this.state.phase === 'playing' && !this.state.exitConfirmation &&
@@ -2102,34 +2150,39 @@ export class GameEngine {
             holdTarget, phaseRevision: this.phaseRevision,
             requiresHold: Boolean(holdTarget), cancelled: false
           };
+          if (holdTarget?.kind === 'join-player' && [...this.contacts.values()].some(c => c.joinConsumed && c.phaseRevision === this.phaseRevision)) {contact.cancelled=true;contact.joinConsumed=true;}
+          const slitherQuestion = slither ? this.state.currentRound.question : null;
           const sample = slither && this.currentPlayer(position.zoneId)
-            ? slitherSample(slither, this.rules.common.layout, position) : null;
-          const continuation = sample ? beginSlitherPress(contact, sample, this.contacts.values(), slither) : null;
-          // Treat overlapping sensor IDs on the same cup as one press until the palm lifts.
-          let repeatedCup=false;
+            ? slitherSample(stationGameConfig('slitherlink',slither,this.zoneById.get(position.zoneId)), this.rules.common.layout, position,
+              slitherQuestion.cols, slitherQuestion.rows) : null;
+          const continuation = sample ? beginSlitherPress(contact, sample, this.contacts.values(), slither,
+            slitherQuestion.cols, slitherQuestion.rows) : null;
+          // One palm can light several sensors on the same toggle; wait for release.
+          let controlId;
           if (cupRound && this.currentPlayer(position.zoneId)) {
             const layout=this.rules.common.layout;
-            const hit=cupTarget(cupRound.question.rows,position.u*layout.localDesignWidth,position.v*layout.localDesignHeight);
-            if (hit) {
-              contact.cupControl=hit.index ?? hit.type;
-              repeatedCup=[...this.contacts.values()].some(c=>c.source===source && c.zoneId===contact.zoneId &&
-                c.phaseRevision===contact.phaseRevision && c.cupControl===contact.cupControl);
-            }
+            const hit=cupTarget(cupRound.question.rows,position.u*layout.localDesignWidth,position.v*layout.localDesignHeight,stationGameConfig('cup_shuffle',this.rules.games.cup_shuffle,this.zoneById.get(position.zoneId)).cupExtra);
+            if(hit)controlId=hit.index ?? hit.type;
+          }else if(spinRect && this.currentPlayer(position.zoneId)){
+            const spinRect=stationGameConfig(current.gameId,this.rules.games[current.gameId],this.zoneById.get(position.zoneId)).autoRotateRect;
+            const {localDesignWidth:w,localDesignHeight:h}=this.rules.common.layout;
+            const x=position.u*w,y=position.v*h;
+            if(x>=spinRect.x&&x<spinRect.x+spinRect.width&&y>=spinRect.y&&y<spinRect.y+spinRect.height)controlId='auto_rotation';
           }
-          const current = this.state.currentRound;
-          contact.autoControl = source === 'touch' && this.state.phase === 'playing' && current &&
-            autoControlHit(this.rules.games[current.gameId], this.rules.common.layout, position.u, position.v);
-          const repeatedAuto = contact.autoControl && [...this.contacts.values()].some(c => c.autoControl && c.source === source &&
-            c.zoneId === contact.zoneId && c.phaseRevision === contact.phaseRevision);
+          contact.toggleControl=controlId;
+          const held=controlId!==undefined && [...this.contacts.values()].some(c=>c.source===source && c.zoneId===contact.zoneId &&
+            c.phaseRevision===contact.phaseRevision && c.toggleControl===controlId);
           this.contacts.set(key, contact);
-          if (!contact.requiresHold && !repeatedCup && !repeatedAuto) effects.push({ ...contact, edge: continuation ?? sample?.target, heldMs: 0 });
+          if (!contact.requiresHold && !held) effects.push({ ...contact, edge: continuation ?? sample?.target, heldMs: 0 });
         }
       } else if (event.phase === 'move') {
         const contact = this.contacts.get(String(event.id));
         if (slither && contact?.slitherPress && contact.phaseRevision === this.phaseRevision) {
           const pos = this.boardTouchPosition(event, slither);
-          const sample = pos?.zoneId === contact.zoneId ? slitherSample(slither, this.rules.common.layout, pos) : null;
-          const edge = settleSlitherMove(contact, sample, receivedAt, slither);
+          const slitherQuestion = this.state.currentRound.question;
+          const sample = pos?.zoneId === contact.zoneId ? slitherSample(stationGameConfig('slitherlink',slither,this.zoneById.get(pos.zoneId)), this.rules.common.layout, pos,
+            slitherQuestion.cols, slitherQuestion.rows) : null;
+          const edge = settleSlitherMove(contact, sample, receivedAt, slither, slitherQuestion.cols, slitherQuestion.rows);
           if (edge != null) {
             effects.push({ ...contact, ...pos, heldMs: 0, edge, eventElapsedMs: this.activeElapsedAt(receivedAt) });
           }
@@ -2145,6 +2198,7 @@ export class GameEngine {
         const duration = Math.max(0, receivedAt - contact.started - (contact.releaseDelayMs ?? this.touchReleaseTimeoutMs));
         const up = this.canvasPosition(event.face, event.px);
         if (contact.requiresHold && !contact.cancelled && this.holdTargetStillValid(contact, up) && duration >= 0) {
+          if(contact.holdTarget?.kind==='join-player' && duration >= (this.rules.common.joinHoldSeconds??2)*1000){for(const other of this.contacts.values())if(other.holdTarget?.kind==='join-player'){other.cancelled=true;other.joinConsumed=true;}}
           effects.push({ ...contact, heldMs: duration });
         }
       }
@@ -2310,7 +2364,8 @@ export class GameEngine {
         const sideways = zone.rotationDegrees === 90 || zone.rotationDegrees === 270;
         const orientedWidth = sideways ? zone.rect.height : zone.rect.width;
         const orientedHeight = sideways ? zone.rect.width : zone.rect.height;
-        if (zone.id === 'right-wall-menu' && this.state.phase === 'lobby') return { zoneId: zone.id, u, v };
+        const viewport=stationViewport(zone,this.state.currentRound?.gameId);
+        if(viewport.scale<1) return {zoneId:zone.id,u,v:(v*orientedHeight/viewport.scale-viewport.top)/640};
         const designWidth = this.rules.common.layout.localDesignWidth;
         const designHeight = this.rules.common.layout.localDesignHeight;
         const left = (orientedWidth - designWidth) / 2;
@@ -2488,7 +2543,7 @@ export class GameEngine {
     let done = 0;
     const mineThreshold=round.gameId === 'minesweeper' && this.rules.games.minesweeper.endCondition.startsWith('n_minus_one');
     if (round.gameId === 'minesweeper') done = players.filter((p) => p.doneAtMs !== null).length;
-    else if (round.gameId === 'memory_sequence') done = players.filter((p) => p.doneAtMs !== null || p.eliminatedAtMs !== null).length;
+    else if (round.gameId === 'memory_sequence') done = players.filter((p) => p.doneAtMs !== null).length;
     else if (round.gameId !== 'memory_poker') done = players.filter((p) => p.doneAtMs !== null).length;
     if (round.gameId==='cup_shuffle') {
       if (done===n) this.finishRound('all_correct');
@@ -2497,8 +2552,70 @@ export class GameEngine {
     if (n === 1 && done === 1 && (mineThreshold || !['minesweeper', 'memory_poker'].includes(round.gameId))) this.finishRound('single_player_complete');
     else if (mineThreshold && n >= 2 && done >= n-1) this.finishRound('n_minus_one_correct');
     else if (round.gameId === 'minesweeper' && done === n) this.finishRound('all_finished');
-    else if (round.gameId === 'memory_sequence' && done === n) this.finishRound('all_finished_or_eliminated');
+    else if (round.gameId === 'memory_sequence' && done === n) this.finishRound('all_finished');
     else if (!['minesweeper', 'memory_sequence', 'memory_poker'].includes(round.gameId) && n >= 2 && done >= n - 1) this.finishRound('n_minus_one_correct');
+  }
+
+  autoSubmitPendingAnswers(round) {
+    const { gameId, question } = round;
+    const config = this.rules.games[gameId] ?? {};
+    const at = round.limitMs;
+    for (const player of Object.values(round.players)) {
+      if (player.doneAtMs !== null || player.eliminatedAtMs != null) continue;
+      if (gameId === 'memory_poker') {
+        const count = player.selected.length;
+        if (count === this.rules.games.memory_poker.selectedCardsRequired) {
+          player.locked = true;
+          player.doneAtMs = at;
+          player.submittedAtDeadline = true;
+        } else if (count === 1) {
+          // A one-card hand is accepted only by the deadline path; manual confirm remains disabled.
+          player.locked = true;
+          player.doneAtMs = at;
+          player.deadlineOneCard = true;
+          player.submittedAtDeadline = true;
+        }
+        continue;
+      }
+      if (gameId === 'zero_sum_grid' || gameId === 'cube_count') {
+        if (!player.entry || !/^\d+$/.test(player.entry)) continue;
+        const value = Number(player.entry);
+        if (value < config.numericInputMinimum || value > config.numericInputMaximum) continue;
+        player.submissions++;
+        player.submittedAtDeadline = true;
+        const correct = gameId === 'zero_sum_grid' ? value === question.answers.length : value === question.total;
+        if (correct) player.doneAtMs = at;
+        continue;
+      }
+      if (gameId === 'solid_puzzle') {
+        if (!player.selection) continue;
+        player.submissions++;
+        player.submittedAtDeadline = true;
+        if (player.selection === question.correctId) player.doneAtMs = at;
+        continue;
+      }
+      if (gameId === 'map_view') {
+        if (question.kind === 'maze_locate' && question.layout) {
+          if (!player.selection?.cell || !player.selection?.heading) continue;
+          player.submissions++;
+          player.submittedAtDeadline = true;
+          if (player.selection.cell === question.correct.cell && player.selection.heading === question.correct.heading) {
+            player.doneAtMs = at;
+          }
+        } else if (player.selection) {
+          player.submissions++;
+          player.submittedAtDeadline = true;
+          if (player.selection === question.correctId) player.doneAtMs = at;
+        }
+        continue;
+      }
+      if (gameId === 'cup_shuffle' && player.selected.length === question.balls) {
+        player.submittedAtDeadline = true;
+        if (player.selected.slice().sort((a,b)=>a-b).join(',') === question.solution.slice().sort((a,b)=>a-b).join(',')) {
+          player.doneAtMs = at;
+        }
+      }
+    }
   }
 
   finishRound(reason) {
@@ -2506,16 +2623,19 @@ export class GameEngine {
     const round = this.state.currentRound, n = round.participantIds.length;
     const entries = round.participantIds.map((id) => ({ id, player: round.players[id] }));
     const gameId = round.gameId;
+    if (reason === 'deadline') this.autoSubmitPendingAnswers(round);
     for (const { player } of entries) {
-      if (gameId === 'memory_poker' && player.selected.length === this.rules.games.memory_poker.selectedCardsRequired) {
+      if (gameId === 'memory_poker' && [1, this.rules.games.memory_poker.selectedCardsRequired].includes(player.selected.length)) {
         const cards = [...player.selected.map((i) => round.question.cards[i]), ...round.question.community];
-        const evaluated = evaluateBestPokerHand(cards);
-        player.hand = { labels: evaluated.cards.map((c) => c.label), name: evaluated.name };
-        player.rankKey = evaluated.key;
+        const evaluated = player.selected.length === 1
+          ? { ...evaluatePoker(cards), cards }
+          : evaluateBestPokerHand(cards);
+        player.hand = { labels: (evaluated.cards ?? cards).map((c) => c.label), name: evaluated.name };
+        player.rankKey = player.selected.length === 1 ? [-1, ...evaluated.key] : evaluated.key;
       }
     }
     const ranked = entries.filter(({ player }) => {
-      if (gameId === 'memory_poker') return player.selected.length === this.rules.games.memory_poker.selectedCardsRequired;
+      if (gameId === 'memory_poker') return player.selected.length === this.rules.games.memory_poker.selectedCardsRequired || player.deadlineOneCard === true;
       if (gameId === 'minesweeper') return player.doneAtMs !== null || player.safeProgress > 0;
       if (gameId === 'memory_sequence') return player.doneAtMs !== null || player.bestProgress > 0;
       return player.doneAtMs !== null;
@@ -2524,7 +2644,11 @@ export class GameEngine {
       if (gameId === 'minesweeper') return player.doneAtMs !== null ? [0, player.doneAtMs + player.penaltyMs] : [1, -player.safeProgress];
       if (gameId === 'memory_sequence') return player.doneAtMs !== null ? [0, player.doneAtMs]
         : [1, -player.bestProgress, player.firstReached[player.bestProgress] ?? Infinity];
-      if (gameId === 'memory_poker') return [...player.rankKey.map((x) => -x)];
+      if (gameId === 'memory_poker') {
+        // Hand strength decides first. Among equal hands, an earlier confirmed
+        // answer wins; players auto-submitted at the deadline share the tie.
+        return [...player.rankKey.map((x) => -x), player.doneAtMs ?? Infinity];
+      }
       return [player.doneAtMs ?? Infinity];
     };
     ranked.sort((a, b) => {
@@ -2537,16 +2661,29 @@ export class GameEngine {
     });
     const awards = Object.fromEntries(entries.map(({ id }) => [id, 0]));
     const unitsPerPoint = this.rules.common.scoring.storageUnitsPerPoint;
+    const pointSchedule = Array.isArray(this.rules.games[gameId].firstPlacePointsByRound)
+      ? this.rules.games[gameId].firstPlacePointsByRound
+      : [this.rules.games[gameId].firstPlacePoints ?? n];
+    const firstPlace = pointSchedule[round.round - 1] ?? pointSchedule.at(-1) ?? n;
+    const pointsForPosition = position => n <= 1 ? firstPlace : 1 + (firstPlace - 1) * (n - position) / (n - 1);
+    // Before the next group, players who did not submit remain unranked.
+    // Ties occupy one rank together and every tied player receives that
+    // rank's full integer score. The following group retains competition
+    // ranking (1,2,2,4), so no half points are ever stored.
     let cursor = 0;
-    let distinctRank = 0;
+    let competitionRank = 1;
     while (cursor < ranked.length) {
       let end = cursor + 1;
       while (end < ranked.length && compareMetric(metric(ranked[cursor]), metric(ranked[end])) === 0) end++;
-      const units = Math.max(0, n - distinctRank) * unitsPerPoint;
+      // A tie receives the complete score for its occupied rank. The next
+      // group keeps competition ranking, so a tie for first leaves the next
+      // player at third place. Round each rank score to an integer point.
+      const rankPoints = Math.round(pointsForPosition(competitionRank));
+      const units = rankPoints * unitsPerPoint;
       for (let i = cursor; i < end; i++) awards[ranked[i].id] = units;
-      for (let i = cursor; i < end; i++) ranked[i].player.rank = cursor + 1;
+      for (let i = cursor; i < end; i++) ranked[i].player.rank = competitionRank;
       cursor = end;
-      distinctRank++;
+      competitionRank = cursor + 1;
     }
     const flagAwards = new Map();
     if (gameId === 'minesweeper' && this.rules.games.minesweeper.pointsPerCorrectFlag) {
@@ -2563,7 +2700,7 @@ export class GameEngine {
     }
     for (const { id, player } of entries) {
       const person = this.state.participants[id];
-      if (person) { person.totalHalfPoints += awards[id]; person.roundsPlayed++; }
+      if (person) { person.totalPoints = Number(person.totalPoints ?? 0) + awards[id]; person.roundsPlayed++; }
     }
     const result = {
       roundId: round.id, ...(round.modelKey && {modelKey:round.modelKey}), ...(round.pieceKey && {pieceKey:round.pieceKey}), gameId, gameName: this.gameNames[gameId], round: round.round, reason,
@@ -2571,8 +2708,12 @@ export class GameEngine {
       generatorVersion: round.generatorVersion, rulesVersion: round.rulesVersion,
       elapsedMs: round.elapsedMs, participantCount: n,
       rows: entries.map(({ id, player }) => ({
-        zoneId: id, rank: player.rank ?? null, pointsHalf: awards[id],
-        score: awards[id] / unitsPerPoint, completed: gameId === 'memory_poker' ? player.selected.length === this.rules.games.memory_poker.selectedCardsRequired : player.doneAtMs !== null,
+        zoneId: id, rank: player.rank ?? null, points: awards[id],
+        score: awards[id] / unitsPerPoint, completed: gameId === 'memory_poker'
+          ? (player.selected.length === this.rules.games.memory_poker.selectedCardsRequired || player.deadlineOneCard === true)
+          : player.doneAtMs !== null,
+        ...(player.deadlineOneCard && { deadlineOneCard: true }),
+        ...(player.submittedAtDeadline && { submittedAtDeadline: true }),
         elapsedMs: player.doneAtMs,
         mineHits: player.hits?.length ?? 0,
         ...(gameId === 'minesweeper' && { firstCell: player.mineBoard?.anchor ?? null, penaltyMs: player.penaltyMs, ...flagAwards.get(id) }),
@@ -2606,10 +2747,10 @@ function compareMetric(a, b) {
 function answerForRound(round) {
   const q = round.question, id = round.gameId;
   if (id === 'minesweeper') return { mineCount: q.mineCount ?? q.mines.length, cols: q.cols, rows: q.rows };
-  if (q.kind === 'target_sum_rectangles') return {bankId:q.bankId, targetSum:q.targetSum, count:q.answers.length, blocks:q.answers};
+  if (q.kind === 'target_sum_rectangles') return {bankId:q.bankId, ...(q.sumGridSet && {sumGridSet:q.sumGridSet}), targetSum:q.targetSum, count:q.answers.length, blocks:q.answers};
   if (q.kind === 'rectangle_detective') {
     const squares = q.answers.filter(([x,y,right,bottom]) => right-x === bottom-y).length;
-    return {bankId:q.bankId, count:q.answers.length, squares};
+    return {bankId:q.bankId, count:q.answers.length, squares, blocks:q.answers};
   }
   if (id === 'zero_sum_grid') return { count: q.answers.length, blocks: q.answers };
   if (id === 'cube_count') return { total: q.total, heights: q.heights, size: q.size, ...(q.imageSet==='v2' && {cols:q.cols,rows:q.rows}), ...(q.imageSet==='v2' && {spatialSet:q.set}), ...(q.bankId && {bankId:q.bankId}) };
