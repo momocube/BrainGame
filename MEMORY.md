@@ -495,3 +495,8 @@
 - 題庫、立體拼圖零件、迷宮圖、數迴、杯球動畫及圖示已內嵌，無需 Node 服務或網路。
 - v67 原始 Node 回歸 368/368；九款遊戲逐款進入第 1 關，Chrome Console error 0；靜態包驗證通過。
 - 交付：\`C:\\Users\\User\\Desktop\\BrainGame\\BrainGame-2026-12-21-v67-web\\index.html\` 及 \`BrainGame-2026-12-21-v67-web.zip\`。ZIP SHA-256 \`CEE530F20EB1AEB5C168048701D2E2DD01FF84463D06979F97200E2CBBD2FB2F\`。未推送、未公開部署。
+
+## 2026-12-21｜v67 網頁版公開分支
+- 單人網頁包已推送至公開倉庫 \`momocube/BrainGame\` 的 \`web/v67-single-player-pages\` 分支。
+- 因目前帳號沒有 Pages 管理權限，保留新分支並同步更新 \`gh-pages\`，既有網址已建置為 v67 單人測試版：\`https://momocube.github.io/BrainGame/\`。
+- Pages API 狀態為 \`built\`，遠端內容包含 v67 與規則 1.0.42。完整開發分支另推送至 \`cybercubejump/BrainGame\` 的 \`web/v67-single-player-web\`。
